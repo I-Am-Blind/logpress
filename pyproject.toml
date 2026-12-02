@@ -1,0 +1,59 @@
+# Tool configuration for the Python that measures this project (bench/ and
+# scripts/, 75 stdlib-only files; there is no [project] table since nothing
+# here is installed or published). Gives ruff and mypy one shared answer.
+
+[tool.ruff]
+# Matches rustfmt's max_width = 100 in rustfmt.toml. 24 lines exceed 100
+# columns, against 942 at ruff's default of 88.
+line-length = 100
+target-version = "py38"
+exclude = ["bench/data", "bench/out", "target"]
+
+[tool.ruff.lint]
+# E/F/W  pyflakes and pycodestyle -- the errors that are errors
+# B      bugbear: mutable defaults, `except` that swallows, loop-variable bugs
+# C4     comprehension rewrites that are also faster
+# SIM    simplifications that remove a branch instead of moving it
+# RET    return-path consistency, which is where a `None` leaks from
+# PIE    small correctness-adjacent cleanups
+# PLW1510 subprocess.run without `check=` -- see the note below
+select = ["E", "F", "W", "B", "C4", "SIM", "RET", "PIE", "PLW1510"]
+
+# SIM115: a file opened without a context manager. 36 sites; in a benchmark
+#   harness most hold a handle open across a measured region.
+# E741: `l` as a name. 10 sites, all in numeric code where `l` reads fine.
+# UP:   176 sites of %-formatting, used consistently; converting is churn.
+ignore = ["SIM115", "E741", "E501", "B007"]
+
+# B007 is off: it flags a loop index that the code reads after the loop
+# (e.g. as a bisection bound), a false positive here, not a bug.
+
+# E501 is off: 23 lines exceed 100 columns (URLs, format strings, calls that
+# don't break cleanly) that ruff cannot safely split. The convention is still
+# 100 columns; 3,090 of 3,113 lines already follow it.
+
+[tool.ruff.lint.per-file-ignores]
+# Every harness reaches bench/common/ via sys.path.insert, so its imports
+# cannot be at the top of the file. bench/README.md rules out a package
+# install step: the harnesses are stdlib-only and run from a checkout.
+"bench/*/measure.py" = ["E402"]
+"bench/*/*.py" = ["E402"]
+"scripts/*.py" = ["E402"]
+
+[tool.mypy]
+# Not strict: none of the 75 files carry an annotation, so strict mode would
+# report thousands of findings that say nothing about correctness. This
+# subset catches real bugs instead: a name or module that doesn't exist, a
+# return that contradicts its function.
+python_version = "3.9"
+# bench/common and scripts only: 28 harnesses are all named measure.py, and
+# mypy resolves a file to a module by path, so checking them as a set fails
+# with "Duplicate module named 'measure'". bench/common is imported by every
+# harness and scripts/ gates CI, so a type error there is shared, not local.
+files = ["bench/common", "scripts"]
+exclude = "(^bench/(data|out)/|^target/)"
+ignore_missing_imports = true
+warn_unreachable = true
+warn_redundant_casts = true
+warn_no_return = true
+check_untyped_defs = false

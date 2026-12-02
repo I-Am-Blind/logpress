@@ -1,0 +1,72 @@
+{
+  "question": "Can a per-template word fingerprint cut the leaf scan, and can it do it without moving a stored byte?",
+  "answer": "Yes to both. 2.64x on Thunderbird, 3.0% on Spark, and every digest identical.",
+  "date": "2026-08-24",
+  "machine": "darwin 25.5.0, arm64, 8 performance + 4 efficiency cores, 24 GB, quiet",
+  "NOT_A_PUBLISHED_NUMBER": "macOS. The Linux campaign will re-take the absolute rates. What is durable here is the per-line candidate counts, which are machine-independent, and the byte identity, which is machine-independent by construction.",
+
+  "what_it_is": {
+    "mechanism": "Each cluster carries a 64-bit mask, one bit per literal token hashed with fnv1a64. Each line hashes its own tokens into the same 64 bits once. A candidate whose mask has bits the line's mask lacks is holding literals the line does not contain, and is skipped without a string comparison.",
+    "the_bound": "`matched_tokens` counts positions where a candidate's literal equals the line's token AT that position, so every counted position holds a token present in the line and therefore has its bit in the line's mask. Bits in the candidate's mask and not the line's belong to literals absent from the line entirely. Distinct tokens claim distinct bits, so the popcount floors the number of distinct absent literals, and each occupies at least one position. `literals - popcount` is therefore a ceiling on `matched`, and a candidate whose ceiling is under `needed` cannot win.",
+    "why_it_cannot_move_a_byte": "It only ever skips candidates that `matched_tokens` would have rejected. The winning cluster is unchanged, so the template is unchanged, so the payload is unchanged. This is a proof, not a hope -- but it is also gated, below.",
+    "cost": "One fnv1a64 per token of the line, once per line, against a leaf that holds 11 candidates on Spark and 642 on Thunderbird. That is why the two corpora move so differently.",
+    "why_fnv1a64": "The frozen hash. The fingerprint decides which candidates a scan skips, so a hash that differed between machines or releases would mine a different template and store different bytes."
+  },
+
+  "byte_identity": {
+    "method": "bench/ingest-parallel/digest.py, SHA-256 over every block payload in day-file then block-id order. Fresh directory per run. NO --service flag, so the `corpus` default applies -- the service name is in every block's resource blob and a name of a different length changes the digest.",
+    "spark": "8081e6618920d0d71076951ac01918f7721c450c6c1f6db1c8af52c9665925d1, 24,257,056 bytes, 62 blocks, 416 templates. Identical on all four A/B runs and on both binaries.",
+    "thunderbird": "f2472168d93aaaede131bb83de77ab9b459dbd68186037fa6e7e5e439cd0c6fb, 69,029,003 bytes, 64 blocks, 11,800 templates. Identical on all four A/B runs and on both binaries.",
+    "note": "Both are the baselines bench/results/ingest-parallel.json recorded before any of this work. Nothing has moved."
+  },
+
+  "work_removed_per_line": {
+    "note": "Machine-independent. This is the result; the wall clock below is its consequence.",
+    "spark": {
+      "candidates_offered": 11.1,
+      "reached_a_string_walk_before": 8.1,
+      "reached_a_string_walk_after": 1.1,
+      "words_compared_before": 49.5,
+      "words_compared_after": 12.2,
+      "ruled_out_by_fingerprint_pct": 63.4,
+      "still_reaching_a_string_walk_pct": 9.5
+    },
+    "thunderbird": {
+      "candidates_offered": 642.4,
+      "reached_a_string_walk_before": 447.6,
+      "reached_a_string_walk_after": 4.1,
+      "words_compared_before": 4021.6,
+      "words_compared_after": 46.7,
+      "ruled_out_by_fingerprint_pct": 69.0,
+      "still_reaching_a_string_walk_pct": 0.6
+    }
+  },
+
+  "ab": {
+    "schedule": "base, new, new, base -- mirrored, so a drift in the machine cancels rather than being attributed to the change. base is c035f5b (the counters, no fingerprint); new is the same tree plus the fingerprint, so the only difference between the binaries is the filter.",
+    "thunderbird": {
+      "base_s": [317.1, 315.8],
+      "new_s": [119.5, 119.9],
+      "speedup": 2.64,
+      "rec_s_before": 51716,
+      "rec_s_after": 137998,
+      "within_arm_spread_pct": 0.4,
+      "reading": "The effect is 164% and the noise is 0.4%. Nothing about this needs arguing."
+    },
+    "spark": {
+      "base_s": [52.1, 52.4],
+      "new_s": [51.1, 50.4],
+      "speedup": 1.03,
+      "within_arm_spread_pct": 1.4,
+      "reading": "3.0%, at roughly twice the spread. Resolved, but weakly, and it should be quoted as 'a few percent' rather than as 3.0."
+    },
+    "why_they_differ_so_much": "Spark holds 11 candidates in a leaf and spends 14.9% of its run mining; Thunderbird holds 642 and spends 64.4%. The fingerprint pays in proportion to leaf size, and it is not free -- hashing the line's own tokens costs the same on both. On Spark the saving and the cost nearly cancel."
+  },
+
+  "what_this_does_not_tell_you": [
+    "Nothing on Linux or x86_64.",
+    "Nothing about the live OTLP writer. Both corpora went through `ingest-file`.",
+    "Nothing about corpora between these two. 11 and 642 candidates per leaf are the ends of the range this repo has; the shape in between is unmeasured.",
+    "Nothing about bit collisions at higher template counts. 64 bits over 11,800 templates already works because the filter is per leaf, not per store -- but a corpus with far more clusters in one leaf would saturate the mask and the filter would quietly weaken. It would stay correct; it would just stop helping. `fingerprinted` in the scan stats is what would show that happening."
+  ]
+}

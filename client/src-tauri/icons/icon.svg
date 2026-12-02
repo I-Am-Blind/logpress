@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- The card: paper stock with a hairline edge, on the macOS icon grid. -->
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="#F0EDE6"/>
+  <rect x="101.5" y="101.5" width="821" height="821" rx="184.5" fill="none" stroke="#C9C3B5" stroke-width="3"/>
+  <!-- Three impressions: lines of the same shape. -->
+  <rect x="236" y="326" width="552" height="34" rx="5" fill="#8A857A"/>
+  <rect x="236" y="394" width="468" height="34" rx="5" fill="#8A857A"/>
+  <rect x="236" y="462" width="516" height="34" rx="5" fill="#8A857A"/>
+  <!-- The rule. -->
+  <rect x="236" y="540" width="552" height="8" fill="#A39D8F"/>
+  <!-- The shape, set once: ink with quads where the values go. -->
+  <rect x="236" y="624" width="164" height="60" rx="6" fill="#1F232B"/>
+  <rect x="424" y="610" width="88" height="88" rx="10" fill="#DCE6DE" stroke="#2A6950" stroke-width="10"/>
+  <rect x="536" y="624" width="104" height="60" rx="6" fill="#1F232B"/>
+  <rect x="664" y="610" width="88" height="88" rx="10" fill="#DCE6DE" stroke="#2A6950" stroke-width="10"/>
+</svg>

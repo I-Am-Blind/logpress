@@ -1,0 +1,73 @@
+# cargo-deny policy for the desktop app, its own cargo workspace (the root
+# deny.toml does not reach it). Run with:
+#   cargo deny --manifest-path client/src-tauri/Cargo.toml --all-features \
+#     --config client/src-tauri/deny.toml check
+
+[graph]
+# Every feature and every target, as in the root policy.
+all-features = true
+
+[advisories]
+yanked = "deny"
+
+# Covers the whole dependency tree, not just direct dependencies.
+unsound = "all"
+unmaintained = "all"
+
+# Each entry names an advisory and why it is accepted here. cargo-deny warns
+# about an entry that matches nothing in the tree; delete it then.
+ignore = [
+    { id = "RUSTSEC-2024-0370", reason = "proc-macro-error is unmaintained, not vulnerable, and only glib-macros and gtk3-macros run it, at compile time; none of it is in the app" },
+    { id = "RUSTSEC-2024-0429", reason = "glib 0.18 is unsound only in VariantStrIter, reachable only through Variant::array_iter_str, which nothing in the app calls; the fix is in glib 0.20, which the GTK3 bindings do not use" },
+]
+
+[licenses]
+# Only what some crate here needs, or an AND expression requires. A crate
+# with a choice is taken under MIT or Apache-2.0.
+#
+# MPL-2.0: cssparser, cssparser-macros, selectors and dtoa-short come through
+# dom_query, build-time only (Tauri's HTML codegen), not shipped. option-ext
+# comes through dirs and is shipped.
+allow = [
+    # The app's own licence.
+    "AGPL-3.0-only",
+    # Permissive, so the AGPL may incorporate it; the gtk-rs bindings, among others, offer nothing else.
+    "MIT",
+    # Permissive, and compatible with GPLv3 and so with the AGPL; tao and sync_wrapper offer nothing else.
+    "Apache-2.0",
+    # Apache-2.0 plus an exception that only adds permissions; target-lexicon offers nothing else.
+    "Apache-2.0 WITH LLVM-exception",
+    # Permissive; alloc-no-stdlib and alloc-stdlib offer nothing else, and brotli requires it with MIT.
+    "BSD-3-Clause",
+    # Permissive; the icu_* crates offer nothing else, and unicode-ident requires it.
+    "Unicode-3.0",
+    # Permissive; foldhash offers nothing else.
+    "Zlib",
+    # Copyleft per file only; its section 3.3 lets those files join an AGPL work, and none here opts out with Exhibit B.
+    "MPL-2.0",
+]
+
+# Everything else is refused; a licence not listed here needs an argued
+# entry before a crate under it can come in.
+
+# cargo-deny's default, as in the root policy.
+confidence-threshold = 0.93
+
+# Per-crate grants. Empty: every licence above is acceptable for the whole tree.
+exceptions = []
+
+[bans]
+# Off, unlike the root policy: every duplicate here sits inside Tauri's own
+# dependencies and reporting them would bury the real errors in inclusion graphs.
+multiple-versions = "allow"
+
+# No wildcard version requirements, as in the root policy.
+wildcards = "deny"
+
+[sources]
+# crates.io and nothing else, as in the root policy: a git dependency is the one
+# kind that can change under a fixed version number.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

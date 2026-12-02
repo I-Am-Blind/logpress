@@ -1,0 +1,173 @@
+{
+  "question": "For the same question over the same corpus, how long does each store take?",
+  "corpus": "Loghub-2.0 Spark, 16,075,117 records, both stores loaded from the same records",
+  "hardware": "Azure Standard_E8pds_v5, 8 vCPU / 64 GB / local NVMe, aarch64",
+  "openobserve_version": "v0.92.2",
+  "needle": "TaskSetManager",
+  "machine_caveat": "Latency only means anything on a quiet machine; nothing else ran during these.",
+  "cache_note": "OpenObserve's result cache is on by default and their own published benchmark uses it. Both readings are here: `cached` is a cache hit, `nocache` is a real scan. Quoting only the cached figure would misrepresent it as query speed.",
+  "shapes": {
+    "window_tail_100_desc": {
+      "asks": "the newest 100 rows in the window; what a log UI opens with",
+      "oo_sql": "SELECT * FROM spark ORDER BY _timestamp DESC LIMIT 100",
+      "openobserve_cached_ms": 2.746,
+      "openobserve_nocache_ms": 19.069,
+      "logpress_server_ms": 179.788,
+      "logpress_cli_ms": 177.919
+    },
+    "severity_floor_error": {
+      "asks": "every ERROR-or-worse row in the window",
+      "oo_sql": "SELECT * FROM spark WHERE severity_number >= 17 LIMIT 100",
+      "openobserve_cached_ms": 2.596,
+      "openobserve_nocache_ms": 25.791,
+      "logpress_server_ms": 59.795,
+      "logpress_cli_ms": 56.418
+    },
+    "substring_case_sensitive": {
+      "asks": "rows whose body contains a literal string, case-sensitive. logpress decodes every block; str_match is OpenObserve's matching semantic and also scans.",
+      "oo_sql": "SELECT * FROM spark WHERE str_match(body, 'TaskSetManager') LIMIT 100",
+      "openobserve_cached_ms": 2.847,
+      "openobserve_nocache_ms": 373.322,
+      "logpress_server_ms": 598.629,
+      "logpress_cli_ms": 597.621
+    },
+    "substring_indexed_match_all": {
+      "asks": "the same question asked the way OpenObserve would ask it: match_all uses the inverted index. logpress has no equivalent, so its column here is the same full scan.",
+      "oo_sql": "SELECT * FROM spark WHERE match_all('TaskSetManager') LIMIT 100",
+      "openobserve_cached_ms": 2.81,
+      "openobserve_nocache_ms": 21.341,
+      "logpress_server_ms": 601.168,
+      "logpress_cli_ms": 597.354,
+      "note": "NOT like-for-like; match_all is case-insensitive and indexed."
+    },
+    "histogram_1m": {
+      "asks": "a count per one-minute bucket over the window",
+      "oo_sql": "SELECT histogram(_timestamp, '1 minute') AS b, count(*) AS n FROM spark GROUP BY b ORDER BY b",
+      "openobserve_cached_ms": 25.228,
+      "openobserve_nocache_ms": 31.653,
+      "logpress_server_ms": 370.256,
+      "logpress_cli_ms": 369.798
+    },
+    "group_by_severity": {
+      "asks": "row count per severity over the window",
+      "oo_sql": "SELECT severity_number, count(*) AS n FROM spark GROUP BY severity_number ORDER BY n DESC",
+      "openobserve_cached_ms": 48.983,
+      "openobserve_nocache_ms": 47.946,
+      "logpress_server_ms": 442.768,
+      "logpress_cli_ms": 438.686
+    },
+    "count_window": {
+      "asks": "how many rows in the window. logpress answers this from minute counters in meta.db and opens no block at all, which is the point of the shape.",
+      "oo_sql": "SELECT count(*) AS n FROM spark",
+      "openobserve_cached_ms": 24.942,
+      "openobserve_nocache_ms": 24.947,
+      "logpress_server_ms": null,
+      "logpress_cli_ms": 2.092
+    }
+  },
+  "headline": "With OpenObserve's cache off: on a genuine scan (str_match) logpress is 1.6x slower, 598.6 ms against 373.3. The 17.5x gap on match_all (21.3 ms) is entirely its tantivy inverted index, which costs 172 MB on this corpus against logpress's 39 KB template table. logpress wins count_window 12x, 2.03 ms against 24.95, by reading minute counters and no blocks.",
+  "finding": {
+    "title": "The template table is an unused inverted index",
+    "detail": "`--contains` goes straight to a per-row render_contains over all 16,075,117 rows. The needle 'TaskSetManager' appears in the literal text of 28 of Spark's 416 templates, and the whole template table is 39,349 bytes. Matching the needle against the template text first would identify every hit without testing a single row. The block-level machinery for it already exists: block_templates(block_id, template_id, n) with an index on (template_id, block_id), which is exact rather than probabilistic and carries a row count, so a COUNT of a substring search could be answered with zero block reads.",
+    "limits": "Sound only where the needle lies in template literal text. A needle inside a variable, or straddling a literal/wildcard join such as 'stage 3', still needs the per-row path or a column-dictionary check; and match_all is case-insensitive, which template matching would have to mirror.",
+    "template_text_sizes": {
+      "note": "Bytes of template literal text per corpus, the thing a needle would be matched against, next to the whole store it belongs to.",
+      "hdfs": {
+        "templates": 65,
+        "template_text_bytes": 7506,
+        "store_bytes": 72409088,
+        "pct_of_store": 0.01
+      },
+      "openstack": {
+        "templates": 74,
+        "template_text_bytes": 10605,
+        "store_bytes": 2945024,
+        "pct_of_store": 0.36
+      },
+      "hadoop": {
+        "templates": 275,
+        "template_text_bytes": 39194,
+        "store_bytes": 1093632,
+        "pct_of_store": 3.58
+      },
+      "spark": {
+        "templates": 416,
+        "template_text_bytes": 39349,
+        "store_bytes": 24981504,
+        "pct_of_store": 0.16
+      },
+      "thunderbird": {
+        "templates": 11800,
+        "template_text_bytes": 910507,
+        "store_bytes": 72536064,
+        "pct_of_store": 1.26
+      },
+      "all_five_corpora_template_text_bytes": 1007161,
+      "openobserve_inverted_index_bytes": 636238049,
+      "ratio": "632x smaller, and logpress already stores it"
+    },
+    "why_this_beats_both": "A scan is O(rows): 599 ms for 16,075,117 rows is ~37 ns/row, so ~37 s at a billion and ~6 min at ten billion. A tantivy index is O(rows) in size. Template text is O(distinct log statements), which saturates -- a codebase has a finite number of log call sites. Thunderbird is the adversarial case at 11,800 templates and is still 890 KB. So resolving a needle against the template table is not a cheaper index, it is asymptotically better than the scan it replaces.",
+    "design": "Text search should be a compiler, not an index: a string becomes a set of template ids plus predicates on param columns. The case that looks hardest -- a needle like 'stage 3' straddling a literal/wildcard join -- dissolves under that reading, because 'stage ' is template literal and '3' is a param value, which is a two-column predicate rather than a straddle. On the SDK path this is already how the data arrives: logpress receives (template, typed args), so no text search is involved at all. The residue the compiler cannot reach is a high-cardinality free-text param, where one column must be scanned -- one column, not the whole row.",
+    "config": "An optional index flag is worth having and OpenObserve already ships the same surface (ZO_ENABLE_INVERTED_INDEX, default true). Sequence it after the compiler, though: if the compiler covers most real queries, the flag guards a feature few would enable."
+  },
+  "mined_text_search_speed": {
+    "what": "How fast `--contains` is on the mined path, by how selective the needle is. Local machine, quiet, Loghub Spark, 16,075,117 records, median of 3 fresh-process runs.",
+    "measured": {
+      "TaskSetManager": {
+        "limit100_ms": 220.7,
+        "count_all_ms": 1743.9,
+        "matched": 47889
+      },
+      "BlockManager": {
+        "limit100_ms": 206.1,
+        "count_all_ms": 1546.2,
+        "matched": 2773022
+      },
+      "Removing": {
+        "limit100_ms": 206.9,
+        "count_all_ms": 1644.1,
+        "matched": 390851
+      },
+      "OutOfMemoryError": {
+        "limit100_ms": 1773.1,
+        "count_all_ms": 1758.6,
+        "matched": 4
+      },
+      "zzz-no-such-token": {
+        "limit100_ms": 1600.5,
+        "count_all_ms": 1585.5,
+        "matched": 0
+      }
+    },
+    "every_case_scanned": 16075117,
+    "every_case_blocks": "62 of 62 decoded, 0 pruned",
+    "THE_FINDING": "Today the more useful the search, the slower it is. A common needle returns in ~206 ms because --limit 100 is satisfied inside the first block and the scan stops. A RARE needle cannot stop: 'OutOfMemoryError' matches 4 rows and costs 1,773 ms, 8.6x more than a needle matching 2.7 million. An absent needle costs 1,600 ms. Searching for something rare is exactly what an operator does during an incident, and it is the slowest query in the system.",
+    "what_the_resolver_would_do": {
+      "OutOfMemoryError": {
+        "lookup_ms": 0.145,
+        "matching_templates": 1,
+        "blocks": "2 of 62",
+        "blocks_prunable_pct": 96.8
+      },
+      "aborting job": {
+        "lookup_ms": 0.084,
+        "matching_templates": 2,
+        "blocks": "9 of 62",
+        "blocks_prunable_pct": 85.5
+      },
+      "TaskSetManager": {
+        "lookup_ms": 0.213,
+        "matching_templates": 28,
+        "blocks": "16 of 62",
+        "blocks_prunable_pct": 74.2
+      },
+      "zzz-no-such-token": {
+        "lookup_ms": 0.041,
+        "matching_templates": 0,
+        "note": "zero template matches is NOT proof of absence -- the global and per-block dictionaries must be checked too before answering 'no results'"
+      },
+      "caveat": "Tier 1 alone undercounts matches: it finds 2 of the 4 OutOfMemoryError rows and 3,203 of the 47,889 TaskSetManager rows, because the rest live in the global dictionary. Pruning is the part that is sound from tier 1 alone, and pruning is what governs latency."
+    }
+  },
+  "CORRECTION": "The headline's \"17.5x gap on match_all\" is 373.322/21.341 -- OpenObserve's own str_match against its own match_all, i.e. what its index buys OPENOBSERVE. In a headline of logpress-vs-OpenObserve figures it reads as our gap, and it is not. The logpress-vs-OpenObserve ratio on that row is 597.354/21.341 = 28.0x (CLI), 601.168/21.341 = 28.2x (server). No measurement changed; only the arithmetic drawn from it was wrong. The headline text is left as it was written so the error is visible rather than quietly gone -- do not quote 17.5x as a logpress figure."
+}

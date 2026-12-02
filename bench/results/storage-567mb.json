@@ -1,0 +1,11 @@
+{
+  "note": "Same corpus and method as storage-5gb.json, at 1/9 the scale, to show the ratio is scale-stable.",
+  "corpus": {
+    "generator": "bench/gen_synthetic.py -n 3000000 --seed 4242",
+    "raw_bytes": 567286953,
+    "records": 3000000
+  },
+  "logpress": { "on_disk_bytes": 61206528, "blocks": 46, "templates": 98, "ratio_vs_raw": 9.27 },
+  "signoz_logs_v2": { "on_disk_bytes": 150431815, "ratio_vs_raw": 3.77 },
+  "delta": { "logpress_smaller_by": 2.46, "bytes_saved": 89225287 }
+}

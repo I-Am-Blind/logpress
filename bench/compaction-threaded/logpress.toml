@@ -1,0 +1,24 @@
+# The configuration that forces compaction to run throughout a corpus30 load.
+#
+# Everything not commented below is bench/corpus30/logpress.toml unchanged.
+
+[storage]
+block_events = 262144
+# 200 ms instead of 5000. Blocks seal on age long before they fill, so the
+# store fills with small blocks and compaction always has candidates.
+block_max_age_ms = 200
+zstd_level = 7
+
+[ingest]
+fsync_interval_ms = 100
+
+[retention]
+max_age_days = 0
+
+[compaction]
+enabled = true
+# 2 s instead of 300, so a pass runs on almost every tick of the load.
+check_interval_secs = 2
+# An explicit candidate threshold instead of block_events / 8 = 32,768. Age
+# sealed blocks land well above that, and a merge needs candidates.
+min_block_events = 60000

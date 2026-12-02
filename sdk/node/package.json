@@ -1,0 +1,60 @@
+{
+  "name": "@logpress/node",
+  "version": "0.1.0",
+  "description": "Deferred-formatting log SDK for the logpress agent. Zero runtime dependencies.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/logpress/logpress.git",
+    "directory": "sdk/node"
+  },
+  "homepage": "https://github.com/logpress/logpress/tree/main/sdk/node#readme",
+  "bugs": {
+    "url": "https://github.com/logpress/logpress/issues"
+  },
+  "type": "commonjs",
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/esm/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/esm/index.d.ts",
+      "import": "./dist/esm/index.js",
+      "require": "./dist/cjs/index.js",
+      "default": "./dist/cjs/index.js"
+    },
+    "./internal": {
+      "types": "./dist/esm/internal.d.ts",
+      "import": "./dist/esm/internal.js",
+      "require": "./dist/cjs/internal.js",
+      "default": "./dist/cjs/internal.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
+    "test": "npm run build && node --test \"test/*.test.mjs\"",
+    "bench": "npm run build && node bench/call.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.1",
+    "typescript": "^7.0.2"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "logging",
+    "telemetry",
+    "observability",
+    "logpress"
+  ]
+}

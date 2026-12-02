@@ -1,0 +1,117 @@
+{
+  "note": "What short block ages actually cost. Measured 2026-08-19 on 3,000,000 lines of Loghub-2.0 Spark (312,159,613 raw bytes) via `logpress ingest-file --max-events K`. Events-per-block is the variable that matters: a block sealed by a 1s timer at 1,000 events/sec holds exactly as many events as one sealed by a 1,000-event count trigger, so sweeping the count trigger measures both.",
+  "curve": [
+    {
+      "events_per_block": 200,
+      "stored_bytes": 33869824,
+      "bytes_per_event": 11.29,
+      "ratio_vs_raw": 9.22,
+      "pct_above_best": 619.1
+    },
+    {
+      "events_per_block": 1000,
+      "stored_bytes": 14110720,
+      "bytes_per_event": 4.7,
+      "ratio_vs_raw": 22.12,
+      "pct_above_best": 199.4
+    },
+    {
+      "events_per_block": 5000,
+      "stored_bytes": 7278592,
+      "bytes_per_event": 2.43,
+      "ratio_vs_raw": 42.89,
+      "pct_above_best": 54.8
+    },
+    {
+      "events_per_block": 10000,
+      "stored_bytes": 6209536,
+      "bytes_per_event": 2.07,
+      "ratio_vs_raw": 50.27,
+      "pct_above_best": 31.8
+    },
+    {
+      "events_per_block": 50000,
+      "stored_bytes": 5058560,
+      "bytes_per_event": 1.69,
+      "ratio_vs_raw": 61.71,
+      "pct_above_best": 7.6
+    },
+    {
+      "events_per_block": 100000,
+      "stored_bytes": 4829184,
+      "bytes_per_event": 1.61,
+      "ratio_vs_raw": 64.64,
+      "pct_above_best": 2.5
+    },
+    {
+      "events_per_block": 262144,
+      "stored_bytes": 4718592,
+      "bytes_per_event": 1.57,
+      "ratio_vs_raw": 66.16,
+      "pct_above_best": 0.0
+    },
+    {
+      "events_per_block": 524288,
+      "stored_bytes": 4755456,
+      "bytes_per_event": 1.59,
+      "ratio_vs_raw": 65.64,
+      "pct_above_best": 1.3
+    }
+  ],
+  "optimum": "262,144 events per block, at 1.57 bytes/event. Note this is the shipped default and it beats 524,288 (1.59) on this corpus -- levers.json called 524k 'the knee' but that was measured on the synthetic generator. On real Spark logs the current default is already optimal.",
+  "cost_by_traffic_rate": {
+    "comment": "bytes/event at each rate, for a 5s (default) and 1s (realtime) block age.",
+    "rows": [
+      {
+        "events_per_sec": 100,
+        "age_5s": 7.54,
+        "age_1s": 11.29,
+        "pct_worse_1s_vs_5s": 50
+      },
+      {
+        "events_per_sec": 1000,
+        "age_5s": 2.43,
+        "age_1s": 4.7,
+        "pct_worse_1s_vs_5s": 93
+      },
+      {
+        "events_per_sec": 10000,
+        "age_5s": 1.69,
+        "age_1s": 2.07,
+        "pct_worse_1s_vs_5s": 22
+      },
+      {
+        "events_per_sec": 50000,
+        "age_5s": 1.57,
+        "age_1s": 1.69,
+        "pct_worse_1s_vs_5s": 8
+      },
+      {
+        "events_per_sec": 100000,
+        "age_5s": 1.57,
+        "age_1s": 1.61,
+        "pct_worse_1s_vs_5s": 3
+      },
+      {
+        "events_per_sec": 262144,
+        "age_5s": 1.57,
+        "age_1s": 1.57,
+        "pct_worse_1s_vs_5s": 0
+      },
+      {
+        "events_per_sec": 1000000,
+        "age_5s": 1.57,
+        "age_1s": 1.57,
+        "pct_worse_1s_vs_5s": 0
+      }
+    ]
+  },
+  "findings": [
+    "Realtime is nearly free above ~50,000 events/sec: a 1s block age costs 8% at 50k and 3% at 100k. Above ~262,144 events/sec the count trigger fires inside a second and the age setting is irrelevant.",
+    "Realtime is expensive below ~10,000 events/sec: 32% at 10k, 199% at 1k, 619% at 100 events/sec.",
+    "The 5s default is itself expensive for quiet services: at 100 events/sec it stores 7.54 bytes/event against an achievable 1.57, which is 4.8x worse. Low-traffic services want LONGER blocks, not shorter -- which is what the max-compression profile is for.",
+    "A partial refutation of the hypothesis this test was written to check. The cost does self-limit in absolute terms at the low end -- at 100 events/sec, 1s blocks cost 0.03 GB/day extra -- but the percentage is brutal, and the largest absolute overhead is in the middle of the range, about 0.5 GB/day at 50,000 events/sec."
+  ],
+  "consequence_for_profiles": "realtime must not be the default. balanced (5s) stays default; realtime (1s) is opt-in and is honestly documented as costing almost nothing above 50k events/sec and a great deal below 10k. A max-compression profile with a long block age is genuinely useful for quiet services, which the 5s default currently serves badly.",
+  "caveat": "One corpus, one shape of data. Spark has 491 templates in 16M lines; a corpus with far more templates per block (Thunderbird has 18,754) amortises block overhead differently and the curve will not be identical. The direction is structural -- fewer events per block means less to amortise the block dictionary and shorter columns for zstd -- but the magnitudes are Spark's."
+}

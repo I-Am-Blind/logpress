@@ -1,0 +1,25 @@
+dataset: OpenSSH_2k
+lines: 2000
+templated: 1975
+overflow: 25
+live_templates: 19
+---
+   351  <*> LabSZ sshd[<*>]: pam_unix(sshd:auth): authentication failure; logname= uid=<*> euid=<*> tty=ssh ruser= <#>  <#>
+   293  <*> LabSZ sshd[<*>]: Received disconnect from <*>: <*>: <#> <#> <#>
+   287  <*> LabSZ sshd[<*>]: <#> password for <#> from <*> port <*> ssh2
+   134  <*> LabSZ sshd[<*>]: pam_unix(sshd:auth): check pass; user unknown
+   111  <*> LabSZ sshd[<*>]: Invalid user <#> from <*>
+   111  <*> LabSZ sshd[<*>]: input_userauth_request: invalid user <#> [preauth]
+   109  <*> LabSZ sshd[<*>]: pam_unix(sshd:auth): authentication failure; logname= uid=<*> euid=<*> tty=ssh ruser= <#> 
+    83  <*> LabSZ sshd[<*>]: reverse mapping checking getaddrinfo for <#> [<*>] failed - POSSIBLE BREAK-IN ATTEMPT!
+    44  <*> LabSZ sshd[<*>]: error: Received disconnect from <*>: <*>: No more user authentication methods available. [preauth]
+    33  <*> LabSZ sshd[<*>]: Connection closed by <*> [preauth]
+     9  <*> LabSZ sshd[<*>]: Did not receive identification string from <*>
+     6  <*> LabSZ sshd[<*>]: PAM <*> more authentication <#> logname= uid=<*> euid=<*> tty=ssh ruser= rhost=<*> 
+     6  <*> LabSZ sshd[<*>]: PAM service(sshd) ignoring max retries; <*> > <*>
+     6  <*> LabSZ sshd[<*>]: Received disconnect from <*>: <*>: Closed due to user request. [preauth]
+     1  <*> LabSZ sshd[<*>]: Disconnecting: Too many authentication failures for <#> [preauth]
+     1  <*> LabSZ sshd[<*>]: Failed <#> for invalid user <#> from <*> port <*> <#>
+     1  <*> LabSZ sshd[<*>]: PAM <*> more authentication failures; logname= uid=<*> euid=<*> tty=ssh ruser= <#>  user=root
+     1  <*> LabSZ sshd[<*>]: error: Received disconnect from <*>: <*>: com.jcraft.jsch.JSchException: Auth fail [preauth]
+     1  <*> LabSZ sshd[<*>]: message repeated <*> times: [ Failed password for root from <*> port <*> ssh2]

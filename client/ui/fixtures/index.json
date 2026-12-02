@@ -1,0 +1,33 @@
+{
+  "stores": [
+    {
+      "name": "spark3m-store",
+      "label": "Spark, 3 million lines",
+      "window": {
+        "since": "2023-11-14T22:13:00Z",
+        "until": "2023-11-14T23:04:00Z"
+      },
+      "extent": {
+        "since": "2023-11-14T22:13:20.001Z",
+        "until": "2023-11-14T23:03:20.000Z"
+      },
+      "traces": []
+    },
+    {
+      "name": "corpus30-store",
+      "label": "Ten services, six hours",
+      "window": {
+        "since": "2026-07-30T18:00:00Z",
+        "until": "2026-07-31T00:00:00Z"
+      },
+      "extent": {
+        "since": "2026-07-30T18:00:00.201Z",
+        "until": "2026-07-30T23:59:59.870Z"
+      },
+      "traces": [
+        "7547f26f8ac00ff97122b36934170385",
+        "0a83a14f9ce32e64e9ba68de7d6934c8"
+      ]
+    }
+  ]
+}

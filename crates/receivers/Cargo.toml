@@ -1,0 +1,56 @@
+[package]
+name = "logpress-receivers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "The sockets logpress listens on: the SDK's own protocol, OTLP over HTTP and gRPC, and the forwarder that sends sealed blocks upstream"
+repository = "https://github.com/logpress/logpress"
+keywords = ["opentelemetry", "otlp", "grpc", "networking", "observability"]
+categories = ["network-programming", "asynchronous"]
+
+# Only crates below this one. `logpress-query` is NOT here and must not be: a
+# receiver accepts records and answers whether they are durable, and never
+# reads one back.
+[dependencies]
+logpress-auth.workspace = true
+logpress-codec.workspace = true
+logpress-config.workspace = true
+logpress-ingest.workspace = true
+logpress-otlp.workspace = true
+logpress-util.workspace = true
+logpress-wire.workspace = true
+anyhow.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tokio.workspace = true
+
+# OTLP ingest. `prost` and the generated OTLP message set, not a hand-rolled
+# decoder: owning a parser for attacker-supplied protobuf costs more than the
+# bytes they add.
+prost = "0.14"
+# `gen-tonic`, not `gen-tonic-messages`: the former also generates the
+# LogsService server stub, the whole of the gRPC path.
+# `trace` alongside `logs`: `crates/otlp/src/spans.rs` turns each span into
+# two ordinary events, so the receiver needs the trace message set and the
+# TraceService stub.
+# `metrics` for the third signal: the message set for all five OTLP
+# instruments plus the MetricsService stub. See `crates/otlp/src/metrics.rs`
+# for why this is carried for correlation, not compression.
+opentelemetry-proto = { version = "0.33", default-features = false, features = ["logs", "trace", "metrics", "gen-tonic"] }
+# OTLP/gRPC. `@opentelemetry/exporter-logs-otlp-grpc` is the third stock
+# exporter and the OTel Collector's default receiver protocol, so a receiver
+# without it is one an existing pipeline may be unable to reach at all.
+tonic = { version = "0.14", default-features = false, features = ["router", "server", "codegen", "transport"] }
+# For adapting our own Listener into the stream tonic wants to serve.
+tokio-stream = "0.1"
+
+# `test-util` and nothing else: it is what `#[tokio::test(start_paused = true)]`
+# needs, and it is how `listener.rs` asserts a sixty-second idle timeout in
+# microseconds instead of waiting a minute for it. Declared here, not
+# inherited, so `cargo test -p logpress-receivers` alone has it.
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "test-util"] }
+
+[lints]
+workspace = true

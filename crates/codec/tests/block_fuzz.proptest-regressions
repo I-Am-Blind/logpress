@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 1a72dc7e49dbe3cfe8b9bd335eb07f3b55db9f95d5c6dbf51912ceb4df8f53a9 # shrinks to Plan { seed: Real, edits: [Forge(Index(14733631337455616106), 1099511627776)], restamp: true }
+cc beb0e8acae8be0c56ea71a1de6a2670652853ee531ee7ce94b16d91006ae11bc # shrinks to Plan { seed: Real, edits: [Poke(Index(59409803780062969), 2)], restamp: true }

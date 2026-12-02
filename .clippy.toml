@@ -1,0 +1,23 @@
+# Thresholds for the complexity lints clippy already has.
+#
+# Function length is checked here, where it shows up in the editor while the
+# code is being written. scripts/navigability.py checks only what clippy has no
+# lint for: how many top-level items live in one file, which is what decides
+# whether a file has a subject.
+#
+# 150 lines, because that is roughly what fits on a screen and a half.
+# `make complexity` lists the functions over it.
+too-many-lines-threshold = 150
+
+# Cognitive complexity counts nesting and branching rather than lines, so it
+# catches the 80-line function that is harder to read than a 200-line one.
+cognitive-complexity-threshold = 30
+
+# 8, one above clippy's default. A function over it carries an
+# `#[allow(clippy::too_many_arguments)]`: a long signature is the symptom of a
+# long function, and fixing the length fixes it.
+too-many-arguments-threshold = 8
+
+# A `Result<Option<Vec<(u64, String)>>, Error>` is fine; three more levels is a
+# type that wants a name.
+type-complexity-threshold = 250

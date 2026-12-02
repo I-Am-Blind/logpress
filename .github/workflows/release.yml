@@ -1,0 +1,417 @@
+name: Release
+
+# Tag-triggered; builds the logpress binary and the desktop app around it on
+# four platforms, checks each reports the tagged version, and opens a draft
+# GitHub release with a SHA256SUMS. Does not cargo publish, npm publish,
+# docker push, sign or notarize; those are manual steps in docs/RELEASING.md,
+# since an npm or crates.io version is immutable once published.
+#
+# workflow_dispatch runs everything except the release itself, for rehearsal.
+# Runs on GitHub's hosted runners, not the project's own VM, since a release
+# needs macOS and x86_64 machines and a fixed glibc floor the VM doesn't have.
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  agree:
+    name: Tag and versions agree
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # Same shape as the `msrv` job in ci.yml; the anchored pattern skips the `logpress-codec = { ..., version = ... }` line, which doesn't start with `version`.
+      - name: Read the declared version
+        id: v
+        run: |
+          v=$(sed -n 's/^version *= *"\([^"]*\)".*/\1/p' Cargo.toml | head -1)
+          test -n "$v" || { echo "no version in [workspace.package]"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "workspace version: $v"
+
+      # Fails before the build, since otherwise the artifacts would be built, named and attached before anyone noticed the mismatch.
+      - name: The tag names that version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          tag="${GITHUB_REF#refs/tags/}"
+          want="v${{ steps.v.outputs.version }}"
+          test "$tag" = "$want" \
+            || { echo "::error::tag $tag but the workspace says $want"; exit 1; }
+
+      # Duplicated from the `versions` job in ci.yml: a release is the one moment being wrong is permanent, so it's checked again on the exact tree shipped.
+      - name: Everything else carries it too
+        run: |
+          v="${{ steps.v.outputs.version }}"
+          bad=$(sed -n 's/^\(logpress-[a-z]*\) *=.*version *= *"\([^"]*\)".*/\1 \2/p' Cargo.toml \
+                  | awk -v v="$v" '$2 != v')
+          test -z "$bad" \
+            || { echo "::error::workspace.dependencies entries not at $v: $bad"; exit 1; }
+          for p in sdk/node sdk/node/otel client; do
+            got=$(node -p "require('./$p/package.json').version")
+            test "$got" = "$v" \
+              || { echo "::error::$p/package.json is $got, want $v"; exit 1; }
+          done
+          got=$(sed -n 's/^version *= *"\([^"]*\)".*/\1/p' client/src-tauri/Cargo.toml | head -1)
+          test "$got" = "$v" \
+            || { echo "::error::client/src-tauri/Cargo.toml is $got, want $v"; exit 1; }
+
+  build:
+    name: ${{ matrix.target }}
+    needs: agree
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      # One target failing must not cancel three good builds.
+      fail-fast: false
+      matrix:
+        include:
+          # Every build is native: rusqlite is bundled and the zstd and jemalloc crates compile their own C, so cross-compiling all three isn't worth it.
+          - target: x86_64-unknown-linux-gnu
+            runner: ubuntu-22.04
+          - target: aarch64-unknown-linux-gnu
+            runner: ubuntu-22.04-arm
+          - target: x86_64-apple-darwin
+            runner: macos-15-intel
+          - target: aarch64-apple-darwin
+            runner: macos-14
+          # No Windows row: crates/store/src/handle.rs requires flock(2) and crates/wire/src/transport.rs requires Unix sockets, so the engine doesn't compile there.
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The default fetch already gives build.rs a commit; this is here so nobody adds fetch-depth: 0 or removes .git thinking otherwise.
+          fetch-depth: 1
+
+      - name: Put cargo on PATH
+        run: echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Show toolchain
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          cargo --version
+
+      - uses: Swatinem/rust-cache@v2
+
+      # No --target is passed, so the matrix label is a claim about the runner, not an instruction to cargo; checked or a mislabelled artifact ships the wrong arch.
+      - name: The runner is the target it claims
+        run: |
+          host=$(rustc -vV | sed -n 's/^host: //p')
+          test "$host" = "${{ matrix.target }}" \
+            || { echo "::error::runner host is $host, matrix says ${{ matrix.target }}"; exit 1; }
+
+      # crates/version/build.rs stamps LP_BUILD_DATE from this, so two builds of one tag produce the same binary rather than falling back to *now*.
+      - name: Build
+        run: |
+          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+          export SOURCE_DATE_EPOCH
+          echo "SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH"
+          cargo build --release --locked -p logpress-agent --bin logpress
+
+      # Catches a binary built from the wrong tree, or one that can't start, which a successful compile alone wouldn't.
+      - name: It runs, and it is the version on the tin
+        run: |
+          out=$(./target/release/logpress --version)
+          echo "$out"
+          case "$out" in
+            "logpress ${{ needs.agree.outputs.version }} ("*) ;;
+            *) echo "::error::--version says '$out'"; exit 1 ;;
+          esac
+
+      # AGPL section 4 requires giving recipients a copy of the License, and a release asset is all a downloader gets, so the tarball carries it too.
+      - name: Pack
+        id: pack
+        run: |
+          name="logpress-${{ needs.agree.outputs.version }}-${{ matrix.target }}"
+          mkdir -p "dist/$name"
+          cp target/release/logpress "dist/$name/"
+          cp LICENSE NOTICE LICENSING.md README.md logpress.toml.example "dist/$name/"
+          # Linux only: a systemd unit is noise in a macOS tarball.
+          case "${{ matrix.target }}" in
+            *-linux-*) cp deploy/logpress.service "dist/$name/" ;;
+          esac
+          # gzip -n drops the embedded mtime and filename; only the binary inside is reproducible across runners, which is what SOURCE_DATE_EPOCH is for.
+          tar cf - -C dist "$name" | gzip -9n > "dist/$name.tar.gz"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      # Asserted on the built artifact, not the working tree, since the working tree is not what gets downloaded.
+      - name: The tarball ships the licence it declares
+        run: |
+          tar xzOf "dist/${{ steps.pack.outputs.name }}.tar.gz" \
+            "${{ steps.pack.outputs.name }}/LICENSE" > /tmp/shipped-license \
+            || { echo "::error::the tarball ships no LICENSE"; exit 1; }
+          grep -q "GNU AFFERO GENERAL PUBLIC LICENSE" /tmp/shipped-license \
+            || { echo "::error::the tarball ships a LICENSE that is not the AGPL"; exit 1; }
+
+      # The engine tarball stays the engine alone; this catches a Pack change that adds desktop-client files, since the tarball would otherwise just look bigger.
+      - name: The tarball ships no desktop client
+        run: |
+          if tar tzf "dist/${{ steps.pack.outputs.name }}.tar.gz" \
+               | grep -Ei 'client|tauri|\.app/|\.dmg$'; then
+            echo "::error::the paths above look like desktop-client artefacts, and the engine tarball carries the engine only"
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.pack.outputs.name }}
+          path: dist/${{ steps.pack.outputs.name }}.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  # Built around the engine binary the `build` job packed for the same target: stage-engine.sh stages it as Tauri's sidecar, so the app ships that exact build.
+  desktop:
+    name: desktop ${{ matrix.target }}
+    needs: [agree, build]
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            runner: ubuntu-22.04
+            bundles: deb,appimage
+          - target: aarch64-unknown-linux-gnu
+            runner: ubuntu-22.04-arm
+            bundles: deb,appimage
+          - target: x86_64-apple-darwin
+            runner: macos-15-intel
+            bundles: app,dmg
+          - target: aarch64-apple-darwin
+            runner: macos-14
+            bundles: app,dmg
+    env:
+      ENGINE: logpress-${{ needs.agree.outputs.version }}-${{ matrix.target }}
+      APP: logpress-desktop-${{ needs.agree.outputs.version }}-${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Put cargo on PATH
+        run: echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      # stage-engine.sh and Tauri both key the sidecar by the host's target triple, so the runner must match the target the engine was built for.
+      - name: The runner is the target it claims
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          host=$(rustc -vV | sed -n 's/^host: //p')
+          test "$host" = "${{ matrix.target }}" \
+            || { echo "::error::runner host is $host, matrix says ${{ matrix.target }}"; exit 1; }
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ env.ENGINE }}
+          path: engine
+
+      # Run through bash, not by path, so a lost executable bit can't fail this.
+      - name: Stage the engine as the app's sidecar
+        run: |
+          tar xzf "engine/$ENGINE.tar.gz" -C engine
+          bash client/scripts/stage-engine.sh "engine/$ENGINE/logpress"
+
+      # The list Tauri's own GitHub Actions guide installs.
+      - name: Install the webview's build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: client/src-tauri -> target
+
+      # --bundles names exactly what ships, so a tauri.conf.json change can't add or drop a release asset silently.
+      - name: Build
+        working-directory: client
+        run: |
+          npm ci
+          npm run tauri build -- --bundles ${{ matrix.bundles }}
+
+      - name: Collect
+        run: |
+          b=client/src-tauri/target/release/bundle
+          mkdir -p out
+          case "${{ matrix.target }}" in
+            *-apple-darwin)
+              cp "$b"/dmg/*.dmg "out/$APP.dmg" ;;
+            *-linux-gnu)
+              cp "$b"/deb/*.deb "out/$APP.deb"
+              cp "$b"/appimage/*.AppImage "out/$APP.AppImage" ;;
+          esac
+          ls -l out
+
+      # Asserted on what was bundled, not staged: a name collision could let the app replace the sidecar and still build cleanly; the alarm stops a hang.
+      - name: The bundles carry the engine they were built around
+        run: |
+          want=$("engine/$ENGINE/logpress" --version)
+          check() {
+            got=$(perl -e 'alarm 20; exec @ARGV' "$1" --version 2>&1) || true
+            if [ "$got" != "$want" ]; then
+              echo "::error::$1 --version says '$got', want '$want'"
+              return 1
+            fi
+            echo "$1: $got"
+          }
+          case "${{ matrix.target }}" in
+            *-apple-darwin)
+              app=$(ls -d client/src-tauri/target/release/bundle/macos/*.app)
+              check "$app/Contents/MacOS/logpress" ;;
+            *-linux-gnu)
+              dpkg-deb -x "out/$APP.deb" deb-root
+              check deb-root/usr/bin/logpress
+              mkdir appimage-root
+              (cd appimage-root && "../out/$APP.AppImage" --appimage-extract > /dev/null)
+              check appimage-root/squashfs-root/usr/bin/logpress ;;
+          esac
+
+      # bundle.resources in tauri.conf.json copies LICENSE, NOTICE, LICENSING.md and each bundled font's OFL text into the app's resource directory.
+      - name: The bundles carry the licence
+        run: |
+          carries() {
+            for f in LICENSE NOTICE LICENSING.md; do
+              cmp -s "$f" "$1/$f" \
+                || { echo "::error::$2 does not carry the repository's $f"; return 1; }
+            done
+            grep -q "GNU AFFERO GENERAL PUBLIC LICENSE" "$1/LICENSE" \
+              || { echo "::error::$2 carries a LICENSE that is not the AGPL"; return 1; }
+            for f in client/ui/fonts/*/OFL.txt; do
+              cmp -s "$f" "$1/${f#client/ui/}" \
+                || { echo "::error::$2 does not carry ${f#client/ui/}"; return 1; }
+            done
+            echo "$2: LICENSE, NOTICE, LICENSING.md and the fonts' OFL texts"
+          }
+          case "${{ matrix.target }}" in
+            *-apple-darwin)
+              app=$(ls -d client/src-tauri/target/release/bundle/macos/*.app)
+              carries "$app/Contents/Resources" "$app"
+              mnt="$RUNNER_TEMP/dmg"
+              mkdir -p "$mnt"
+              hdiutil attach -nobrowse -readonly -noautoopen -mountpoint "$mnt" "out/$APP.dmg" > /dev/null
+              carries "$(ls -d "$mnt"/*.app)/Contents/Resources" "$APP.dmg"
+              hdiutil detach "$mnt" > /dev/null ;;
+            *-linux-gnu)
+              dpkg-deb -x "out/$APP.deb" licence-deb
+              carries licence-deb/usr/lib/logpress "$APP.deb"
+              mkdir licence-appimage
+              (cd licence-appimage && "../out/$APP.AppImage" --appimage-extract > /dev/null)
+              carries licence-appimage/squashfs-root/usr/lib/logpress "$APP.AppImage" ;;
+          esac
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.APP }}
+          path: |
+            out/*.dmg
+            out/*.deb
+            out/*.AppImage
+          if-no-files-found: error
+          retention-days: 7
+
+  image:
+    name: Container image (built, never pushed)
+    needs: agree
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # Builds and smoke-tests the image so a broken Dockerfile is found here; nothing is pushed, since publishing is a manual step in docs/RELEASING.md.
+      - name: Build
+        run: |
+          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+          docker build \
+            --build-arg "SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH" \
+            -t "logpress:${{ needs.agree.outputs.version }}" .
+
+      - name: It runs, and it carries its licence
+        run: |
+          tag="logpress:${{ needs.agree.outputs.version }}"
+          docker run --rm "$tag" --version
+          docker run --rm --entrypoint sh "$tag" -c \
+            'grep -q "GNU AFFERO GENERAL PUBLIC LICENSE" /usr/share/doc/logpress/LICENSE' \
+            || { echo "::error::the image ships no AGPL text"; exit 1; }
+          # Writes a store and reads it back as the unprivileged user the image runs as.
+          docker run --rm "$tag" stats
+
+  release:
+    name: Draft release
+    needs: [agree, build, desktop, image]
+    # Tags only; a workflow_dispatch run stops at the artifacts, for a safe rehearsal.
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      # The only write grant in this file, scoped to the one job that needs it.
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        working-directory: dist
+        run: |
+          ls -l
+          sha256sum -- *.tar.gz *.dmg *.deb *.AppImage | tee SHA256SUMS
+
+      # Written here, not generated from CHANGELOG.md, to avoid quietly shipping the wrong section; edit the draft before publishing.
+      - name: Notes
+        run: |
+          {
+            echo "Nothing here is automatic beyond the build. See CHANGELOG.md for"
+            echo "what changed, and docs/RELEASING.md for what a release involves."
+            echo
+            echo "**The binary is not named after the crate.** \`cargo install"
+            echo "logpress-agent\` installs an executable called \`logpress\`."
+            echo
+            echo "**Unix only.** The data directory is held with \`flock(2)\`, so there"
+            echo "is no Windows build and there is not going to be one."
+            echo
+            echo "**The desktop app** is the \`logpress-desktop-*\` assets: a \`.dmg\` for"
+            echo "macOS, a \`.deb\` and an \`.AppImage\` for Linux. Each carries the same"
+            echo "engine binary as the tarball for its platform."
+            echo
+            echo "Verify a download against \`SHA256SUMS\`:"
+            echo
+            echo '```'
+            echo "sha256sum -c SHA256SUMS --ignore-missing"
+            echo '```'
+            echo
+            echo "The assets are **not signed**. \`SHA256SUMS\` proves a download matches"
+            echo "what this workflow built; it does not prove who built it. The macOS app"
+            echo "is not notarized either, so macOS refuses to open it until it is allowed"
+            echo "under System Settings, Privacy & Security, or its quarantine flag is"
+            echo "removed with \`xattr -dr com.apple.quarantine\` on the installed app."
+          } > /tmp/notes.md
+          cat /tmp/notes.md
+
+      # --draft, always: the last point a human can check everything before anyone can download it. --verify-tag refuses to invent a tag that doesn't exist.
+      - name: Open the draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF#refs/tags/}" \
+            --draft \
+            --verify-tag \
+            --title "${GITHUB_REF#refs/tags/}" \
+            --notes-file /tmp/notes.md \
+            dist/*.tar.gz dist/*.dmg dist/*.deb dist/*.AppImage dist/SHA256SUMS

@@ -1,0 +1,6 @@
+# Pinned so every machine and every rustfmt version agrees; otherwise two
+# versions reformat files nobody touched.
+#
+# 100 matches how the code is written and is rustfmt's default, stated here.
+max_width = 100
+edition = "2021"

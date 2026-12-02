@@ -1,0 +1,58 @@
+[package]
+name = "logpress-query"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Reading a logpress store back: the scan engine, the result cache, the HTTP query API and the command bodies behind them"
+repository = "https://github.com/logpress/logpress"
+keywords = ["query", "log-search", "observability", "http-api", "sqlite"]
+categories = ["database-implementations", "command-line-utilities"]
+
+# Read-only: this crate takes no writer lock, so it can answer against a
+# directory another process is writing to.
+[dependencies]
+logpress-auth.workspace = true
+logpress-codec.workspace = true
+logpress-config.workspace = true
+logpress-otlp.workspace = true
+logpress-store.workspace = true
+logpress-util.workspace = true
+logpress-version.workspace = true
+logpress-wire.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+zstd.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
+clap = { version = "4", features = ["derive"] }
+# For the result cache only: one SQLite database this crate creates beside
+# the store, not inside it. No statement here touches a store schema.
+rusqlite = { version = "0.40", features = ["bundled"] }
+
+# Declared here, not inherited, so `cargo test -p logpress-query` compiles on
+# its own. Tests also need the shipped binary; `cargo build -p logpress-agent`
+# produces it, and `shipped_binary` in `api/tests/harness.rs` finds it.
+[dev-dependencies]
+# Builds the test fixture by ingesting real log files, so tests run over
+# blocks a writer actually wrote. Nothing in the write path depends on this
+# crate.
+logpress-ingest.workspace = true
+tempfile = "3"
+# For `waterfall`'s tests, which build OTLP span requests to decode. The only
+# place this crate touches protobuf.
+opentelemetry-proto = { version = "0.33", default-features = false, features = ["trace", "gen-tonic"] }
+# The async tests need a runtime and the attribute macro; `test-util` is for
+# the ones that assert a timeout in microseconds instead of waiting for it.
+tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "io-util", "test-util"] }
+
+# Backs the test-only global allocator in `scan/counting_alloc.rs`, so
+# per-row allocation counts are measured against jemalloc, the allocator a
+# release build uses. Off unix that allocator falls back to `System`, which a
+# release build uses there too.
+[target.'cfg(unix)'.dev-dependencies]
+tikv-jemallocator = { version = "0.7", default-features = false }
+
+[lints]
+workspace = true

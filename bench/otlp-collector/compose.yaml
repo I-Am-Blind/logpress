@@ -1,0 +1,12 @@
+# Collector image version pinned via OTELCOL_VERSION for reproducible runs.
+services:
+  collector:
+    image: otel/opentelemetry-collector-contrib:${OTELCOL_VERSION}
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./collector.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      - "${OTLP_HTTP_PORT}:4318"
+      - "${OTLP_GRPC_PORT}:4317"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

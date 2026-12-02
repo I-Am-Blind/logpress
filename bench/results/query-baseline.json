@@ -1,0 +1,34 @@
+{
+  "note": "First measurements of the read path, on 3,000,000 lines of Loghub-2.0 Spark (312 MB raw) stored as 12 blocks of 4.57 MB total. Measured 2026-08-19.",
+  "where_the_time_goes": "Decoding is 96% of a query and filtering is nearly free: on a substring query over 3M events the serial path spent 1,608 ms in decode_block and 23 ms applying predicates. That ruled out predicate work as a target and pointed at decode.",
+  "optimisation": "Blocks are independent, so they now decode on several threads and are consumed in timestamp order. The first block is decoded alone, because a --limit 10 is usually answered by it and decoding a whole batch for ten lines would be slower than the serial path.",
+  "measurements": [
+    {
+      "query": "--limit 10",
+      "serial_ms": 178,
+      "parallel_ms": 191,
+      "comment": "Unchanged by design: one block decoded either way."
+    },
+    {
+      "query": "--contains, 9 matches in 3M events",
+      "serial_ms": 1637,
+      "parallel_ms": 511,
+      "speedup": 3.2,
+      "serial_decode_ms": 1608,
+      "parallel_decode_ms": 388
+    },
+    {
+      "query": "full scan, 3M events emitted",
+      "serial_ms": 2165,
+      "parallel_ms": 1009,
+      "speedup": 2.1
+    }
+  ],
+  "correctness": "All 3,000,000 lines come back byte-for-byte in the original order across 12 blocks decoded in parallel. A test shrinks the block to 250 events so the multi-block path is exercised in CI rather than only on a large corpus.",
+  "what_is_still_slow": [
+    "A one-second time window still decodes a whole 262,144-event block: pruning is per block, and there is no finer granularity inside one.",
+    "A substring query decodes every event body in every block. The needle may be answerable from the template's static text for most groups, but a needle spanning a static/variable boundary makes the obvious filter unsound, so it is not done.",
+    "decode_block decompresses every column. The directory already carries per-column offsets, so selective decode needs no format change -- but for a body query almost every column is needed, so it would help narrow projections rather than this."
+  ],
+  "headline": "Substring queries over 3M events went from 1,637 ms to 511 ms, 3.2x, with no format change."
+}

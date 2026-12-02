@@ -1,0 +1,21 @@
+# Store settings for the refactor guard's waterfall probe fixture. The probe
+# runs on shipped defaults.
+
+[storage]
+# Ten blocks across three day files, so a lookup decodes one block, not the
+# whole store.
+block_events = 32768
+# Longer than the load takes, so a block seals on its event count, not the
+# clock, keeping block boundaries stable across builds.
+block_max_age_ms = 600000
+zstd_level = 7
+
+[retention]
+# Off: the corpus is dated in the past, and the 30-day default would delete it
+# during load.
+max_age_days = 0
+rollup_max_age_days = 0
+
+[compaction]
+# Off, so a stored block is what the writer sealed.
+enabled = false

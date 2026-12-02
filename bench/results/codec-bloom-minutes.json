@@ -1,0 +1,411 @@
+{
+ "date": "2026-08-22",
+ "machine": "darwin 25.5.0, arm64",
+ "harness": "bench/bloom-minutes/measure.py",
+ "corpus": "bench/data/corpus30",
+ "synthetic": true,
+ "caveat_that_must_appear_beside_any_number_measured_here": "Measured on bench/corpus30, which is SYNTHETIC -- see bench/corpus30/README.md. The false-positive rate a filter delivers is a function of how many DISTINCT traces land in one block, and that is this generator's choice: 5.06 records per trace over 262,144-event blocks puts ~34,000 of them in each. A deployment with longer traces puts fewer in a block and does better than this; one storing spans, where every row is its own trace, puts far more in and does worse. The blocks-admitted figures also scale with how many blocks a store holds, which is 44 here; the rate is per block and the waste is the rate times the blocks a lookup considers. The machine was running three other build-and-benchmark agents throughout, which is why the ingest section reports the run-to-run spread beside the regression.",
+ "minutes": {
+  "what_changed": "count_rows in crates/codec/src/block/build.rs fills SealedBlock::minutes in the walk it already makes, so the agent no longer has to decode a block it just sealed to bucket its rows.",
+  "verified_by": [
+   "crates/codec/tests/block_counts.rs::minute_buckets_agree_with_a_full_decode",
+   "crates/codec/tests/block_counts.rs::a_burst_lands_in_every_minute_it_spans",
+   "crates/codec/tests/block_counts.rs::minute_buckets_agree_with_a_full_decode_for_arbitrary_rows"
+  ],
+  "not_yet_wired_up": "Store::write_block still calls minutes_of(walk_rows(..)). The ingest figures below therefore measure what filling the field COSTS, not what dropping the second walk saves."
+ },
+ "binaries": {
+  "base": "0ff2b0aa145d185c4bd02f80beaca8e08fc48dd4b49794473c892817797ccdd5",
+  "new": "b88dda18a832cbd6c656b1343c852f35bca7df70e3e9d257456b7cc098cd976a"
+ },
+ "prober": {
+  "store": "bench/data/corpus30-store",
+  "lookups_replayed": 20,
+  "note": "every one matched the block count the agent reported, so the filters below are being read the way the agent reads them"
+ },
+ "ingest": {
+  "gate": "agent CPU per event no more than 2% above the base binary",
+  "base": {
+   "wall_seconds": 83.72,
+   "agent_cpu_seconds": 77.63,
+   "events": 11351504,
+   "agent_ns_per_event": 6839.0,
+   "db_bytes": 452190212,
+   "blocks": 44
+  },
+  "new": {
+   "wall_seconds": 79.23,
+   "agent_cpu_seconds": 75.62,
+   "events": 11351504,
+   "agent_ns_per_event": 6661.9,
+   "db_bytes": 452792324,
+   "blocks": 44
+  },
+  "regression_pct": -2.59,
+  "run_to_run_spread_pct": {
+   "base": 9.5,
+   "new": 5.51
+  },
+  "all_runs": {
+   "base": [
+    {
+     "wall_seconds": 90.43,
+     "agent_cpu_seconds": 80.76,
+     "events": 11351504,
+     "agent_ns_per_event": 7114.3,
+     "db_bytes": 452190212,
+     "blocks": 44
+    },
+    {
+     "wall_seconds": 94.78,
+     "agent_cpu_seconds": 85.01,
+     "events": 11351504,
+     "agent_ns_per_event": 7488.5,
+     "db_bytes": 452190212,
+     "blocks": 44
+    },
+    {
+     "wall_seconds": 92.36,
+     "agent_cpu_seconds": 81.14,
+     "events": 11351504,
+     "agent_ns_per_event": 7148.0,
+     "db_bytes": 452190212,
+     "blocks": 44
+    },
+    {
+     "wall_seconds": 83.72,
+     "agent_cpu_seconds": 77.63,
+     "events": 11351504,
+     "agent_ns_per_event": 6839.0,
+     "db_bytes": 452190212,
+     "blocks": 44
+    }
+   ],
+   "new": [
+    {
+     "wall_seconds": 85.26,
+     "agent_cpu_seconds": 79.79,
+     "events": 11351504,
+     "agent_ns_per_event": 7028.7,
+     "db_bytes": 452792324,
+     "blocks": 44
+    },
+    {
+     "wall_seconds": 80.51,
+     "agent_cpu_seconds": 76.38,
+     "events": 11351504,
+     "agent_ns_per_event": 6729.0,
+     "db_bytes": 452792324,
+     "blocks": 44
+    },
+    {
+     "wall_seconds": 84.06,
+     "agent_cpu_seconds": 77.48,
+     "events": 11351504,
+     "agent_ns_per_event": 6825.3,
+     "db_bytes": 452792324,
+     "blocks": 44
+    },
+    {
+     "wall_seconds": 79.23,
+     "agent_cpu_seconds": 75.62,
+     "events": 11351504,
+     "agent_ns_per_event": 6661.9,
+     "db_bytes": 452792324,
+     "blocks": 44
+    }
+   ]
+  },
+  "rollup_1m": {
+   "base": {
+    "rows": 1045835,
+    "events": 11351504,
+    "digest": [
+     1045835,
+     31099011254249,
+     5746546,
+     10941807,
+     11351504
+    ]
+   },
+   "new": {
+    "rows": 1045835,
+    "events": 11351504,
+    "digest": [
+     1045835,
+     31099011254249,
+     5746546,
+     10941807,
+     11351504
+    ]
+   }
+  }
+ },
+ "false_positive_costs": {
+  "source": "bench/results/waterfall.json, 20 trace lookups",
+  "ms_per_block_decoded": 9.38,
+  "fixed_ms_per_lookup": 64.0,
+  "mib_decompressed_per_block": 9.2,
+  "note": "a lookup is mostly fixed cost, so a false positive is worth the slope and not the whole query"
+ },
+ "bloom": {
+  "base": {
+   "sizing": "fp 0.05, ceiling 262,144 bits",
+   "filters": {
+    "blocks": 44,
+    "k": [
+     4
+    ],
+    "m_bits_median": 211714.5,
+    "m_bits_max": 212890,
+    "set_fraction_median": 0.4734,
+    "filter_bytes": 1146007,
+    "stored_block_bytes": 415336580,
+    "pct_of_stored_blocks": 0.2759
+   },
+   "absent_trace": {
+    "probes": 200000,
+    "blocks": 44,
+    "decisions": 8800000,
+    "false_positive_rate": 0.050428,
+    "blocks_admitted_for_an_absent_trace": {
+     "mean": 2.219,
+     "median": 2.0,
+     "max": 12
+    }
+   },
+   "real_trace_lookups": {
+    "traces": 20,
+    "median_blocks_admitted": 3.0,
+    "mean_blocks_admitted": 3.2,
+    "max_blocks_admitted": 5,
+    "blocks_that_hold_the_trace": 1,
+    "per_trace": [
+     3,
+     3,
+     1,
+     4,
+     4,
+     3,
+     5,
+     2,
+     3,
+     5,
+     2,
+     3,
+     5,
+     3,
+     2,
+     3,
+     4,
+     1,
+     5,
+     3
+    ]
+   },
+   "end_to_end": {
+    "traces": 20,
+    "median_blocks_decoded": 3.0,
+    "mean_blocks_decoded": 3.2,
+    "max_blocks_decoded": 5,
+    "median_blocks_holding_a_row": 1.0,
+    "median_mib_decoded": 27.7,
+    "median_in_process_ms": 129.4,
+    "blocks_decoded": [
+     3,
+     3,
+     1,
+     4,
+     4,
+     3,
+     5,
+     2,
+     3,
+     5,
+     2,
+     3,
+     5,
+     3,
+     2,
+     3,
+     4,
+     1,
+     5,
+     3
+    ]
+   }
+  },
+  "new": {
+   "sizing": "fp 0.01, ceiling 524,288 bits",
+   "filters": {
+    "blocks": 44,
+    "k": [
+     7
+    ],
+    "m_bits_median": 325456.5,
+    "m_bits_max": 327263,
+    "set_fraction_median": 0.5183,
+    "filter_bytes": 1761584,
+    "stored_block_bytes": 415336580,
+    "pct_of_stored_blocks": 0.4241
+   },
+   "absent_trace": {
+    "probes": 200000,
+    "blocks": 44,
+    "decisions": 8800000,
+    "false_positive_rate": 0.01002,
+    "blocks_admitted_for_an_absent_trace": {
+     "mean": 0.441,
+     "median": 0.0,
+     "max": 5
+    }
+   },
+   "real_trace_lookups": {
+    "traces": 20,
+    "median_blocks_admitted": 1.0,
+    "mean_blocks_admitted": 1.4,
+    "max_blocks_admitted": 3,
+    "blocks_that_hold_the_trace": 1,
+    "per_trace": [
+     2,
+     1,
+     1,
+     2,
+     3,
+     1,
+     1,
+     1,
+     1,
+     2,
+     2,
+     1,
+     1,
+     1,
+     2,
+     1,
+     2,
+     1,
+     1,
+     1
+    ]
+   },
+   "end_to_end": {
+    "traces": 20,
+    "median_blocks_decoded": 1.0,
+    "mean_blocks_decoded": 1.4,
+    "max_blocks_decoded": 3,
+    "median_blocks_holding_a_row": 1.0,
+    "median_mib_decoded": 9.2,
+    "median_in_process_ms": 82.2,
+    "blocks_decoded": [
+     2,
+     1,
+     1,
+     2,
+     3,
+     1,
+     1,
+     1,
+     1,
+     2,
+     2,
+     1,
+     1,
+     1,
+     2,
+     1,
+     2,
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  "distinct_traces_per_block": {
+   "median": 33943,
+   "max": 34210,
+   "summed": 1470117,
+   "method": "estimated from the fraction of each filter that is set"
+  },
+  "sizing_sweep": [
+   {
+    "target_fp": 0.05,
+    "ceiling_bits": 262144,
+    "modelled_fp": 0.05027,
+    "filter_bytes": 1146013,
+    "pct_of_stored_blocks": 0.2759,
+    "blocks_admitted_holding_nothing": 2.162
+   },
+   {
+    "target_fp": 0.03,
+    "ceiling_bits": 262144,
+    "modelled_fp": 0.03,
+    "filter_bytes": 1341396,
+    "pct_of_stored_blocks": 0.323,
+    "blocks_admitted_holding_nothing": 1.29
+   },
+   {
+    "target_fp": 0.02,
+    "ceiling_bits": 262144,
+    "modelled_fp": 0.02452,
+    "filter_bytes": 1419497,
+    "pct_of_stored_blocks": 0.3418,
+    "blocks_admitted_holding_nothing": 1.054
+   },
+   {
+    "target_fp": 0.02,
+    "ceiling_bits": 524288,
+    "modelled_fp": 0.02009,
+    "filter_bytes": 1496475,
+    "pct_of_stored_blocks": 0.3603,
+    "blocks_admitted_holding_nothing": 0.864
+   },
+   {
+    "target_fp": 0.01,
+    "ceiling_bits": 262144,
+    "modelled_fp": 0.02429,
+    "filter_bytes": 1421322,
+    "pct_of_stored_blocks": 0.3422,
+    "blocks_admitted_holding_nothing": 1.044
+   },
+   {
+    "target_fp": 0.01,
+    "ceiling_bits": 524288,
+    "modelled_fp": 0.01004,
+    "filter_bytes": 1761594,
+    "pct_of_stored_blocks": 0.4241,
+    "blocks_admitted_holding_nothing": 0.432
+   },
+   {
+    "target_fp": 0.005,
+    "ceiling_bits": 524288,
+    "modelled_fp": 0.00502,
+    "filter_bytes": 2026707,
+    "pct_of_stored_blocks": 0.488,
+    "blocks_admitted_holding_nothing": 0.216
+   },
+   {
+    "target_fp": 0.002,
+    "ceiling_bits": 524288,
+    "modelled_fp": 0.00205,
+    "filter_bytes": 2377179,
+    "pct_of_stored_blocks": 0.5724,
+    "blocks_admitted_holding_nothing": 0.088
+   },
+   {
+    "target_fp": 0.001,
+    "ceiling_bits": 524288,
+    "modelled_fp": 0.0011,
+    "filter_bytes": 2642291,
+    "pct_of_stored_blocks": 0.6362,
+    "blocks_admitted_holding_nothing": 0.047
+   }
+  ]
+ },
+ "a_harness_defect_found_after_this_was_published": {
+  "measured_in": "bench/results/ab-harness-bias.json",
+  "what": "The general defect is one side always running second. This harness already alternated the order inside a pair, and its comment records why: a first round put the changed side 4.5% ahead of the unchanged one, which added work cannot do.",
+  "what_it_does_to_this_file": "The ordering defect is small here, because this harness already alternated. The scatter is not: the four adjacent pairs are -1.2, -10.14, -4.51 and -2.59, a 95% half-width of 3.85% on a mean of -4.61%. All four are negative, and the gate asks only that ingest not get worse, which the sign supports. The -2.59% itself is not resolved by this run and should be read as 'not worse', not as a 2.59% saving.",
+  "the_harness_since": "bench/bloom-minutes/measure.py now runs four loads to a block rather than alternating pairs, which also cancels a drift that bends."
+ }
+}

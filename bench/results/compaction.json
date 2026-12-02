@@ -1,0 +1,52 @@
+{
+  "question": "Does compaction recover the storage a low-latency profile gives up?",
+  "answer": "Yes, essentially all of it. Realtime-sized blocks cost 31.5% more on disk than full ones; after compaction the same store is 0.2% above a full-block ingest, and every line still renders byte for byte.",
+  "date": "2026-08-19",
+  "machine": "darwin 25.5.0, arm64",
+  "build": "cargo build --release",
+  "corpus": {
+    "file": "first 3,000,000 lines of Loghub-2.0 Spark_full.log",
+    "lines": 3000000,
+    "raw_bytes": 381159613,
+    "sha256": "7560111050f7bbb5aef328dd34cd0d7cae4e94602412f07158185c22455d71c6",
+    "note": "gitignored; regenerate with: head -3000000 bench/data/lh2_Spark/Spark/Spark_full.log"
+  },
+  "method": "Three stores over identical input. A ingests at storage.block_events=262144 (a full block). B ingests at 10000, the block a 1s seal produces at ~10k events/sec. C is B after running an agent over it with [compaction] enabled until the block count stops falling. Directory bytes are the whole data directory, block payload bytes are the 'stored_bytes' logpress stats reports.",
+  "results": {
+    "directory_bytes": {
+      "a_full_blocks": 4726784,
+      "b_realtime_blocks": 6217728,
+      "c_after_compaction": 4734980,
+      "b_overhead_vs_a_pct": 31.5,
+      "c_overhead_vs_a_pct": 0.2
+    },
+    "block_payload_bytes": {
+      "a_full_blocks": 4571354,
+      "b_realtime_blocks": 5808998,
+      "c_after_compaction": 4548101,
+      "b_overhead_vs_a_pct": 27.1,
+      "c_overhead_vs_a_pct": -0.5,
+      "penalty_recovered_pct": 101.9
+    },
+    "blocks": { "a": 12, "b": 300, "c": 12 },
+    "lossless": "byte-for-byte: every one of the 3,000,000 lines re-rendered identically after compaction, checked by diffing the corpus against 'query --json | .body'"
+  },
+  "why_c_beats_a_slightly": "A compacted block is built from events that have already been through one round of template mining and dictionary promotion, so its block dictionary starts better-informed than a block built from raw text. The -0.5% is real but small enough not to be worth quoting as a benefit.",
+  "corrections": [
+    {
+      "what": "A first run reported compaction making the store 18.7% LARGER.",
+      "cause": "Two bugs, both found by measuring rather than reasoning. (1) 'PRAGMA auto_vacuum=INCREMENTAL' was set after 'PRAGMA journal_mode=WAL' in DAY_SCHEMA; once a connection is in WAL mode the pragma is silently a no-op, so every day file was auto_vacuum=NONE. (2) 'PRAGMA incremental_vacuum' frees one page per step and was being run as a single statement, reclaiming exactly one page out of 494.",
+      "effect": "Neither touched the data. Both were pure disk high-water-mark: 6.62 MB of file for 4.55 MB of blocks."
+    },
+    {
+      "what": "That run also produced 5 blocks of ~600k events each, above the 262144 target.",
+      "cause": "merge_blocks sized its builder to hold every candidate the pass found, so max_blocks_per_pass=64 produced one block 64 times the input size.",
+      "fix": "compact_once now truncates the candidate list at one full block's worth of events."
+    }
+  ],
+  "what_this_does_not_show": [
+    "Cost of a compaction pass in ingest latency. It runs on the writer thread, bounded to one merge per check_interval_secs, but the pause has not been measured under concurrent load.",
+    "Behaviour on a store larger than one day file. Each pass considers one day at a time and returns after the first merge, which is untested at fleet scale.",
+    "Whether repeated compaction of already-compacted data converges. The min_block_events threshold defaults to an eighth of block_events specifically to prevent a merged block being a candidate again, but no long-running test confirms it."
+  ]
+}

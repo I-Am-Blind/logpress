@@ -1,0 +1,139 @@
+# What ingesting the four vendored Loghub samples produces. Do not edit by hand.
+#
+# `crates/codec/tests/determinism.rs` re-ingests the same corpus and compares
+# this file against what it gets. Ingest is supposed to be byte-deterministic:
+# same corpus, same build, same bytes. `docs/BENCHMARKS.md` says so and every
+# figure under `bench/results/` depends on it, because a measurement taken
+# twice is only a measurement if both runs encoded the same way.
+#
+# Three sections regenerate independently, and the variable names are the
+# point. Accepting new block bytes because a column got smaller is routine.
+# Accepting a new template id assignment is not: nothing on disk becomes
+# unreadable, but every stored id a comparison rests on has quietly moved, and
+# a single switch would let the routine acceptance carry the other one through
+# unread.
+#
+#   UPDATE_DETERMINISM_IDS=1     [templates] and [keys]
+#   UPDATE_DETERMINISM_LAYOUT=1  [layout]
+#   UPDATE_DETERMINISM_BLOCKS=1  [blocks]
+#
+# [templates]  id, flags (superseded/overflow/authored), template text.
+# [keys]       dynamic attribute key ids. Empty for this corpus: a line of
+#              mined text carries no attributes, so a key appearing here at all
+#              is a change in what the ingest path attaches.
+# [layout]     per block: rows, columns, and a hash over the ordered
+#              (role, group, index) triples. Reordering columns leaves a block
+#              exactly as long, so only this section can see it.
+# [blocks]     per block: payload length and its fnv1a64.
+#
+# Regenerate deliberately, e.g.
+#   UPDATE_DETERMINISM_IDS=1 cargo test -p logpress-codec --test determinism
+
+[templates]
+0 --- [<*>] [notice] jk2_init() Found child <*> in scoreboard slot <*>\r
+1 --- [<*>] [notice] workerEnv.init() ok <*>\r
+2 s-- [<*>] [error] mod_jk child workerEnv in error state <*>\r
+3 --- [<*>] [error] [client <*>] Directory index forbidden by rule: <*>\r
+4 --- [<*>] [error] jk2_init() Can't find child <*> in scoreboard\r
+5 --- [<*>] [error] mod_jk child init <*> <*>\r
+6 --- [<*>] [error] mod_jk child workerEnv in error state <#>
+7 --- <*> <*> INFO dfs.DataNode$PacketResponder: PacketResponder <*> for block <#> terminating\r
+8 --- <*> <*> INFO dfs.FSNamesystem: BLOCK* NameSystem.addStoredBlock: blockMap updated: <*>:<*> is added to <#> size <*>\r
+9 --- <*> <*> INFO dfs.DataNode$PacketResponder: Received block <#> of size <*> from /<*>\r
+10 --- <*> <*> INFO dfs.DataNode$DataXceiver: Receiving block <#> src: /<*>:<*> dest: /<*>:<*>\r
+11 s-- <*> <*> INFO dfs.FSNamesystem: BLOCK* NameSystem.allocateBlock: <#> blk_-<*>\r
+12 --- <*> <*> INFO dfs.FSNamesystem: BLOCK* NameSystem.allocateBlock: <#> <#>
+13 s-- <*> <*> INFO dfs.DataBlockScanner: Verification succeeded for blk_-<*>\r
+14 s-- <*> <*> INFO dfs.DataNode$DataXceiver: <*>:<*> Served block blk_-<*> to /<*>\r
+15 --- <*> <*> INFO dfs.DataNode$DataXceiver: <*>:<*> Served block <#> to /<*>\r
+16 --- <*> <*> WARN dfs.DataNode$DataXceiver: <*>:<*>:Got exception while serving <#> to /<*>:\r
+17 --- <*> <*> INFO dfs.DataBlockScanner: Verification succeeded for <#>
+18 --- <*> <*> INFO dfs.FSNamesystem: BLOCK* NameSystem.delete: <#> is added to invalidSet of <*>:<*>\r
+19 s-- <*> <*> INFO dfs.FSDataset: Deleting block <#> file <*>\r
+20 --- <*> <*> INFO dfs.FSDataset: Deleting block <#> file <#>
+21 --- <*> <*> INFO dfs.FSNamesystem: BLOCK* ask <*>:<*> to delete  <#>
+22 --- <*> <*> INFO dfs.DataNode$DataXceiver: Received block <#> src: /<*>:<*> dest: /<*>:<*> of size <*>\r
+23 --- <*> LabSZ sshd[<*>]: Connection closed by <*> [preauth]\r
+24 --- <*> LabSZ sshd[<*>]: Invalid user <#> from <*>\r
+25 --- <*> LabSZ sshd[<*>]: input_userauth_request: invalid user <#> [preauth]\r
+26 --- <*> LabSZ sshd[<*>]: pam_unix(sshd:auth): check pass; user unknown\r
+27 --- <*> LabSZ sshd[<*>]: pam_unix(sshd:auth): authentication failure; logname= uid=<*> euid=<*> tty=ssh ruser= <#> \r
+28 s-- <*> LabSZ sshd[<*>]: Failed password for invalid user <#> from <*> port <*> ssh2\r
+29 s-- <*> LabSZ sshd[<*>]: reverse mapping checking getaddrinfo for ns.marryaldkfaczcz.com [<*>] failed - POSSIBLE BREAK-IN ATTEMPT!\r
+30 s-- <*> LabSZ sshd[<*>]: Received disconnect from <*>: <*>: Bye Bye [preauth]\r
+31 s-- <*> LabSZ sshd[<*>]: pam_unix(sshd:auth): authentication failure; logname= uid=<*> euid=<*> tty=ssh ruser= <#>  user=root\r
+32 s-- <*> LabSZ sshd[<*>]: Failed password for root from <*> port <*> ssh2\r
+33 --- <*> LabSZ sshd[<*>]: Did not receive identification string from <*>\r
+34 --- <*> LabSZ sshd[<*>]: reverse mapping checking getaddrinfo for <#> [<*>] failed - POSSIBLE BREAK-IN ATTEMPT!\r
+35 --- <*> LabSZ sshd[<*>]: pam_unix(sshd:auth): authentication failure; logname= uid=<*> euid=<*> tty=ssh ruser= <#>  <#>
+36 s-- <*> LabSZ sshd[<*>]: Failed password for <#> from <*> port <*> ssh2\r
+37 --- <*> LabSZ sshd[<*>]: error: Received disconnect from <*>: <*>: com.jcraft.jsch.JSchException: Auth fail [preauth]\r
+38 s-- <*> LabSZ sshd[<*>]: Failed <#> for invalid user <#> from <*> port <*> ssh2\r
+39 --- <*> LabSZ sshd[<*>]: PAM service(sshd) ignoring max retries; <*> > <*>\r
+40 s-- <*> LabSZ sshd[<*>]: PAM <*> more authentication failures; logname= uid=<*> euid=<*> tty=ssh ruser= rhost=<*> \r
+41 --- <*> LabSZ sshd[<*>]: PAM <*> more authentication <#> logname= uid=<*> euid=<*> tty=ssh ruser= rhost=<*> \r
+42 --- <*> LabSZ sshd[<*>]: Received disconnect from <*>: <*>: Closed due to user request. [preauth]\r
+43 --- <*> LabSZ sshd[<*>]: message repeated <*> times: [ Failed password for root from <*> port <*> ssh2]\r
+44 s-- <*> LabSZ sshd[<*>]: Disconnecting: Too many authentication failures for root [preauth]\r
+45 --- <*> LabSZ sshd[<*>]: PAM <*> more authentication failures; logname= uid=<*> euid=<*> tty=ssh ruser= <#>  user=root\r
+46 --- <*> LabSZ sshd[<*>]: error: Received disconnect from <*>: <*>: No more user authentication methods available. [preauth]\r
+47 --- <*> LabSZ sshd[<*>]: <#> password for <#> from <*> port <*> ssh2\r
+48 --- <*> LabSZ sshd[<*>]: Received disconnect from <*>: <*>: <#> <#> <#>
+49 --- <*> LabSZ sshd[<*>]: Disconnecting: Too many authentication failures for <#> [preauth]\r
+50 --- <*> LabSZ sshd[<*>]: Failed <#> for invalid user <#> from <*> port <*> <#>
+51 --- <*> INFO spark.SecurityManager: Changing <#> acls to: yarn,curi\r
+52 --- <*> INFO spark.SecurityManager: SecurityManager: authentication disabled; ui acls disabled; users with view permissions: Set(yarn, curi); users with modify permissions: Set(yarn, curi)\r
+53 --- <*> INFO util.Utils: Successfully started service <*> on port <*>.\r
+54 --- <*> INFO executor.CoarseGrainedExecutorBackend: Got assigned task <*>\r
+55 --- <*> INFO executor.Executor: Running task <*> in stage <*> (TID <*>)\r
+56 s-- <*> INFO storage.MemoryStore: Block <#> stored as <#> in memory (estimated size <*> KB, free <*> KB)\r
+57 --- <*> INFO spark.CacheManager: Partition <#> not found, computing it\r
+58 --- <*> INFO rdd.HadoopRDD: Input split: hdfs://<*>:<*>/pjhe/logs/<*>kSOSP.log:<*>+<*>\r
+59 --- <*> INFO broadcast.TorrentBroadcast: Started reading broadcast variable <*>\r
+60 --- <*> INFO broadcast.TorrentBroadcast: Reading broadcast variable <*> took <*> ms\r
+61 --- <*> INFO Configuration.deprecation: <#> is deprecated. Instead, use <#>
+62 --- <*> INFO storage.MemoryStore: Block <#> stored as <#> in memory (estimated size <*> <#> free <*> KB)\r
+63 --- <*> INFO python.PythonRunner: Times: total = <*>, boot = <*>, init = <*>, finish = <*>\r
+64 --- <*> INFO executor.Executor: Finished task <*> in stage <*> (TID <*>). <*> bytes result sent to driver\r
+65 --- <*> INFO storage.BlockManager: Found block <#> locally\r
+66 --- <*> INFO output.FileOutputCommitter: File Output Committer Algorithm version is <*>\r
+67 --- <*> INFO output.FileOutputCommitter: Saved output of task <*> to <#>
+68 --- <*> INFO mapred.SparkHadoopMapRedUtil: <#> Committed\r
+
+[keys]
+
+[layout]
+0 events=512 cols=23 shape=b1d0b61b5e5a9a55
+1 events=512 cols=30 shape=7719bee123167cdb
+2 events=512 cols=30 shape=7719bee123167cdb
+3 events=512 cols=59 shape=a8fce659d348302f
+4 events=512 cols=78 shape=749f02e080005c6d
+5 events=512 cols=71 shape=503cce3e5e93dccb
+6 events=512 cols=66 shape=3af3591c230ad365
+7 events=512 cols=100 shape=bfb85b347d4e7739
+8 events=512 cols=117 shape=f5397b6785cb1d36
+9 events=512 cols=92 shape=828f31e89e7b6990
+10 events=512 cols=57 shape=9bbc1cbbee40392a
+11 events=512 cols=117 shape=de0ca284bffba395
+12 events=512 cols=46 shape=f11fe8d6f5372c11
+13 events=512 cols=59 shape=bb49b15c84025826
+14 events=512 cols=52 shape=7dcf630d3ce6472c
+15 events=320 cols=44 shape=bed22412c1eec201
+
+[blocks]
+0 bytes=2428 fnv1a64=4ae1c9ee488cd8ce
+1 bytes=2669 fnv1a64=02c412e7d391a015
+2 bytes=2456 fnv1a64=bfc35db86ed00067
+3 bytes=4075 fnv1a64=dad82b9937a22bdb
+4 bytes=12621 fnv1a64=6415364612c884fc
+5 bytes=12629 fnv1a64=e5a8ff43a4a5eb87
+6 bytes=14349 fnv1a64=a7fc6a0732b5a6e0
+7 bytes=12009 fnv1a64=0bf43b71b447f532
+8 bytes=5756 fnv1a64=6e7f746cbe955d67
+9 bytes=4731 fnv1a64=a2038c6ab19bab49
+10 bytes=2501 fnv1a64=1dd323b1eac167a0
+11 bytes=4941 fnv1a64=dca5247cf1773a3a
+12 bytes=2292 fnv1a64=663990fd1abf3dfd
+13 bytes=2984 fnv1a64=cc7344ebbe8acb53
+14 bytes=2650 fnv1a64=ade1c78e21e0e9b2
+15 bytes=1688 fnv1a64=fc9768d236490248

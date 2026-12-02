@@ -1,0 +1,999 @@
+{
+ "question": "How long before a baseline of what a signal normally does is worth believing, what does it cost to keep, and what should it say before it is warm?",
+ "answer": "Eight weeks on real data, and the synthetic corpus says two, which is the finding. An hour-of-week bucket is visited once a week, so evidence arrives at one hour per bucket per week and there is no way to hurry it. Until a bucket is warm the baseline answers from a coarser bucket and marks the answer Provisional, so a caller can always tell 'this is normal' from 'I do not know yet'. It costs 0.135% of the store and 0.03% of ingest, because it is derived from counters ingest already writes.",
+ "date": "2026-08-23",
+ "machine": "darwin 25.5.0, arm64",
+ "build": "cargo build --release --example baseline",
+ "binary_sha256": "48424ac89157c5cf5dc0dc7b0318d60fed9c5f00289ac9c130396cbb23f44cf6",
+ "harness": "bench/baseline/report.py over crates/agent/examples/baseline.rs; the store is loaded by bench/baseline/load.py, which reuses bench/corpus30/measure.py::load",
+ "caveat_that_must_appear_beside_any_number_measured_here": "Two of the three corpora here cannot answer the question they were given, and that is the most important thing in this file. bench/data/HDFS.log spans 38.7 hours and revisits no hour-of-week bucket at all, so warm-up on it is not long, it is undefined -- the brief named it as one of the two corpora to measure on. bench/data/corpus30 is SYNTHETIC (see bench/corpus30/README.md) and its diurnal shape is a stationary sinusoid with Poisson noise, so it warms in two visits where 30 weeks of real BGL logs take eight. Every warm-up figure quoted from corpus30 is a fact about bench/corpus30/gen_corpus30.py, not about a production workload; the BGL figures are from a real 214.7-day supercomputer RAS log and are the ones to size against. BGL is also not a web service: 91.1% of its minutes are empty against 4.5% of corpus30's, so it is the pessimistic end for a rate baseline and a busy HTTP service will sit between the two.",
+ "what_the_brief_got_wrong": [
+  {
+   "said": "Compare sealed block metadata, not raw rows.",
+   "found": "The intent holds and is met -- no block is decoded, proven by counting below. The named source does not work. A block holds storage.block_events events, which makes the median block on corpus30 17.9 hours wide and the widest 21.0, for 44 blocks over 30 days. Per-block counts cannot resolve hour-of-day, never mind hour-of-week. rollup_1m is the only thing in the store with the grain this needs, and reading it still decodes nothing."
+  },
+  {
+   "said": "Exponentially weighted within a bucket, so last Tuesday counts more than the Tuesday before.",
+   "found": "Measured, and it costs more than it buys. On BGL, decay 1.0 (remember everything) is warm after 8 visits, 0.9 after 13, 0.7 after 22 and 0.5 after 30, with steady-state out-of-band rates of 0.762%, 0.766%, 0.959% and 1.298%. Forgetting costs five weeks of warm-up for no accuracy. The other half of the trade was measured too: after a permanent 3x step, every setting admits the new level on the same visit, and 1.0 spends 298 minutes still alarming against 240 for 0.9. The default is 1.0; the knob stays."
+  },
+  {
+   "said": "Measure warm-up on bench/data/HDFS.log and on the 30-day corpus.",
+   "found": "Neither can answer it. HDFS.log spans 38.7 hours, touches 39 of 168 hour-of-week buckets and revisits none, so no band ever has a second observation to be judged against. corpus30 spans 30 days, so its buckets reach 5 visits when the answer is 8, and being stationary it settles early anyway. bench/data/BGL.log was already in the tree, spans 214.7 days -- 30.7 weeks -- of real timestamps, and is the only corpus here that can answer the question. It is measured and it is where the headline comes from."
+  },
+  {
+   "said": "Cost of an update at seal time: under 2% of ingest.",
+   "found": "There is no update at seal time and there does not need to be. Store::write_block has no hook and store.rs and ingest.rs were off limits, but the measurement says the hook is unnecessary: rollup_1m is already written on the seal path and already paid for, and a whole 30-day baseline derives from it in 170 ms. The gate is answered anyway by timing the fold a seal-time update would do -- 2.31 ns/event against ingest's 7,306, or 0.03%."
+  },
+  {
+   "said": "Baseline: 670 tests, and four files modified in the working tree.",
+   "found": "670 tests is right. The tree was clean at 24f2101, not at 2d212a2 with four modified files -- that snapshot was stale, so nothing had to be worked around."
+  }
+ ],
+ "the_mechanism": {
+  "buckets": "hour-of-week, 168 of them, Monday 00:00 UTC through Sunday 23:00",
+  "why_not_a_flat_average": "Load has a daily shape and a weekly one. A flat average over a week puts the afternoon peak and the small hours in one number and then calls every weekday morning an anomaly.",
+  "the_ladder": "Answer from the finest level with enough evidence, and name the level in the output: hour-of-week (168 buckets, first answer after a week), hour-of-day (24, after a day), all-time (1, after an hour).",
+  "the_band": "A pair of quantiles from a decaying histogram, not mean +- k sigma. The point is that the false-alarm rate becomes a setting rather than an outcome: ask for 0.998 coverage and about 2 minutes in 1000 fall outside, by construction.",
+  "why_not_sigma": "Measured against it at every age on both corpora, and the sigma band loses at every one. On BGL: 9.08% against 7.45% with one week of history, 1.09% against 0.34% with eight, 0.35% against 0.07% with twenty.",
+  "what_it_does_not_do": "It does not decide. A Verdict says where a value sits and how much history that rests on; whether it is an incident is deliberately deliverable 24's call."
+ },
+ "warm_up": {
+  "headline_days": 56,
+  "headline_visits": 8,
+  "headline_corpus": "bench/data/BGL.log, real, 214.7 days",
+  "method": "Walk the minutes in order. Judge each minute against the band built from everything before it, then fold it in. Tally the out-of-band rate against how many complete earlier visits the band rests on. The band is frozen at the top of the hour, so no minute is ever judged against a band that already contains it or any of its neighbours in the same hour. A visit is one hour and an hour-of-week bucket is visited once a week, so n completed visits is n weeks of history.",
+  "warm_rule": "the fewest completed prior visits at which the out-of-band rate reaches 5x the design rate of 0.2% and never exceeds it again",
+  "note_on_the_two": "The first number is the sustained one and is what a detector should budget against. The second is the first time the rate touches the ceiling at all; between the two the rate is mostly good with excursions above it, and on a real corpus some of those excursions are real incidents rather than an immature band.",
+  "synthetic_says": {
+   "corpus": "bench/data/corpus30, synthetic, 30 days",
+   "warm_at_completed_visits": 2,
+   "warm_at_days": 14,
+   "why_it_is_wrong": "The corpus reaches 5 visits per bucket when the real answer is 8, so it cannot observe the settling; and its diurnal profile is a stationary sinusoid, so there is nothing to settle to."
+  },
+  "hdfs_says": {
+   "hour_of_week_buckets_total": 168,
+   "hour_of_week_buckets_touched": 39,
+   "most_visits_to_any_bucket": 1,
+   "verdict": "NO -- no hour-of-week bucket is ever revisited, so there is no second observation to compare a band against. Warm-up is not merely long here; it is unmeasurable."
+  }
+ },
+ "storage": {
+  "method": "Count the bins the baseline actually holds after the whole corpus, at 4 bytes a bin. Buckets never visited are not stored.",
+  "baseline_bytes": 586720,
+  "stored_block_bytes": 433930032,
+  "baseline_pct_of_blocks": 0.1352,
+  "which_side_of_the_line": "Far on the cheap side. The minute counters that shipped cost 3.72% of the store and the per-minute-per-template table that was deleted cost 19.4% (bench/results/alert-rollups.json). This is 0.135%: 28 times cheaper than the counters that shipped and 144 times cheaper than the table that was removed for being too expensive.",
+  "why_it_is_so_small": "A baseline is per bucket, never per minute and never per event. Ten services at three levels is 10 x (168 + 24 + 1) buckets, and a bucket is a fixed row of 76 counters however many minutes went into it. The store grows with traffic; this does not."
+ },
+ "cost_of_an_update_at_seal_time": {
+  "gate": "under 2% of ingest",
+  "measured_pct_of_ingest": 0.0345,
+  "verdict": "passes by two orders of magnitude, and only because nothing was added to the seal path at all",
+  "seal": {
+   "block_events": 79312,
+   "minute_observations_folded": 2940,
+   "nanoseconds_per_event": 2.52,
+   "nanoseconds_per_minute_observation": 67.9,
+   "seconds": 0.0002,
+   "what": "Folding the newest block's minutes into a baseline that already holds every earlier minute. This is the work a seal-time update would do, measured on the shipped code."
+  },
+  "ingest": {
+   "agent_cpu_seconds": 82.93,
+   "wall_seconds": 87.25,
+   "events": 11351504,
+   "agent_ns_per_event": 7305.6
+  },
+  "note": "This is the cost of folding the newest block's minutes into a baseline that already holds every earlier one -- the work a seal-time update would do. The shipped module does not do it at seal time: it derives from rollup_1m on demand, which is why the real added ingest cost is zero rather than small. The block timed is the last one in the corpus and is partial (79,312 events), which makes the per-event figure conservative."
+ },
+ "no_block_decoded": {
+  "gate": "a baseline built from block metadata alone, no block decoded, proven by counting",
+  "counted": {
+   "block_bytes_in_store_not_read": 433930032,
+   "block_payloads_read": 0,
+   "blocks_in_store_not_read": 44,
+   "day_files_opened_for_the_baseline": 0,
+   "meta_db_opened": 1,
+   "rollup_rows_read": 412699
+  },
+  "verdict": "1 file opened (meta.db), 0 day files opened to build the baseline, 0 block payloads read, 44 blocks and 433,930,032 bytes of them left untouched."
+ },
+ "what_a_cold_baseline_does": {
+  "the_choice": "Wide bands that tighten, not silence -- but the width is not the signal. The baseline answers from the coarsest bucket that has evidence and puts the level and a Confidence in the output, so the caller reads which question was actually answered rather than inferring it from a band that happens to be wide.",
+  "levels": {
+   "Unknown": "no history at all; there is no band and no opinion",
+   "Provisional": "answered from a coarser level because the exact bucket is still cold; the band is real but it is not this hour's band",
+   "Established": "the hour-of-week bucket has been visited enough times to speak for itself"
+  },
+  "pinned_by": "crates/agent/tests/baseline.rs::a_caller_can_always_tell_i_do_not_know_yet_from_this_is_normal",
+  "measured": {
+   "bgl": {
+    "by_level": {
+     "all_time": {
+      "minutes": 11460,
+      "out_of_band_pct": 0.087
+     },
+     "hour_of_day": {
+      "minutes": 69120,
+      "out_of_band_pct": 0.616
+     },
+     "hour_of_week": {
+      "minutes": 228541,
+      "out_of_band_pct": 0.253
+     }
+    },
+    "minutes_with_no_answer_at_all": 60,
+    "rule": "Answer from the coarsest level of the ladder that has evidence, and name the level in the output. A caller reads Confidence::Provisional and the level; it never gets a confident band it did not earn."
+   },
+   "hdfs": {
+    "by_level": {
+     "all_time": {
+      "minutes": 2237,
+      "out_of_band_pct": 1.833
+     }
+    },
+    "minutes_with_no_answer_at_all": 60,
+    "rule": "Answer from the coarsest level of the ladder that has evidence, and name the level in the output. A caller reads Confidence::Provisional and the level; it never gets a confident band it did not earn."
+   },
+   "corpus30": {
+    "by_level": {
+     "all_time": {
+      "minutes": 114600,
+      "out_of_band_pct": 0.162
+     },
+     "hour_of_day": {
+      "minutes": 316800,
+      "out_of_band_pct": 0.148
+     }
+    },
+    "minutes_with_no_answer_at_all": 600,
+    "rule": "Answer from the coarsest level of the ladder that has evidence, and name the level in the output. A caller reads Confidence::Provisional and the level; it never gets a confident band it did not earn."
+   }
+  }
+ },
+ "decay_sweep": {
+  "arms": [
+   {
+    "at_20_visits": 0.377,
+    "at_2_visits": 1.369,
+    "at_8_visits": 1.101,
+    "decay": 0.5,
+    "half_life_visits": 1.0,
+    "out_of_band_pct_overall": 1.298,
+    "warm_at_completed_visits": 30
+   },
+   {
+    "at_20_visits": 0.198,
+    "at_2_visits": 1.369,
+    "at_8_visits": 0.347,
+    "decay": 0.699999988079071,
+    "half_life_visits": 1.94,
+    "out_of_band_pct_overall": 0.959,
+    "warm_at_completed_visits": 22
+   },
+   {
+    "at_20_visits": 0.06,
+    "at_2_visits": 1.369,
+    "at_8_visits": 0.337,
+    "decay": 0.8999999761581421,
+    "half_life_visits": 6.58,
+    "out_of_band_pct_overall": 0.766,
+    "warm_at_completed_visits": 13
+   },
+   {
+    "at_20_visits": 0.069,
+    "at_2_visits": 1.369,
+    "at_8_visits": 0.337,
+    "decay": 1.0,
+    "half_life_visits": null,
+    "out_of_band_pct_overall": 0.762,
+    "warm_at_completed_visits": 8
+   }
+  ],
+  "question": "The brief asked for exponential weighting within a bucket, so last Tuesday counts more than the Tuesday before. Is forgetting worth anything at these sample sizes?",
+  "the_other_half_of_the_trade": {
+   "arms": [
+    {
+     "decay": 0.5,
+     "minutes_still_alarming_after_the_step": 677,
+     "series": "bgl",
+     "visits_until_the_new_level_is_inside_the_band": 16
+    },
+    {
+     "decay": 0.699999988079071,
+     "minutes_still_alarming_after_the_step": 440,
+     "series": "bgl",
+     "visits_until_the_new_level_is_inside_the_band": 16
+    },
+    {
+     "decay": 0.8999999761581421,
+     "minutes_still_alarming_after_the_step": 240,
+     "series": "bgl",
+     "visits_until_the_new_level_is_inside_the_band": 16
+    },
+    {
+     "decay": 1.0,
+     "minutes_still_alarming_after_the_step": 298,
+     "series": "bgl",
+     "visits_until_the_new_level_is_inside_the_band": 16
+    }
+   ],
+   "question": "Forgetting costs warm-up. What does it buy? This steps every count in the second half of the corpus up by 3x -- a deploy that permanently changes a service's volume -- and counts how long each setting keeps calling the new normal an anomaly."
+  }
+ },
+ "settings": {
+  "coverage": 0.9980000257492065,
+  "decay": 1.0,
+  "design_out_of_band_pct": 0.2,
+  "warm_visits": 8
+ },
+ "corpora": {
+  "bgl": {
+   "can_this_corpus_answer_the_warm_up_question": {
+    "hour_of_week_buckets_total": 168,
+    "hour_of_week_buckets_touched": 168,
+    "most_visits_to_any_bucket": 31,
+    "verdict": "YES -- buckets are revisited enough times for the curve to settle."
+   },
+   "corpus": "bench/data/BGL.log",
+   "cost": {
+    "build_and_judge_seconds": 0.017,
+    "minutes_processed": 309199,
+    "read_seconds": 0.545
+   },
+   "cost_of_an_update_at_seal_time": null,
+   "decay_sweep": {
+    "arms": [
+     {
+      "at_20_visits": 0.377,
+      "at_2_visits": 1.369,
+      "at_8_visits": 1.101,
+      "decay": 0.5,
+      "half_life_visits": 1.0,
+      "out_of_band_pct_overall": 1.298,
+      "warm_at_completed_visits": 30
+     },
+     {
+      "at_20_visits": 0.198,
+      "at_2_visits": 1.369,
+      "at_8_visits": 0.347,
+      "decay": 0.699999988079071,
+      "half_life_visits": 1.94,
+      "out_of_band_pct_overall": 0.959,
+      "warm_at_completed_visits": 22
+     },
+     {
+      "at_20_visits": 0.06,
+      "at_2_visits": 1.369,
+      "at_8_visits": 0.337,
+      "decay": 0.8999999761581421,
+      "half_life_visits": 6.58,
+      "out_of_band_pct_overall": 0.766,
+      "warm_at_completed_visits": 13
+     },
+     {
+      "at_20_visits": 0.069,
+      "at_2_visits": 1.369,
+      "at_8_visits": 0.337,
+      "decay": 1.0,
+      "half_life_visits": null,
+      "out_of_band_pct_overall": 0.762,
+      "warm_at_completed_visits": 8
+     }
+    ],
+    "question": "The brief asked for exponential weighting within a bucket, so last Tuesday counts more than the Tuesday before. Is forgetting worth anything at these sample sizes?",
+    "the_other_half_of_the_trade": {
+     "arms": [
+      {
+       "decay": 0.5,
+       "minutes_still_alarming_after_the_step": 677,
+       "series": "bgl",
+       "visits_until_the_new_level_is_inside_the_band": 16
+      },
+      {
+       "decay": 0.699999988079071,
+       "minutes_still_alarming_after_the_step": 440,
+       "series": "bgl",
+       "visits_until_the_new_level_is_inside_the_band": 16
+      },
+      {
+       "decay": 0.8999999761581421,
+       "minutes_still_alarming_after_the_step": 240,
+       "series": "bgl",
+       "visits_until_the_new_level_is_inside_the_band": 16
+      },
+      {
+       "decay": 1.0,
+       "minutes_still_alarming_after_the_step": 298,
+       "series": "bgl",
+       "visits_until_the_new_level_is_inside_the_band": 16
+      }
+     ],
+     "question": "Forgetting costs warm-up. What does it buy? This steps every count in the second half of the corpus up by 3x -- a deploy that permanently changes a service's volume -- and counts how long each setting keeps calling the new normal an anomaly."
+    }
+   },
+   "input": {
+    "events": 4747963,
+    "minutes_spanned": 309199,
+    "non_empty_minutes": 27670,
+    "non_empty_pct": 8.95,
+    "series": 1,
+    "span_days": 214.72
+   },
+   "label": "bgl",
+   "no_block_decoded": {
+    "block_bytes_in_store_not_read": 0,
+    "block_payloads_read": 0,
+    "blocks_in_store_not_read": 0,
+    "day_files_opened_for_the_baseline": 0,
+    "meta_db_opened": 0,
+    "rollup_rows_read": 0
+   },
+   "settings": {
+    "coverage": 0.9980000257492065,
+    "decay": 1.0,
+    "design_out_of_band_pct": 0.2,
+    "warm_visits": 8
+   },
+   "source": "raw log file",
+   "storage": {
+    "baseline_bytes": 58672,
+    "baseline_pct_of_blocks": null,
+    "method": "Count the bins the baseline actually holds after the whole corpus, at 4 bytes a bin. Buckets never visited are not stored.",
+    "series": 1,
+    "stored_bins": 14668,
+    "stored_block_bytes": 0
+   },
+   "warm_up": {
+    "curve": [
+     {
+      "completed_prior_visits": 1,
+      "history_days": 7,
+      "median_band_width_move_pct": null,
+      "minutes_judged": 10080,
+      "out_of_band_pct": 7.45,
+      "share_of_bands_that_moved_pct": null,
+      "sigma_band_out_of_band_pct": 9.077
+     },
+     {
+      "completed_prior_visits": 2,
+      "history_days": 14,
+      "median_band_width_move_pct": 0.0,
+      "minutes_judged": 10080,
+      "out_of_band_pct": 1.369,
+      "share_of_bands_that_moved_pct": 40.48,
+      "sigma_band_out_of_band_pct": 1.667
+     },
+     {
+      "completed_prior_visits": 3,
+      "history_days": 21,
+      "median_band_width_move_pct": 0.0,
+      "minutes_judged": 10080,
+      "out_of_band_pct": 2.202,
+      "share_of_bands_that_moved_pct": 33.93,
+      "sigma_band_out_of_band_pct": 3.244
+     },
+     {
+      "completed_prior_visits": 4,
+      "history_days": 28,
+      "median_band_width_move_pct": 0.0,
+      "minutes_judged": 10080,
+      "out_of_band_pct": 1.161,
+      "share_of_bands_that_moved_pct": 27.98,
+      "sigma_band_out_of_band_pct": 1.766
+     },
+     {
+      "completed_prior_visits": 5,
+      "history_days": 35,
+      "median_band_width_move_pct": 0.0,
+      "minutes_judged": 10080,
+      "out_of_band_pct": 2.421,
+      "share_of_bands_that_moved_pct": 12.5,
+      "sigma_band_out_of_band_pct": 3.71
+     },
+     {
+      "completed_prior_visits": 6,
+      "history_days": 42,
+      "median_band_width_move_pct": 0.0,
+      "minutes_judged": 10080,
+      "out_of_band_pct": 0.952,
+      "share_of_bands_that_moved_pct": 20.24,
+      "sigma_band_out_of_band_pct": 1.726
+     },
+     {
+      "completed_prior_visits": 7,
+      "history_days": 49,
+      "median_band_width_move_pct": 0.0,
+      "minutes_judged": 10080,
+      "out_of_band_pct": 1.31,
+      "share_of_bands_that_moved_pct": 10.12,
+      "sigma_band_out_of_band_pct": 2.242
+     },
+     {
+      "completed_prior_visits": 8,
+      "history_days": 56,
+      "median_band_width_move_pct": 0.0,
+      "minutes_judged": 10080,
+      "out_of_band_pct": 0.337,
+      "share_of_bands_that_moved_pct": 10.71,
+      "sigma_band_out_of_band_pct": 1.091
+     },
+     {
+      "completed_prior_visits": 9,
+      "history_days": 63,
+      "median_band_width_move_pct": 0.0,
+      "minutes_judged": 10080,
+      "out_of_band_pct": 0.139,
+      "share_of_bands_that_moved_pct": 4.17,
+      "sigma_band_out_of_band_pct": 0.675
+     },
+     {
+      "completed_prior_visits": 10,
+      "history_days": 70,
+      "median_band_width_move_pct": 0.0,
+      "minutes_judged": 10080,
+      "out_of_band_pct": 0.238,
+      "share_of_bands_that_moved_pct": 4.17,
+      "sigma_band_out_of_band_pct": 0.605
+     },
+     {
+      "completed_prior_visits": 11,
+      "history_days": 77,
+      "median_band_width_move_pct": 0.0,
+      "minutes_judged": 10080,
+      "out_of_band_pct": 0.635,
+      "share_of_bands_that_moved_pct": 5.95,
+      "sigma_band_out_of_band_pct": 1.399
+     },
+     {
+      "completed_prior_visits": 12,
+      "history_days": 84,
+      "median_band_width_move_pct": 0.0,
+      "minutes_judged": 10080,
+      "out_of_band_pct": 0.952,
+      "share_of_bands_that_moved_pct": 5.95,
+      "sigma_band_out_of_band_pct": 1.796
+     },
+     {
+      "completed_prior_visits": 13,
+      "history_days": 91,
+      "median_band_width_move_pct": 0.0,
+      "minutes_judged": 10080,
+      "out_of_band_pct": 0.129,
+      "share_of_bands_that_moved_pct": 4.17,
+      "sigma_band_out_of_band_pct": 0.546
+     },
+     {
+      "completed_prior_visits": 14,
+      "history_days": 98,
+      "median_band_width_move_pct": 0.0,
+      "minutes_judged": 10080,
+      "out_of_band_pct": 0.06,
+      "share_of_bands_that_moved_pct": 5.36,
+      "sigma_band_out_of_band_pct": 0.387
+     },
+     {
+      "completed_prior_visits": 15,
+      "history_days": 105,
+      "median_band_width_move_pct": 0.0,
+      "minutes_judged": 10080,
+      "out_of_band_pct": 0.119,
+      "share_of_bands_that_moved_pct": 2.38,
+      "sigma_band_out_of_band_pct": 0.645
+     },
+     {
+      "completed_prior_visits": 16,
+      "history_days": 112,
+      "median_band_width_move_pct": 0.0,
+      "minutes_judged": 10080,
+      "out_of_band_pct": 0.069,
+      "share_of_bands_that_moved_pct": 2.98,
+      "sigma_band_out_of_band_pct": 0.347
+     },
+     {
+      "completed_prior_visits": 17,
+      "history_days": 119,
+      "median_band_width_move_pct": 14.29,
+      "minutes_judged": 10080,
+      "out_of_band_pct": 0.099,
+      "share_of_bands_that_moved_pct": 51.19,
+      "sigma_band_out_of_band_pct": 0.466
+     },
+     {
+      "completed_prior_visits": 18,
+      "history_days": 126,
+      "median_band_width_move_pct": 0.0,
+      "minutes_judged": 10080,
+      "out_of_band_pct": 0.169,
+      "share_of_bands_that_moved_pct": 4.76,
+      "sigma_band_out_of_band_pct": 0.655
+     },
+     {
+      "completed_prior_visits": 19,
+      "history_days": 133,
+      "median_band_width_move_pct": 0.0,
+      "minutes_judged": 10080,
+      "out_of_band_pct": 0.605,
+      "share_of_bands_that_moved_pct": 2.98,
+      "sigma_band_out_of_band_pct": 1.26
+     },
+     {
+      "completed_prior_visits": 20,
+      "history_days": 140,
+      "median_band_width_move_pct": 0.0,
+      "minutes_judged": 10080,
+      "out_of_band_pct": 0.069,
+      "share_of_bands_that_moved_pct": 3.57,
+      "sigma_band_out_of_band_pct": 0.347
+     },
+     {
+      "completed_prior_visits": 21,
+      "history_days": 147,
+      "median_band_width_move_pct": 0.0,
+      "minutes_judged": 10080,
+      "out_of_band_pct": 0.952,
+      "share_of_bands_that_moved_pct": 1.79,
+      "sigma_band_out_of_band_pct": 2.163
+     },
+     {
+      "completed_prior_visits": 22,
+      "history_days": 154,
+      "median_band_width_move_pct": 0.0,
+      "minutes_judged": 10080,
+      "out_of_band_pct": 0.417,
+      "share_of_bands_that_moved_pct": 7.74,
+      "sigma_band_out_of_band_pct": 0.982
+     },
+     {
+      "completed_prior_visits": 23,
+      "history_days": 161,
+      "median_band_width_move_pct": 0.0,
+      "minutes_judged": 10080,
+      "out_of_band_pct": 0.05,
+      "share_of_bands_that_moved_pct": 8.93,
+      "sigma_band_out_of_band_pct": 0.625
+     },
+     {
+      "completed_prior_visits": 24,
+      "history_days": 168,
+      "median_band_width_move_pct": 0.0,
+      "minutes_judged": 10080,
+      "out_of_band_pct": 0.06,
+      "share_of_bands_that_moved_pct": 1.19,
+      "sigma_band_out_of_band_pct": 0.764
+     },
+     {
+      "completed_prior_visits": 25,
+      "history_days": 175,
+      "median_band_width_move_pct": 0.0,
+      "minutes_judged": 10080,
+      "out_of_band_pct": 0.337,
+      "share_of_bands_that_moved_pct": 2.38,
+      "sigma_band_out_of_band_pct": 0.962
+     },
+     {
+      "completed_prior_visits": 26,
+      "history_days": 182,
+      "median_band_width_move_pct": 0.0,
+      "minutes_judged": 10080,
+      "out_of_band_pct": 0.308,
+      "share_of_bands_that_moved_pct": 1.79,
+      "sigma_band_out_of_band_pct": 1.369
+     },
+     {
+      "completed_prior_visits": 27,
+      "history_days": 189,
+      "median_band_width_move_pct": 0.0,
+      "minutes_judged": 10080,
+      "out_of_band_pct": 0.0,
+      "share_of_bands_that_moved_pct": 3.57,
+      "sigma_band_out_of_band_pct": 0.387
+     },
+     {
+      "completed_prior_visits": 28,
+      "history_days": 196,
+      "median_band_width_move_pct": 0.0,
+      "minutes_judged": 10080,
+      "out_of_band_pct": 0.0,
+      "share_of_bands_that_moved_pct": 0.0,
+      "sigma_band_out_of_band_pct": 0.179
+     },
+     {
+      "completed_prior_visits": 29,
+      "history_days": 203,
+      "median_band_width_move_pct": 0.0,
+      "minutes_judged": 10080,
+      "out_of_band_pct": 0.0,
+      "share_of_bands_that_moved_pct": 0.0,
+      "sigma_band_out_of_band_pct": 1.796
+     },
+     {
+      "completed_prior_visits": 30,
+      "history_days": 210,
+      "median_band_width_move_pct": 0.0,
+      "minutes_judged": 6781,
+      "out_of_band_pct": 0.0,
+      "share_of_bands_that_moved_pct": 0.0,
+      "sigma_band_out_of_band_pct": 0.088
+     }
+    ],
+    "first_reaches_it_at_completed_visits": 6,
+    "method": "Walk the minutes in order. Judge each minute against the band built from everything before it, then fold it in. Tally the out-of-band rate against how many complete earlier visits the band rests on. The band is frozen at the top of the hour, so no minute is ever judged against a band that already contains it or any of its neighbours in the same hour. A visit is one hour and an hour-of-week bucket is visited once a week, so n completed visits is n weeks of history.",
+    "note_on_the_two": "The first number is the sustained one and is what a detector should budget against. The second is the first time the rate touches the ceiling at all; between the two the rate is mostly good with excursions above it, and on a real corpus some of those excursions are real incidents rather than an immature band.",
+    "warm_at_completed_visits": 8,
+    "warm_at_days": 56,
+    "warm_rule": "the fewest completed prior visits at which the out-of-band rate reaches 5x the design rate of 0.2% and never exceeds it again"
+   },
+   "what_a_cold_baseline_does": {
+    "by_level": {
+     "all_time": {
+      "minutes": 11460,
+      "out_of_band_pct": 0.087
+     },
+     "hour_of_day": {
+      "minutes": 69120,
+      "out_of_band_pct": 0.616
+     },
+     "hour_of_week": {
+      "minutes": 228541,
+      "out_of_band_pct": 0.253
+     }
+    },
+    "minutes_with_no_answer_at_all": 60,
+    "rule": "Answer from the coarsest level of the ladder that has evidence, and name the level in the output. A caller reads Confidence::Provisional and the level; it never gets a confident band it did not earn."
+   },
+   "why_not_block_metadata": {
+    "block_span_hours": {
+     "max": null,
+     "median": null,
+     "min": null
+    },
+    "blocks": 0,
+    "hour_of_week_buckets_a_median_block_spans": null,
+    "so": "A block covers most of a day. Per-block counts cannot resolve hour-of-day, never mind hour-of-week, so a baseline built from them would have one number for the night and the afternoon peak together.",
+    "the_instruction": "The brief said to compare sealed block metadata rather than raw rows. The intent holds -- nothing here reads a block -- but per-block counts are far too coarse for the buckets this needs, so the source is rollup_1m instead."
+   }
+  },
+  "hdfs": {
+   "can_this_corpus_answer_the_warm_up_question": {
+    "hour_of_week_buckets_total": 168,
+    "hour_of_week_buckets_touched": 39,
+    "most_visits_to_any_bucket": 1,
+    "verdict": "NO -- no hour-of-week bucket is ever revisited, so there is no second observation to compare a band against. Warm-up is not merely long here; it is unmeasurable."
+   },
+   "corpus": "bench/data/HDFS.log",
+   "cost": {
+    "build_and_judge_seconds": 0.0,
+    "minutes_processed": 2322,
+    "read_seconds": 1.224
+   },
+   "cost_of_an_update_at_seal_time": null,
+   "decay_sweep": {
+    "arms": [
+     {
+      "at_20_visits": null,
+      "at_2_visits": null,
+      "at_8_visits": null,
+      "decay": 0.5,
+      "half_life_visits": 1.0,
+      "out_of_band_pct_overall": 0.0,
+      "warm_at_completed_visits": null
+     },
+     {
+      "at_20_visits": null,
+      "at_2_visits": null,
+      "at_8_visits": null,
+      "decay": 0.699999988079071,
+      "half_life_visits": 1.94,
+      "out_of_band_pct_overall": 0.0,
+      "warm_at_completed_visits": null
+     },
+     {
+      "at_20_visits": null,
+      "at_2_visits": null,
+      "at_8_visits": null,
+      "decay": 0.8999999761581421,
+      "half_life_visits": 6.58,
+      "out_of_band_pct_overall": 0.0,
+      "warm_at_completed_visits": null
+     },
+     {
+      "at_20_visits": null,
+      "at_2_visits": null,
+      "at_8_visits": null,
+      "decay": 1.0,
+      "half_life_visits": null,
+      "out_of_band_pct_overall": 0.0,
+      "warm_at_completed_visits": null
+     }
+    ],
+    "question": "The brief asked for exponential weighting within a bucket, so last Tuesday counts more than the Tuesday before. Is forgetting worth anything at these sample sizes?",
+    "the_other_half_of_the_trade": {
+     "arms": [
+      {
+       "decay": 0.5,
+       "minutes_still_alarming_after_the_step": 75,
+       "series": "hdfs",
+       "visits_until_the_new_level_is_inside_the_band": 1
+      },
+      {
+       "decay": 0.699999988079071,
+       "minutes_still_alarming_after_the_step": 75,
+       "series": "hdfs",
+       "visits_until_the_new_level_is_inside_the_band": 1
+      },
+      {
+       "decay": 0.8999999761581421,
+       "minutes_still_alarming_after_the_step": 75,
+       "series": "hdfs",
+       "visits_until_the_new_level_is_inside_the_band": 1
+      },
+      {
+       "decay": 1.0,
+       "minutes_still_alarming_after_the_step": 75,
+       "series": "hdfs",
+       "visits_until_the_new_level_is_inside_the_band": 1
+      }
+     ],
+     "question": "Forgetting costs warm-up. What does it buy? This steps every count in the second half of the corpus up by 3x -- a deploy that permanently changes a service's volume -- and counts how long each setting keeps calling the new normal an anomaly."
+    }
+   },
+   "input": {
+    "events": 11175629,
+    "minutes_spanned": 2322,
+    "non_empty_minutes": 2322,
+    "non_empty_pct": 100.0,
+    "series": 1,
+    "span_days": 1.61
+   },
+   "label": "hdfs",
+   "no_block_decoded": {
+    "block_bytes_in_store_not_read": 0,
+    "block_payloads_read": 0,
+    "blocks_in_store_not_read": 0,
+    "day_files_opened_for_the_baseline": 0,
+    "meta_db_opened": 0,
+    "rollup_rows_read": 0
+   },
+   "settings": {
+    "coverage": 0.9980000257492065,
+    "decay": 1.0,
+    "design_out_of_band_pct": 0.2,
+    "warm_visits": 8
+   },
+   "source": "raw log file",
+   "storage": {
+    "baseline_bytes": 19760,
+    "baseline_pct_of_blocks": null,
+    "method": "Count the bins the baseline actually holds after the whole corpus, at 4 bytes a bin. Buckets never visited are not stored.",
+    "series": 1,
+    "stored_bins": 4940,
+    "stored_block_bytes": 0
+   },
+   "warm_up": {
+    "curve": [],
+    "first_reaches_it_at_completed_visits": null,
+    "method": "Walk the minutes in order. Judge each minute against the band built from everything before it, then fold it in. Tally the out-of-band rate against how many complete earlier visits the band rests on. The band is frozen at the top of the hour, so no minute is ever judged against a band that already contains it or any of its neighbours in the same hour. A visit is one hour and an hour-of-week bucket is visited once a week, so n completed visits is n weeks of history.",
+    "note_on_the_two": "The first number is the sustained one and is what a detector should budget against. The second is the first time the rate touches the ceiling at all; between the two the rate is mostly good with excursions above it, and on a real corpus some of those excursions are real incidents rather than an immature band.",
+    "warm_at_completed_visits": null,
+    "warm_at_days": null,
+    "warm_rule": "the fewest completed prior visits at which the out-of-band rate reaches 5x the design rate of 0.2% and never exceeds it again"
+   },
+   "what_a_cold_baseline_does": {
+    "by_level": {
+     "all_time": {
+      "minutes": 2237,
+      "out_of_band_pct": 1.833
+     }
+    },
+    "minutes_with_no_answer_at_all": 60,
+    "rule": "Answer from the coarsest level of the ladder that has evidence, and name the level in the output. A caller reads Confidence::Provisional and the level; it never gets a confident band it did not earn."
+   },
+   "why_not_block_metadata": {
+    "block_span_hours": {
+     "max": null,
+     "median": null,
+     "min": null
+    },
+    "blocks": 0,
+    "hour_of_week_buckets_a_median_block_spans": null,
+    "so": "A block covers most of a day. Per-block counts cannot resolve hour-of-day, never mind hour-of-week, so a baseline built from them would have one number for the night and the afternoon peak together.",
+    "the_instruction": "The brief said to compare sealed block metadata rather than raw rows. The intent holds -- nothing here reads a block -- but per-block counts are far too coarse for the buckets this needs, so the source is rollup_1m instead."
+   }
+  },
+  "corpus30": {
+   "can_this_corpus_answer_the_warm_up_question": {
+    "hour_of_week_buckets_total": 1680,
+    "hour_of_week_buckets_touched": 1680,
+    "most_visits_to_any_bucket": 5,
+    "verdict": "PARTLY -- the corpus is shorter than the warm-up it is being asked to measure, so the curve stops before it settles."
+   },
+   "corpus": "bench/data/baseline-store",
+   "cost": {
+    "build_and_judge_seconds": 0.029,
+    "minutes_processed": 432000,
+    "read_seconds": 0.179
+   },
+   "cost_of_an_update_at_seal_time": {
+    "block_events": 79312,
+    "minute_observations_folded": 2940,
+    "nanoseconds_per_event": 2.52,
+    "nanoseconds_per_minute_observation": 67.9,
+    "seconds": 0.0002,
+    "what": "Folding the newest block's minutes into a baseline that already holds every earlier minute. This is the work a seal-time update would do, measured on the shipped code."
+   },
+   "decay_sweep": {
+    "arms": [
+     {
+      "at_20_visits": null,
+      "at_2_visits": 0.775,
+      "at_8_visits": null,
+      "decay": 0.5,
+      "half_life_visits": 1.0,
+      "out_of_band_pct_overall": 0.938,
+      "warm_at_completed_visits": 2
+     },
+     {
+      "at_20_visits": null,
+      "at_2_visits": 0.775,
+      "at_8_visits": null,
+      "decay": 0.699999988079071,
+      "half_life_visits": 1.94,
+      "out_of_band_pct_overall": 0.938,
+      "warm_at_completed_visits": 2
+     },
+     {
+      "at_20_visits": null,
+      "at_2_visits": 0.775,
+      "at_8_visits": null,
+      "decay": 0.8999999761581421,
+      "half_life_visits": 6.58,
+      "out_of_band_pct_overall": 0.938,
+      "warm_at_completed_visits": 2
+     },
+     {
+      "at_20_visits": null,
+      "at_2_visits": 0.775,
+      "at_8_visits": null,
+      "decay": 1.0,
+      "half_life_visits": null,
+      "out_of_band_pct_overall": 0.938,
+      "warm_at_completed_visits": 2
+     }
+    ],
+    "question": "The brief asked for exponential weighting within a bucket, so last Tuesday counts more than the Tuesday before. Is forgetting worth anything at these sample sizes?",
+    "the_other_half_of_the_trade": {
+     "arms": [
+      {
+       "decay": 0.5,
+       "minutes_still_alarming_after_the_step": 459,
+       "series": "checkout-api",
+       "visits_until_the_new_level_is_inside_the_band": 3
+      },
+      {
+       "decay": 0.699999988079071,
+       "minutes_still_alarming_after_the_step": 459,
+       "series": "checkout-api",
+       "visits_until_the_new_level_is_inside_the_band": 3
+      },
+      {
+       "decay": 0.8999999761581421,
+       "minutes_still_alarming_after_the_step": 459,
+       "series": "checkout-api",
+       "visits_until_the_new_level_is_inside_the_band": 3
+      },
+      {
+       "decay": 1.0,
+       "minutes_still_alarming_after_the_step": 459,
+       "series": "checkout-api",
+       "visits_until_the_new_level_is_inside_the_band": 3
+      }
+     ],
+     "question": "Forgetting costs warm-up. What does it buy? This steps every count in the second half of the corpus up by 3x -- a deploy that permanently changes a service's volume -- and counts how long each setting keeps calling the new normal an anomaly."
+    }
+   },
+   "input": {
+    "events": 11351504,
+    "minutes_spanned": 43200,
+    "non_empty_minutes": 412699,
+    "non_empty_pct": 95.53,
+    "series": 10,
+    "span_days": 30.0
+   },
+   "label": "corpus30",
+   "no_block_decoded": {
+    "block_bytes_in_store_not_read": 433930032,
+    "block_payloads_read": 0,
+    "blocks_in_store_not_read": 44,
+    "day_files_opened_for_the_baseline": 0,
+    "meta_db_opened": 1,
+    "rollup_rows_read": 412699
+   },
+   "settings": {
+    "coverage": 0.9980000257492065,
+    "decay": 1.0,
+    "design_out_of_band_pct": 0.2,
+    "warm_visits": 8
+   },
+   "source": "rollup_1m",
+   "storage": {
+    "baseline_bytes": 586720,
+    "baseline_pct_of_blocks": 0.1352,
+    "method": "Count the bins the baseline actually holds after the whole corpus, at 4 bytes a bin. Buckets never visited are not stored.",
+    "series": 10,
+    "stored_bins": 146680,
+    "stored_block_bytes": 433930032
+   },
+   "warm_up": {
+    "curve": [
+     {
+      "completed_prior_visits": 1,
+      "history_days": 7,
+      "median_band_width_move_pct": null,
+      "minutes_judged": 100800,
+      "out_of_band_pct": 1.657,
+      "share_of_bands_that_moved_pct": null,
+      "sigma_band_out_of_band_pct": 1.188
+     },
+     {
+      "completed_prior_visits": 2,
+      "history_days": 14,
+      "median_band_width_move_pct": 0.0,
+      "minutes_judged": 100800,
+      "out_of_band_pct": 0.775,
+      "share_of_bands_that_moved_pct": 49.17,
+      "sigma_band_out_of_band_pct": 1.026
+     },
+     {
+      "completed_prior_visits": 3,
+      "history_days": 21,
+      "median_band_width_move_pct": 0.0,
+      "minutes_judged": 100800,
+      "out_of_band_pct": 0.539,
+      "share_of_bands_that_moved_pct": 28.93,
+      "sigma_band_out_of_band_pct": 0.967
+     },
+     {
+      "completed_prior_visits": 4,
+      "history_days": 28,
+      "median_band_width_move_pct": 0.0,
+      "minutes_judged": 28800,
+      "out_of_band_pct": 0.392,
+      "share_of_bands_that_moved_pct": 21.07,
+      "sigma_band_out_of_band_pct": 0.934
+     }
+    ],
+    "first_reaches_it_at_completed_visits": 2,
+    "method": "Walk the minutes in order. Judge each minute against the band built from everything before it, then fold it in. Tally the out-of-band rate against how many complete earlier visits the band rests on. The band is frozen at the top of the hour, so no minute is ever judged against a band that already contains it or any of its neighbours in the same hour. A visit is one hour and an hour-of-week bucket is visited once a week, so n completed visits is n weeks of history.",
+    "note_on_the_two": "The first number is the sustained one and is what a detector should budget against. The second is the first time the rate touches the ceiling at all; between the two the rate is mostly good with excursions above it, and on a real corpus some of those excursions are real incidents rather than an immature band.",
+    "warm_at_completed_visits": 2,
+    "warm_at_days": 14,
+    "warm_rule": "the fewest completed prior visits at which the out-of-band rate reaches 5x the design rate of 0.2% and never exceeds it again"
+   },
+   "what_a_cold_baseline_does": {
+    "by_level": {
+     "all_time": {
+      "minutes": 114600,
+      "out_of_band_pct": 0.162
+     },
+     "hour_of_day": {
+      "minutes": 316800,
+      "out_of_band_pct": 0.148
+     }
+    },
+    "minutes_with_no_answer_at_all": 600,
+    "rule": "Answer from the coarsest level of the ladder that has evidence, and name the level in the output. A caller reads Confidence::Provisional and the level; it never gets a confident band it did not earn."
+   },
+   "why_not_block_metadata": {
+    "block_span_hours": {
+     "max": 21.0,
+     "median": 17.9,
+     "min": 4.9
+    },
+    "blocks": 44,
+    "hour_of_week_buckets_a_median_block_spans": 18,
+    "so": "A block covers most of a day. Per-block counts cannot resolve hour-of-day, never mind hour-of-week, so a baseline built from them would have one number for the night and the afternoon peak together.",
+    "the_instruction": "The brief said to compare sealed block metadata rather than raw rows. The intent holds -- nothing here reads a block -- but per-block counts are far too coarse for the buckets this needs, so the source is rollup_1m instead."
+   }
+  }
+ }
+}

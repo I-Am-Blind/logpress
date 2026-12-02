@@ -1,0 +1,733 @@
+{
+ "question": "Compaction is throttled to one merge per 300 seconds because it runs on the writer thread. Moving it to its own thread needs three numbers: does a local re-merge mint ids, where does a merge's time go, and what is the ingest cost the change removes?",
+ "answer": "M1 refuses the design as written. Every merge measured minted template ids -- 4,163 across 70 merges, up to 793 in one -- because the events a repack cannot carry a template for go back through Miner::mine, which counts a second sighting and promotes clusters on it. A compactor holding a read-only Miner snapshot would allocate ids the writer thread is allocating at the same time, and both allocate as templates.len(). Key ids are a different story: zero minted, in either run, and structurally so on the local path. M2 says a merge is 640 ms and that 91% of it is read-and-compute the compactor can own; replace_blocks is 8.6%, not a rounding error but the whole of what stays behind. load_stacks, the suspect, is 0.6% to 1.2% -- real, linear in day files, and the only span that grows with retention. M3 confirms the recorded pair and reframes it: the shipped corpus30 load never compacts at all, so the 40% is not a cost users pay today, it is the cost of running compaction often enough to keep up.",
+ "date": "2026-08-23",
+ "machine": "darwin 25.5.0, arm64, 12 cores, 24 GB. Shared with other agents throughout, which bench/results/ab-harness-bias.json records as the normal condition here.",
+ "status": "MEASUREMENT ONLY. No product behaviour changed. The instrumentation described below was added, measured with, and reverted. AMENDED 2026-08-23: M1's finding was then fixed, and the same numbers were taken again. See m1_does_a_local_re_merge_mint_ids.after_the_fix. Everything above it is the measurement as it was taken, unedited.",
+ "how_it_was_measured": {
+  "instrumentation": "A temporary crates/agent/src/merge_trace.rs plus timing calls in Writer::merge_blocks, Writer::compact_once and Writer::repack. It writes one JSON line per merge to $LOGPRESS_MERGE_TRACE and is inert when that variable is unset. Reverted after the runs; the tree carries none of it.",
+  "binary": "cargo build --release into target/compact-trace, NOT target/release. Other agents' harnesses point at target/release/logpress and an instrumented binary there would have silently changed their numbers.",
+  "harness": "bench/compaction-threaded/measure.py. The load is bench/corpus30/measure.py's load() in every respect that touches the store -- 612 OTLP/protobuf requests, one keep-alive connection, day order, SIGTERM at the end.",
+  "order": "shipped, forced, forced, shipped. bench/results/ab-harness-bias.json shows this machine hands the second load of a pair whatever happened during the first, and that counterbalancing the order recovers the zero.",
+  "id_counting": "Template ids are miner.templates().len() before and after, read on the writer thread with nothing else able to touch the miner in between. Key ids are keys.dynamic_len() before and after rather than take_pending().len(): take_pending is destructive and persist_tables needs what it drains. The two are the same count -- every mint pushes one name and one pending entry."
+ },
+ "m1_does_a_local_re_merge_mint_ids": {
+  "gates": "Whether the compactor thread can hold read-only snapshots of Miner and KeyDict. Two allocators that both hand out len() would issue the same id twice.",
+  "verdict": "TEMPLATE IDS: YES, every merge. KEY IDS: NO, never. The design as written is refused.",
+  "measured": {
+   "run_2": {
+    "template_ids_minted_total": 4163,
+    "key_ids_minted_total": 0,
+    "merges_that_minted_a_template": 70,
+    "merges_that_minted_a_key": 0,
+    "max_minted_in_one_merge": {
+     "templates": 793,
+     "keys": 0
+    },
+    "events_re_mined_total": 311822,
+    "events_merged_total": 11037703
+   },
+   "run_3": {
+    "template_ids_minted_total": 4171,
+    "key_ids_minted_total": 0,
+    "merges_that_minted_a_template": 62,
+    "merges_that_minted_a_key": 0,
+    "max_minted_in_one_merge": {
+     "templates": 793,
+     "keys": 0
+    },
+    "events_re_mined_total": 312307,
+    "events_merged_total": 11050479
+   }
+  },
+  "so": [
+   "70 of 70 merges minted a template id, and 62 of 62 in the repeat. This is not an edge case that a rare corpus reaches; it is what a merge does.",
+   "4,163 and 4,171 template ids per load, against a registry that ends at roughly 6,700 for this corpus. A merge is minting on the same order as ingest itself.",
+   "0 key ids in either run, over 11.0 million merged events.",
+   "The compactor may hold a read-only KeyDict. It may not hold a read-only Miner."
+  ],
+  "the_mechanism_exactly": {
+   "path": "Repack::Local passes template ids through unchanged, but only for events whose body is repackable. Overflow sinks and non-text bodies have no template to carry, so they take the None arm and go through BlockBuilder::push, which calls Miner::mine.",
+   "why_mine_mints": "crates/codec/src/drain.rs, mine_masked: every call does cluster.n_matches += 1, and a cluster with no template promotes as soon as n_matches reaches mining.min_matches. A line stored as overflow is by definition a line whose cluster had not reached the threshold. Replaying it moves the counter again, and the second sighting is what promotes.",
+   "measured_volume": "311,822 events took the re-mine arm in run 2 out of 11,037,703 merged -- 2.8% of the merge, and enough to mint 4,163 templates.",
+   "the_codebase_already_says_this_is_wrong": "Miner::parse_again exists precisely so a line already counted is not counted again: 'counting it again would let a single line earn a template on its own, and folding it into its cluster a second time would generalise that cluster against itself.' The merge path does both. mine also calls update_cluster, which rewrites the cluster's tokens against a line the cluster was already built from.",
+   "merge_blocks_own_comment": "'Re-mining an overflow sink can mint a template even on this path, so it is not merely defensive.' The comment is right and understates it: it happens on every merge, not occasionally."
+  },
+  "why_keys_are_zero_and_how_solid_that_is": {
+   "event_attributes": "push and push_templated call keys.id(name) with a name that decode_block resolved out of this same KeyDict, so the lookup hits and no id is minted. Structural, not luck.",
+   "context_attributes": "Repack::local_key_id returns the raw id unchanged for Repack::Local, so contexts never reach the dictionary at all.",
+   "the_one_gap": "decode_block resolves an attribute key with keys.name(k).unwrap_or(\"\") at crates/codec/src/block/decode.rs:1932. An id the dictionary cannot resolve becomes the empty string, and keys.id(\"\") would mint a dynamic key named \"\". Never observed in 11.0M merged events, but it is the one way the count is not structurally zero, and it would take a corrupt block to reach it."
+  },
+  "what_this_costs_the_design": "The compactor cannot allocate template ids from a snapshot. Three ways out, none measured here: have the compactor refuse to re-mine and carry overflow bodies through verbatim, which is also the correct fix for the double-counting above; have the writer thread own all template allocation and the compactor ask it for ids; or reserve an id range for the compactor up front. RESOLVED: the first of the three was taken. See after_the_fix.",
+  "after_the_fix": {
+   "date": "2026-08-23",
+   "status": "PRODUCT BEHAVIOUR CHANGED. The measurement above stands; these are the same numbers taken again with the bug fixed.",
+   "the_fix": "Writer::repack stops handing a block of our own back to the miner. The Repack::Local events that have no template the fast path can carry -- overflow sinks, non-text bodies, stack-joined templates -- now go through BlockBuilder::push_stored, which re-stores each body exactly as the decoded BodyOrigin says it was stored. Repack::Peer is unchanged and still mines, because a peer's body is data this store has never seen. The double-counting goes with the minting: nothing on the local path touches Miner at all.",
+   "verdict": "M1 IS ZERO. Template ids minted: none, in either run, over 124 merges. Key ids: none, as before. A compactor may hold a read-only Miner as far as this measurement can tell.",
+   "how_it_was_measured": "The same harness, the same config, the same instrumentation rebuilt into target/compact-trace and reverted after. Four loads counterbalanced fixed/before/before/fixed, because bench/results/ab-harness-bias.json says this machine hands the second load of a pair whatever happened during the first. The 'before' binary is the fixed tree with the one repack arm put back, so nothing else differs between the two.",
+   "measured": {
+    "run_A_fixed": {
+     "template_ids_minted_total": 0,
+     "key_ids_minted_total": 0,
+     "merges": 57,
+     "merges_that_minted_a_template": 0,
+     "events_carried_verbatim": 314328,
+     "events_merged_total": 11118568,
+     "seconds": 120.39,
+     "blocks": 66,
+     "stored_bytes": 426445441,
+     "templates_in_the_registry_at_the_end": 10895,
+     "attr_keys_at_the_end": 1,
+     "merge_ms_mean": 596.61
+    },
+    "run_B_before": {
+     "template_ids_minted_total": 4160,
+     "key_ids_minted_total": 0,
+     "merges": 72,
+     "merges_that_minted_a_template": 72,
+     "events_carried_verbatim": 313702,
+     "events_merged_total": 11101939,
+     "seconds": 152.28,
+     "blocks": 80,
+     "stored_bytes": 432123860,
+     "templates_in_the_registry_at_the_end": 13637,
+     "attr_keys_at_the_end": 1,
+     "merge_ms_mean": 655.1
+    },
+    "run_C_before": {
+     "template_ids_minted_total": 4105,
+     "key_ids_minted_total": 0,
+     "merges": 65,
+     "merges_that_minted_a_template": 65,
+     "events_carried_verbatim": 313113,
+     "events_merged_total": 11074550,
+     "seconds": 138.73,
+     "blocks": 77,
+     "stored_bytes": 427000671,
+     "templates_in_the_registry_at_the_end": 13595,
+     "attr_keys_at_the_end": 1,
+     "merge_ms_mean": 645.72
+    },
+    "run_D_fixed": {
+     "template_ids_minted_total": 0,
+     "key_ids_minted_total": 0,
+     "merges": 67,
+     "merges_that_minted_a_template": 0,
+     "events_carried_verbatim": 312325,
+     "events_merged_total": 11054164,
+     "seconds": 141.18,
+     "blocks": 78,
+     "stored_bytes": 426163939,
+     "templates_in_the_registry_at_the_end": 10895,
+     "attr_keys_at_the_end": 1,
+     "merge_ms_mean": 617.19
+    }
+   },
+   "so": [
+    "0 template ids over 57 and 67 merges, against 4,160 and 4,105 on the same machine in the same session with only the repack arm changed. The before figures reproduce the 4,163 and 4,171 recorded above, worst single merge 793 both times.",
+    "2.8% of merged events still take the arm -- 314,328 and 312,325 of 11.1 million -- so the path is as busy as it ever was. It just no longer mines.",
+    "The registry ends at 10,895 templates on both fixed loads, which is exactly what the shipped load with zero merges ends at. A merge now provably adds nothing to it. The buggy loads end at 13,595 and 13,637: 2,700 templates that exist only because compaction ran.",
+    "Key ids stay at 1 in all four loads, fixed and before alike."
+   ],
+   "storage": {
+    "question": "Today's re-mining gives some overflow lines templates they had not earned, which might be compressing them better. Carrying them verbatim could therefore cost bytes.",
+    "verdict": "It costs nothing. It saves 0.76%.",
+    "stored_bytes_mean": {
+     "fixed": 426304690,
+     "before": 429562266
+    },
+    "delta_bytes": -3257576,
+    "delta_pct": -0.76,
+    "shipped_zero_merge_load_for_scale": 433810116,
+    "reading": "The fixed pair is 426,445,441 and 426,163,939, 0.07% apart. The before pair is 432,123,860 and 427,000,671, 1.2% apart. That spread is the point: with the bug, what a load stores depends on how many merges happened to run, because each one changes the registry the rest of the load encodes against. With the fix a merge is inert, and the two loads land on the same number. A template earned by a single line is a row in the table and a rank in every block that cites it, and it buys nothing back -- so removing 2,700 of them is a small saving rather than a small cost.",
+    "caveat": "One corpus, one machine, four loads. The direction is consistent and the mechanism explains it, but 0.76% is inside the range bench/results/ab-harness-bias.json records for a busy machine, and the merge counts differ between loads because they are timer-driven."
+   },
+   "m2_is_unaffected": {
+    "merge_ms_mean": {
+     "fixed": [
+      596.61,
+      617.24
+     ],
+     "before": [
+      655.14,
+      645.68
+     ]
+    },
+    "note": "A merge is 5-8% cheaper because 313,000 events a load no longer pay the regex mask and the parse-tree walk. Not why the fix exists, and not measured carefully enough to publish as a speedup."
+   },
+   "a_correction_to_the_numbers_above": "The 'so' list above says the registry ends at roughly 6,700 for this corpus. It does not. It ends at 10,895 with no compaction at all -- run-1 and run-4, both shipped, both zero merges -- and at 13,636 to 13,638 on the forced loads that minted. The 4,163 is therefore 38% of a registry, not 62% of one. The claim it was supporting, that a merge mints on the same order as ingest, is weaker than stated but still holds: one load's merges add a quarter to the table."
+  }
+ },
+ "m2_where_a_merge_spends_its_time": {
+  "gates": "Whether replace_blocks is small enough that leaving it on the writer thread is worth doing, and whether load_stacks has to be replaced before the change can land.",
+  "verdict": "Confirmed with one correction. 91% of a merge is read-and-compute. replace_blocks is 8.6%, which is small but is not a rounding error. load_stacks is 0.6%-1.2% and does not gate anything.",
+  "shape_of_a_merge": {
+   "note": "max_blocks_per_pass is 16 but never binds. compact_once truncates candidates to one full block's worth of events first, and at these block sizes that is four to seven blocks.",
+   "candidates_per_merge": {
+    "run_2_mean": 4.41,
+    "run_3_mean": 4.92,
+    "max_seen": 7
+   },
+   "events_per_merge": {
+    "run_2_mean": 157681,
+    "run_3_mean": 178234
+   },
+   "merge_ms": {
+    "run_2": {
+     "total": 45422.0,
+     "mean": 648.89,
+     "median": 649.31,
+     "min": 225.73,
+     "max": 1132.71
+    },
+    "run_3": {
+     "total": 39080.7,
+     "mean": 630.33,
+     "median": 628.0,
+     "min": 207.77,
+     "max": 1136.67
+    }
+   },
+   "per_event": "About 4.0 us of writer thread per merged event, against roughly 7 us an event for ingest itself (bench/results/ab-harness-bias.json). A merge is not cheap relative to storing the data the first time."
+  },
+  "spans": {
+   "run_2_pct_of_merge": {
+    "select_ms": 0.47,
+    "load_stacks_ms": 1.15,
+    "decode_ms": 30.64,
+    "repack_ms": 14.46,
+    "seal_ms": 42.14,
+    "persist_tables_ms": 0.35,
+    "replace_blocks_ms": 8.97
+   },
+   "run_3_pct_of_merge": {
+    "select_ms": 0.43,
+    "load_stacks_ms": 0.63,
+    "decode_ms": 30.65,
+    "repack_ms": 14.64,
+    "seal_ms": 43.78,
+    "persist_tables_ms": 0.3,
+    "replace_blocks_ms": 7.56
+   },
+   "run_2_ms_total": {
+    "select_ms": 211.8,
+    "load_stacks_ms": 520.9,
+    "decode_ms": 13915.5,
+    "repack_ms": 6566.6,
+    "seal_ms": 19140.1,
+    "persist_tables_ms": 161.0,
+    "replace_blocks_ms": 4076.0
+   },
+   "run_3_ms_total": {
+    "select_ms": 169.4,
+    "load_stacks_ms": 247.0,
+    "decode_ms": 11979.5,
+    "repack_ms": 5721.1,
+    "seal_ms": 17110.9,
+    "persist_tables_ms": 116.7,
+    "replace_blocks_ms": 2953.9
+   },
+   "unaccounted_pct": {
+    "run_2": 1.83,
+    "run_3": 2.0
+   },
+   "reading": "seal is the largest single span at 42-44%: that is zstd level 7 over every column of a 160,000-event block. decode is 31%, repack 15%. Those three are what the compactor thread would own."
+  },
+  "what_stays_on_the_writer_thread": {
+   "spans": [
+    "persist_tables",
+    "replace_blocks"
+   ],
+   "ms_per_merge": {
+    "run_2": 60.5,
+    "run_3": 49.5
+   },
+   "pct_of_merge": {
+    "run_2": 9.33,
+    "run_3": 7.86
+   },
+   "pct_of_decode_plus_encode": 11.3,
+   "seconds_per_corpus30_load": {
+    "run_2": 4.24,
+    "run_3": 3.07
+   },
+   "verdict": "The design's assumption is refuted as stated and holds in the way that matters. replace_blocks is 11% of decode plus encode, which is not a rounding error. It is still only ~55 ms a merge, so the change takes a merge's writer-thread cost from ~640 ms to ~55 ms, a 91% reduction, and a whole forced load's from 42.3 s to 3.7 s."
+  },
+  "load_stacks": {
+   "what_it_does": "Opens and fully scans the stacks table of every day file in the store, on the writer thread, on every merge. merge_blocks is its only production caller: query.rs, detect_cmd.rs and waterfall.rs already use StackFrames.",
+   "cost": {
+    "run_2_pct_of_merge": 1.15,
+    "run_3_pct_of_merge": 0.63,
+    "run_2_ms_mean": 7.4,
+    "run_3_ms_mean": 4.0
+   },
+   "scaling_with_day_files": {
+    "method": "Every merge records the day-file count at the time it ran. The corpus loads in day order, so one load walks 1 to 30 day files.",
+    "ms_per_day_file": {
+     "run_2": 0.316,
+     "run_3": 0.203
+    },
+    "fitted_ms_at_30_day_files": {
+     "run_2": 11.8,
+     "run_3": 7.0
+    },
+    "fitted_ms_at_90_day_files": {
+     "run_2": 30.8,
+     "run_3": 19.1
+    },
+    "stack_rows_at_30_day_files": 1014,
+    "table": {
+     "run_2": [
+      {
+       "day_files": 1,
+       "merges": 2,
+       "load_stacks_ms_mean": 0.25,
+       "stack_rows_mean": 56
+      },
+      {
+       "day_files": 2,
+       "merges": 2,
+       "load_stacks_ms_mean": 0.38,
+       "stack_rows_mean": 100.5
+      },
+      {
+       "day_files": 3,
+       "merges": 2,
+       "load_stacks_ms_mean": 0.67,
+       "stack_rows_mean": 146.5
+      },
+      {
+       "day_files": 4,
+       "merges": 1,
+       "load_stacks_ms_mean": 1.05,
+       "stack_rows_mean": 170
+      },
+      {
+       "day_files": 5,
+       "merges": 3,
+       "load_stacks_ms_mean": 2.09,
+       "stack_rows_mean": 214
+      },
+      {
+       "day_files": 6,
+       "merges": 2,
+       "load_stacks_ms_mean": 30.51,
+       "stack_rows_mean": 261
+      },
+      {
+       "day_files": 7,
+       "merges": 3,
+       "load_stacks_ms_mean": 3.13,
+       "stack_rows_mean": 294
+      },
+      {
+       "day_files": 8,
+       "merges": 2,
+       "load_stacks_ms_mean": 2.28,
+       "stack_rows_mean": 343
+      },
+      {
+       "day_files": 9,
+       "merges": 2,
+       "load_stacks_ms_mean": 2.25,
+       "stack_rows_mean": 384.5
+      },
+      {
+       "day_files": 10,
+       "merges": 2,
+       "load_stacks_ms_mean": 3.04,
+       "stack_rows_mean": 423
+      },
+      {
+       "day_files": 11,
+       "merges": 1,
+       "load_stacks_ms_mean": 3.01,
+       "stack_rows_mean": 452
+      },
+      {
+       "day_files": 12,
+       "merges": 2,
+       "load_stacks_ms_mean": 6.69,
+       "stack_rows_mean": 482
+      },
+      {
+       "day_files": 13,
+       "merges": 2,
+       "load_stacks_ms_mean": 3.1,
+       "stack_rows_mean": 524
+      },
+      {
+       "day_files": 14,
+       "merges": 2,
+       "load_stacks_ms_mean": 3.18,
+       "stack_rows_mean": 567
+      },
+      {
+       "day_files": 15,
+       "merges": 3,
+       "load_stacks_ms_mean": 3.95,
+       "stack_rows_mean": 612
+      },
+      {
+       "day_files": 16,
+       "merges": 2,
+       "load_stacks_ms_mean": 3.7,
+       "stack_rows_mean": 653
+      },
+      {
+       "day_files": 17,
+       "merges": 3,
+       "load_stacks_ms_mean": 6.46,
+       "stack_rows_mean": 696.7
+      },
+      {
+       "day_files": 18,
+       "merges": 2,
+       "load_stacks_ms_mean": 16.35,
+       "stack_rows_mean": 718
+      },
+      {
+       "day_files": 19,
+       "merges": 2,
+       "load_stacks_ms_mean": 8.89,
+       "stack_rows_mean": 744.5
+      },
+      {
+       "day_files": 20,
+       "merges": 3,
+       "load_stacks_ms_mean": 10.08,
+       "stack_rows_mean": 764.7
+      },
+      {
+       "day_files": 21,
+       "merges": 3,
+       "load_stacks_ms_mean": 10.42,
+       "stack_rows_mean": 793.3
+      },
+      {
+       "day_files": 22,
+       "merges": 3,
+       "load_stacks_ms_mean": 10.91,
+       "stack_rows_mean": 818
+      },
+      {
+       "day_files": 23,
+       "merges": 4,
+       "load_stacks_ms_mean": 12.01,
+       "stack_rows_mean": 847.2
+      },
+      {
+       "day_files": 24,
+       "merges": 3,
+       "load_stacks_ms_mean": 7.03,
+       "stack_rows_mean": 875.7
+      },
+      {
+       "day_files": 25,
+       "merges": 3,
+       "load_stacks_ms_mean": 7.66,
+       "stack_rows_mean": 897.7
+      },
+      {
+       "day_files": 26,
+       "merges": 1,
+       "load_stacks_ms_mean": 13.63,
+       "stack_rows_mean": 919
+      },
+      {
+       "day_files": 27,
+       "merges": 3,
+       "load_stacks_ms_mean": 10.91,
+       "stack_rows_mean": 937.3
+      },
+      {
+       "day_files": 28,
+       "merges": 3,
+       "load_stacks_ms_mean": 10.87,
+       "stack_rows_mean": 962.3
+      },
+      {
+       "day_files": 29,
+       "merges": 2,
+       "load_stacks_ms_mean": 10.8,
+       "stack_rows_mean": 986
+      },
+      {
+       "day_files": 30,
+       "merges": 2,
+       "load_stacks_ms_mean": 10.26,
+       "stack_rows_mean": 1014.5
+      }
+     ],
+     "run_3": [
+      {
+       "day_files": 1,
+       "merges": 2,
+       "load_stacks_ms_mean": 0.31,
+       "stack_rows_mean": 56
+      },
+      {
+       "day_files": 2,
+       "merges": 2,
+       "load_stacks_ms_mean": 0.5,
+       "stack_rows_mean": 100
+      },
+      {
+       "day_files": 3,
+       "merges": 2,
+       "load_stacks_ms_mean": 0.82,
+       "stack_rows_mean": 143
+      },
+      {
+       "day_files": 4,
+       "merges": 2,
+       "load_stacks_ms_mean": 1.81,
+       "stack_rows_mean": 179.5
+      },
+      {
+       "day_files": 5,
+       "merges": 2,
+       "load_stacks_ms_mean": 3.82,
+       "stack_rows_mean": 210
+      },
+      {
+       "day_files": 6,
+       "merges": 3,
+       "load_stacks_ms_mean": 2.86,
+       "stack_rows_mean": 251
+      },
+      {
+       "day_files": 7,
+       "merges": 3,
+       "load_stacks_ms_mean": 3.33,
+       "stack_rows_mean": 289.3
+      },
+      {
+       "day_files": 8,
+       "merges": 3,
+       "load_stacks_ms_mean": 2.91,
+       "stack_rows_mean": 336.3
+      },
+      {
+       "day_files": 9,
+       "merges": 2,
+       "load_stacks_ms_mean": 2.3,
+       "stack_rows_mean": 385.5
+      },
+      {
+       "day_files": 10,
+       "merges": 2,
+       "load_stacks_ms_mean": 2.32,
+       "stack_rows_mean": 425
+      },
+      {
+       "day_files": 11,
+       "merges": 1,
+       "load_stacks_ms_mean": 2.66,
+       "stack_rows_mean": 453
+      },
+      {
+       "day_files": 12,
+       "merges": 2,
+       "load_stacks_ms_mean": 3.31,
+       "stack_rows_mean": 487.5
+      },
+      {
+       "day_files": 13,
+       "merges": 2,
+       "load_stacks_ms_mean": 3.1,
+       "stack_rows_mean": 527.5
+      },
+      {
+       "day_files": 14,
+       "merges": 2,
+       "load_stacks_ms_mean": 3.9,
+       "stack_rows_mean": 577
+      },
+      {
+       "day_files": 15,
+       "merges": 2,
+       "load_stacks_ms_mean": 3.7,
+       "stack_rows_mean": 608.5
+      },
+      {
+       "day_files": 16,
+       "merges": 3,
+       "load_stacks_ms_mean": 3.61,
+       "stack_rows_mean": 650.3
+      },
+      {
+       "day_files": 17,
+       "merges": 2,
+       "load_stacks_ms_mean": 4.31,
+       "stack_rows_mean": 697.5
+      },
+      {
+       "day_files": 18,
+       "merges": 2,
+       "load_stacks_ms_mean": 5.48,
+       "stack_rows_mean": 720.5
+      },
+      {
+       "day_files": 19,
+       "merges": 1,
+       "load_stacks_ms_mean": 4.69,
+       "stack_rows_mean": 742
+      },
+      {
+       "day_files": 20,
+       "merges": 2,
+       "load_stacks_ms_mean": 4.67,
+       "stack_rows_mean": 763
+      },
+      {
+       "day_files": 21,
+       "merges": 2,
+       "load_stacks_ms_mean": 4.71,
+       "stack_rows_mean": 790.5
+      },
+      {
+       "day_files": 22,
+       "merges": 3,
+       "load_stacks_ms_mean": 5.55,
+       "stack_rows_mean": 821.7
+      },
+      {
+       "day_files": 23,
+       "merges": 2,
+       "load_stacks_ms_mean": 5.5,
+       "stack_rows_mean": 851.5
+      },
+      {
+       "day_files": 24,
+       "merges": 2,
+       "load_stacks_ms_mean": 6.03,
+       "stack_rows_mean": 877.5
+      },
+      {
+       "day_files": 25,
+       "merges": 1,
+       "load_stacks_ms_mean": 5.65,
+       "stack_rows_mean": 893
+      },
+      {
+       "day_files": 26,
+       "merges": 2,
+       "load_stacks_ms_mean": 5.82,
+       "stack_rows_mean": 919
+      },
+      {
+       "day_files": 27,
+       "merges": 2,
+       "load_stacks_ms_mean": 6.59,
+       "stack_rows_mean": 940.5
+      },
+      {
+       "day_files": 28,
+       "merges": 2,
+       "load_stacks_ms_mean": 6.61,
+       "stack_rows_mean": 960.5
+      },
+      {
+       "day_files": 29,
+       "merges": 2,
+       "load_stacks_ms_mean": 7.3,
+       "stack_rows_mean": 981
+      },
+      {
+       "day_files": 30,
+       "merges": 2,
+       "load_stacks_ms_mean": 6.67,
+       "stack_rows_mean": 1010
+      }
+     ]
+    }
+   },
+   "verdict": "Linear in day files and clean. It is real -- a 90-day store would pay 20-30 ms a merge, and it is the only span in a merge that grows with retention rather than with block size. It is not a reason to delay the threaded change: at 30 days it is 1% of a merge, and on the compactor thread it costs no ingest latency at all. Replace it with StackFrames::fetch because store.rs already says why, not because it gates this.",
+   "correction": "The brief says nobody has counted this. Nobody had timed it; the codebase had already diagnosed it. crates/agent/src/store/mod.rs:3259 documents load_stacks as 'one file open and one full scan per day retained' and StackFrames exists to replace it. Only merge_blocks was left behind."
+  }
+ },
+ "m3_the_ingest_baseline": {
+  "gates": "What the change is worth.",
+  "verdict": "The recorded pair is what the file says and the configuration now reproduces. The framing needs correcting.",
+  "recorded_in_compaction_duplication_json": {
+   "shipped": {
+    "seconds": 74.97,
+    "blocks": 44,
+    "events": 11351504
+   },
+   "forced": {
+    "seconds": 105.06,
+    "blocks": 76,
+    "events": 11351504
+   },
+   "penalty_pct": 40.1,
+   "confirmed": "Both figures are in bench/results/compaction-duplication.json under gates.corpus30_with_compaction_on, verbatim."
+  },
+  "re_run_here": {
+   "why": "The forced configuration was recorded as three settings in prose. No file in the tree carried them, and bench/corpus30/measure.py strips every LOGPRESS_* variable before starting an agent, so it could not be reproduced. bench/compaction-threaded/logpress.toml is now that configuration.",
+   "loads": {
+    "1-shipped": {
+     "seconds": 86.38,
+     "requests": 612,
+     "events": 11351504,
+     "blocks": 44,
+     "stored_bytes": 433810116,
+     "merges": 0
+    },
+    "2-forced": {
+     "seconds": 148.27,
+     "requests": 612,
+     "events": 11351504,
+     "blocks": 81,
+     "stored_bytes": 430622137,
+     "merges": 70
+    },
+    "3-forced": {
+     "seconds": 131.01,
+     "requests": 612,
+     "events": 11351504,
+     "blocks": 73,
+     "stored_bytes": 427872929,
+     "merges": 62
+    },
+    "4-shipped": {
+     "seconds": 86.05,
+     "requests": 612,
+     "events": 11351504,
+     "blocks": 44,
+     "stored_bytes": 433810116,
+     "merges": 0
+    }
+   },
+   "shipped_mean_seconds": 86.22,
+   "forced_mean_seconds": 139.64,
+   "penalty_pct": 62.0,
+   "store_is_identical": "Both shipped loads store 11,351,504 events in 44 blocks and 433,810,116 bytes, byte for byte, which is what compaction-duplication.json reports for the shipped config. The forced loads store the same events in 81 and 73 blocks.",
+   "why_slower_than_published": "Absolute wall time is 15% above the published shipped figure, on both shipped loads alike. That is the machine, which bench/results/ab-harness-bias.json measured wandering from +/-0.22% on a quiet run to +/-3.85% on a busy one, and which was shared with other agents throughout. The ratio is the number to carry, not the seconds."
+  },
+  "merges_per_load": {
+   "run_2": 70,
+   "run_3": 62,
+   "brief_expected": 56,
+   "note": "The 56 in the brief comes from compaction-duplication.json's what_did_not_reproduce list, which describes a different run from the 105.06 s one. The merge count is timer-driven, so it tracks how long the load takes: 70 merges in the 148 s load, 62 in the 131 s one."
+  },
+  "the_penalty_is_the_merge_time": {
+   "forced_minus_shipped_seconds": 53.4,
+   "merge_time_on_the_writer_thread_seconds": 42.3,
+   "share": "79% of the whole ingest penalty is time inside merge_blocks. The rest is the smaller blocks the forced config seals, which is the configuration's doing and not compaction's."
+  },
+  "the_framing_that_needs_correcting": {
+   "claim_in_the_brief": "'That 40% is what the change exists to remove.'",
+   "what_is_actually_true": "The shipped corpus30 load runs ZERO merges. compaction.check_interval_secs is 300 and the load lives 86 seconds, so maybe_compact returns at the timer every time. The 74.97 s and 86.22 s figures are loads with no compaction in them at all.",
+   "therefore": "A shipped deployment does not pay 40%. It pays one 640 ms merge per 300 s, a 0.2% duty cycle, and instead pays the storage penalty the throttle causes -- which is the thing worth fixing. The 40-62% is what compaction costs when it runs often enough to keep up. The change does not remove a cost users pay today; it removes the reason compaction has to be throttled, and the number that proves it is the 91% of a merge that leaves the writer thread."
+  }
+ },
+ "what_this_does_not_show": [
+  "Anything about the compactor thread itself. Nothing was built. These are properties of the merge as it runs today.",
+  "Whether a snapshot-based compactor is correct once template allocation is solved. Only the id-allocation collision was measured; ZDicts and GlobalDict were not examined for the same problem.",
+  "Contention. Both threads would share the store's connections and the day files, and a merge that reads while the writer writes is not what was measured here.",
+  "Whether the 4,163 templates a load's merges mint are wanted. They are minted from a second sighting of data seen once, which Miner::parse_again's own comment says must not happen, and nobody has measured what they do to the ratio.",
+  "Any real corpus. bench/corpus30 is SYNTHETIC -- see bench/corpus30/README.md. Every figure here is a property of the generator and of this machine."
+ ]
+}

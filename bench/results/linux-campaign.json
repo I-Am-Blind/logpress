@@ -1,0 +1,86 @@
+{
+  "question": "What does the shipped binary cost, and what does it store, on the two Linux hosts an operator would actually deploy on?",
+  "date": "2026-09-02",
+  "harness": "bench/campaign/run.sh, on each host in turn",
+  "why_this_file": "The campaign had not run since 2026-08-25. Everything published from it since was that run's, and two of its five stages -- memory and binary-size -- were still sitting in bench/out/campaign/ from August while the other three had been overwritten by this one. Promoting that directory wholesale would have published August numbers as today's.",
+  "hosts": {
+    "x86_64": {
+      "azure_sku": "Standard_E8ds_v7",
+      "host": {
+        "os": "linux",
+        "release": "6.17.0-1022-azure",
+        "arch": "x86_64",
+        "cpu": "Intel(R) Xeon(R) 6973P-C",
+        "cores": 8,
+        "memory_bytes": 67422638080,
+        "machine": "linux 6.17.0-1022-azure, x86_64, 8 cores"
+      },
+      "commit": "4132b68c23cab16e9174485375a3285e554f32bd",
+      "rustc": "rustc 1.98.0 (88d9e12ae 2026-08-18)",
+      "scratch_fstype": "ext4"
+    },
+    "aarch64": {
+      "azure_sku": "Standard_E8pds_v5",
+      "host": {
+        "os": "linux",
+        "release": "6.17.0-1022-azure",
+        "arch": "aarch64",
+        "cpu": "Neoverse-N1",
+        "cores": 8,
+        "memory_bytes": 67285164032,
+        "machine": "linux 6.17.0-1022-azure, aarch64, 8 cores"
+      },
+      "commit": "4132b68c23cab16e9174485375a3285e554f32bd",
+      "rustc": "rustc 1.98.0 (88d9e12ae 2026-08-18)",
+      "scratch_fstype": "ext4"
+    }
+  },
+  "storage_is_identical_across_isas": true,
+  "binary_size": {
+    "x86_64": {
+      "bytes": 13975832,
+      "stripped_bytes": 11923656,
+      "sha256": "af8d6f0170567e32c22ea430aa33da49db0b8ec4acc6a9f5289354902d89c2bf"
+    },
+    "aarch64": {
+      "bytes": 13155456,
+      "stripped_bytes": 10453632,
+      "sha256": "20600eb21b59e119bba277e0d7d2f14021715336386e6c348d5e77ae9771a644"
+    }
+  },
+  "storage": {
+    "HDFS": {
+      "stored_bytes": 72888320,
+      "same_on_both_isas": true
+    },
+    "Hadoop": {
+      "stored_bytes": 1159168,
+      "same_on_both_isas": true
+    },
+    "OpenStack": {
+      "stored_bytes": 3010560,
+      "same_on_both_isas": true
+    },
+    "Spark": {
+      "stored_bytes": 25563136,
+      "same_on_both_isas": true
+    },
+    "Thunderbird": {
+      "stored_bytes": 73129984,
+      "same_on_both_isas": true
+    }
+  },
+  "finding": "Stored bytes are byte-identical on Neoverse-N1 and Xeon 6973P-C across all five corpora, and identical again to a third run on darwin/arm64 -- which is the determinism guarantee holding on three machines rather than being asserted. Binary size is NOT identical and is not expected to be: 13,975,832 bytes on x86_64 against 13,155,456 on aarch64. Both are larger than the 13,389,712 / 12,649,072 that binary-size.json's superseded_note records for commit 9e865d7, so that note is superseded in turn.",
+  "what_this_does_not_show": [
+    "Query latency. bench/campaign/run.sh does not include it -- query-surface needs a large store and the OpenObserve head-to-head needs its container.",
+    "A warm/cold verdict. bench/common/runctx.py exists now but only bench/query/measure.py is wired to it; the five campaign harnesses are not yet, so these carry a host block and a binary stamp but no run context."
+  ],
+  "binary": {
+    "path": "target/release/logpress, built on each host by bench/campaign/provision.sh",
+    "sha256": "af8d6f0170567e32c22ea430aa33da49db0b8ec4acc6a9f5289354902d89c2bf",
+    "version": "logpress 0.1.0 (4132b68c23ca 2026-09-02)",
+    "note": [
+      "The x86_64 host's binary, which is one of the two that produced these numbers; the aarch64 sha256 is in `binary_size.aarch64`. `stamp.write` fills this from the LOCAL target/release/logpress, and doing that here recorded 'logpress 0.1.0 (045cba7ee411-dirty 2026-09-01)' -- a laptop build, dirty, at a different commit, that measured none of this. A stamp naming the wrong artifact is worse than none, because it is exactly what scripts/figures.py ages a figure against."
+    ]
+  }
+}

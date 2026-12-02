@@ -1,0 +1,479 @@
+{
+  "question": "How much memory does the agent actually use, and what sets it?",
+  "answer": "At rates a real server produces the agent uses 3.8-26 MB: 0.5 MiB of live heap at 100 events/sec, 15.0 MiB at 10,000/sec. Live heap is the events sitting in the open block, so it is bounded by storage.block_events and nothing else. The 471 MiB peak footprint quoted for a 3M-event burst is a 600k events/sec workload and is not representative of any single host.",
+  "superseded_note": "Everything in `answer`, `results`, `by_rate` and `allocator` is macOS live heap and physical footprint, measured 2026-08-19. It is still the only thing in this repo that attributes memory to a cause, and it is still right about its own question. It is the WRONG UNIT for sizing a container: cgroup limits and the OOM killer act on RSS, which none of it reports. The Linux campaign measured peak RSS on both ISAs at commit 9e865d7 and it is recorded below in `linux_rss` -- idle 6.05 MB (aarch64) / 11.08 MB (x86_64), and a full scan of Thunderbird peaking at 2.35 GB / 2.43 GB. Nothing above was deleted or rewritten; if you are sizing a limit, read `linux_rss`.",
+  "date": "2026-08-19",
+  "machine": "darwin 25.5.0, arm64",
+  "build": "cargo build --release",
+  "method": "`logpress run` fed 3,000,000 events by `examples/loadgen` over a Unix socket. Sampled with macOS `heap`, which reports live heap (sum of malloced nodes) and the kernel's own physical footprint, current and peak. `ps -o rss` recorded alongside to show the divergence.",
+  "results": {
+    "idle_footprint_bytes": 2228224,
+    "by_block_size": [
+      {
+        "block_events": 262144,
+        "live_heap_bytes": 91854438,
+        "footprint_bytes": 138936320,
+        "peak_footprint_bytes": 494296064,
+        "ps_rss_bytes": 539754496
+      },
+      {
+        "block_events": 65536,
+        "live_heap_bytes": 35546726,
+        "footprint_bytes": 208437248,
+        "peak_footprint_bytes": 482344960,
+        "ps_rss_bytes": 488636416
+      },
+      {
+        "block_events": 16384,
+        "live_heap_bytes": 16777216,
+        "footprint_bytes": 164102144,
+        "peak_footprint_bytes": 471664640,
+        "ps_rss_bytes": 472712806
+      }
+    ]
+  },
+  "findings": [
+    "At 100-10,000 events/sec -- the range a single host actually produces -- the agent's physical footprint is 3.8 MB to 20.1 MB. Quoting the burst figure without this context overstates steady-state memory by more than an order of magnitude.",
+    "Live heap scales with `storage.block_events` almost exactly as derived: 262144 -> 87.6 MiB, 65536 -> 33.9 MiB, 16384 -> 16.0 MiB. The block builder is what the agent holds, and it is the one dial that changes it.",
+    "Peak footprint does NOT scale with block size (449-471 MiB across a 16x range). It is allocation churn during ingest and seal, not a buffer anyone sized.",
+    "`ingest.max_queued_bytes` is not a memory lever: 64 MB, 16 MB and 4 MB gave 510, 511 and 551 MiB of ps-rss. Neither is `storage.sqlite_cache_size`.",
+    "Memory converges rather than leaking. Three consecutive 2M-event runs into one process gave 475, 584, 601 MiB of ps-rss: the increments shrink, and `heap` confirms only 16-88 MiB is live.",
+    "Idle is 2.1 MiB of footprint, an order of magnitude below the 15-25 MiB the plan derived. Nothing large is preallocated."
+  ],
+  "corrections": [
+    {
+      "what": "An earlier round of this measurement reported '629 MB, never released, scaling with total events processed' and was heading toward a leak diagnosis.",
+      "cause": "It measured `ps -o rss`, which on macOS is a high-water mark. `heap` on the same process showed 16 MiB live and a physical footprint of 163 MiB while ps still said 407 MiB.",
+      "lesson": "For this workload ps rss overstates memory by 3-6x. Quote live heap and physical footprint."
+    },
+    {
+      "what": "mimalloc was tried on the hypothesis that the system allocator was not returning memory.",
+      "result": "Rejected. It made peak footprint worse (583 MiB vs 510 MiB ps-rss on the same load), cost 140 KB of binary, and bought nothing on throughput (604k vs 596k events/sec, inside the noise). No allocator dependency was added."
+    },
+    {
+      "what": "This file's headline -- 'at rates a real server produces the agent uses 3.8-26 MB' -- was quoted as the agent's memory ceiling, including in sizing discussions.",
+      "cause": "It is live heap and macOS physical footprint of a steady-state wire-protocol load, and it is correct as that. It is not RSS, and it is not a batch command. `bench/out/campaign-*/memory.json` measured peak RSS on Linux at 9e865d7: `ingest-file` peaks at 162.7-386.6 MB and a full-table `--json` dump of Thunderbird at 2.35-2.43 GB.",
+      "lesson": "State the unit next to the number. The 3.8-26 MB figure and the 2.43 GB figure are both true, of different processes, in different units, on different kernels. Neither supersedes the other; quoting either alone as 'logpress memory' is the mistake.",
+      "date": "2026-08-26"
+    }
+  ],
+  "what_this_does_not_show": [
+    "Linux. macOS `heap` and `ps rss` have no exact equivalents there, and glibc's allocator returns memory on different rules. The block-size scaling should hold; the churn peak may not.",
+    "Memory during compaction, which decodes whole blocks into memory.",
+    "Any comparison against the Datadog Agent or an OpenTelemetry Collector. Both are normally run under a configured memory limit rather than at a natural working set, so a fair comparison needs both sides under the same load and the same limits. Not measured; not claimed."
+  ],
+  "by_rate": {
+    "note": "60 seconds at each rate through the wire protocol, three templates, three string args and no attributes, flushed 20 times a second the way an SDK does. Default config, so a block seals on the 5s age trigger or at 262,144 events, whichever comes first.",
+    "rows": [
+      {
+        "events_per_sec": 100,
+        "events_stored": 5575,
+        "footprint_bytes": 6930432,
+        "peak_footprint_bytes": 7307264
+      },
+      {
+        "events_per_sec": 1000,
+        "events_stored": 55650,
+        "footprint_bytes": 8110080,
+        "peak_footprint_bytes": 9224192
+      },
+      {
+        "events_per_sec": 10000,
+        "events_stored": 556500,
+        "footprint_bytes": 18978734,
+        "peak_footprint_bytes": 27682406
+      },
+      {
+        "events_per_sec": 50000,
+        "events_stored": 2780000,
+        "footprint_bytes": 69625446,
+        "peak_footprint_bytes": 111359590
+      }
+    ],
+    "model": "live heap is approximately (events in the open block) x 350 bytes. At 100/sec a 5-second block holds ~500 events; at 50,000/sec it holds ~250,000 and is nearly at the 262,144 cap, which is why that row jumps and why the burst measurement above sits where it does. storage.block_events is therefore the memory dial, and it is a hard bound rather than a hint.",
+    "allocator_note": "Re-measured after adopting jemalloc. It is slightly WORSE at trivial rates -- 6.6 MB against 3.7 at 100 events/sec, from fixed arena overhead -- and better at real ones: 18.1 MB against 20.1 at 10k/sec, 66.4 MB against 87.0 at 50k/sec. The large win is in resident memory rather than footprint, and is recorded under `allocator`."
+  },
+  "allocator": {
+    "chosen": "jemalloc (tikv-jemallocator 0.7) with dirty_decay_ms:0,muzzy_decay_ms:0",
+    "why": "The default allocator frees pages but does not return them, so it held 510.7 MiB of RSS for ~131 MiB of real memory. A sidecar shares a memory limit with the application it observes, and container limits and OOM killers act on RSS, not on what the allocator considers live.",
+    "measured_interleaved_same_session_3M_events": {
+      "system_malloc": {
+        "events_per_sec": 591513,
+        "ps_rss_mib": 510.7
+      },
+      "jemalloc_decay_0": {
+        "events_per_sec": 583657,
+        "ps_rss_mib": 145.6
+      }
+    },
+    "verdict": "-1.3% throughput, inside run-to-run noise, for 3.5x less resident memory. +359,744 bytes of binary.",
+    "the_decay_settings_are_the_whole_effect": {
+      "jemalloc_untuned_ps_rss_mib": 673.1,
+      "note": "jemalloc with its defaults is WORSE than the system allocator here. Reporting 'we switched to jemalloc' without the decay configuration would have been a regression presented as an improvement."
+    },
+    "config_symbol": "_rjem_malloc_conf, exported from main.rs so no environment variable is needed. The `unprefixed_malloc_on_supported_platforms` feature Vector uses is deliberately NOT enabled: it unprefixes on Linux but not on macOS, so the symbol name would differ per platform and the platform this was measured on is the one where it would not apply.",
+    "rejected": [
+      {
+        "what": "mimalloc",
+        "result": "worse peak memory (583 vs 510 MiB ps-rss), +140 KB, no throughput gain"
+      },
+      {
+        "what": "jemalloc defaults",
+        "result": "673.1 MiB ps-rss, worse than the system allocator"
+      }
+    ],
+    "not_measured": "Linux. jemalloc's decay behaviour and the system allocator's page-return policy both differ there, and the direction of this result should not be assumed to carry."
+  },
+  "linux_rss": {
+    "what_this_answers": "How much resident memory does one logpress command peak at, on Linux, on each of the two ISAs the campaign runs? This is a different question from the one at the top of this file, and it is asked in a different unit. Everything above measures the macOS allocator's LIVE HEAP and the kernel's physical footprint under a steady wire-protocol load. Everything here measures PEAK RSS of a single one-shot process. A cgroup limit and the OOM killer both read RSS, so live heap cannot answer what an operator has to size -- which is why these rows exist and why they do not replace the rows above.",
+    "date": "2026-08-25",
+    "commit": "9e865d7",
+    "git_dirty": false,
+    "written_by": "bench/memory/measure.py under bench/campaign/run.sh. Raw output: bench/out/campaign-aarch64/memory.json and bench/out/campaign-x86_64/memory.json. Promoted here 2026-08-26; nothing above was edited to make room for it.",
+    "method": "Peak RSS in bytes from /usr/bin/time wrapped around one process, one workload at a time, `--repeat` times each and every run reported. RSS deliberately, not live heap: bench/results/memory.json measures the macOS allocator's live heap and says in its own notes that there is no Linux equivalent, but a cgroup limit and the OOM killer both read RSS, so live heap cannot answer what an operator has to size. RSS includes the allocator's retained free pages and every mapped page touched, which is exactly why it is the number that gets a process killed. Reads run against a store built by this harness with the built-in defaults and NO --service flag, and gated on the recorded byte digests, so the memory figures belong to a known store. The two --group-by rows use --limit 0 on purpose: the scan still visits every row and the accumulator still grows, but no row is formatted or printed, so what the reading isolates is the map. Every read runs with LOGPRESS_QUERY_CACHE=0, because the result cache answers a repeated query whole -- `scanned: 0`, no accumulator, no decode -- and a ceiling taken from a cache hit is a ceiling for the cache. Each read row asserts it really scanned: the full scan against the store's row count, the group-bys against the summary's `scanned`.",
+    "units": "peak_rss_bytes is BYTES. GNU /usr/bin/time -v reports kbytes and BSD -l reports bytes; bench/common/hostinfo.py normalises both, which is the bug that would otherwise be a factor of 1024.",
+    "gate": {
+      "oracle": "bench/ingest-parallel/digest.py, SHA-256 over every block payload in day-file then block-id order",
+      "recorded_digests": {
+        "Spark": "8081e6618920d0d71076951ac01918f7721c450c6c1f6db1c8af52c9665925d1",
+        "Thunderbird": "f2472168d93aaaede131bb83de77ab9b459dbd68186037fa6e7e5e439cd0c6fb"
+      },
+      "enforced": true
+    },
+    "idle": {
+      "what_was_measured": "logpress stats --json against an empty data directory: process start, config load, no store to open, no block decoded",
+      "not_measured": "a running `query-server` with a listener bound and a block builder allocated. This is a floor, not that.",
+      "reading": "6.05-6.07 MB on aarch64 and 11.02-11.08 MB on x86_64, against the 2,228,224-byte (2.1 MiB) macOS idle footprint recorded in `results.idle_footprint_bytes` above. The two are not comparable and neither is wrong: one is RSS of a process that has started and exited, the other is macOS's physical footprint of a running agent. The finding above -- 'nothing large is preallocated' -- survives on Linux; the number attached to it does not travel."
+    },
+    "hosts": {
+      "aarch64": {
+        "machine": "linux 6.17.0-1022-azure, aarch64, 8 cores",
+        "cpu": "Neoverse-N1",
+        "memory_bytes": 67285164032,
+        "scratch_fstype": "ext4",
+        "time_wrapper": "/usr/bin/time -v",
+        "idle_peak_rss_bytes": [
+          6053888,
+          6066176
+        ],
+        "corpora": {
+          "Spark": {
+            "records": 16075117,
+            "raw_bytes": 1629352119,
+            "stored_bytes": 24981504,
+            "templates": 416,
+            "ingest_peak_rss_bytes": [
+              243032064,
+              242839552
+            ],
+            "full_scan_peak_rss_bytes": [
+              1567838208,
+              1560662016
+            ],
+            "group_by_template_peak_rss_bytes": [
+              255295488,
+              255074304
+            ],
+            "group_by_service_peak_rss_bytes": [
+              255504384,
+              256933888
+            ],
+            "ceiling_bytes": 1567838208,
+            "ceiling_workload": "full_scan",
+            "digest_matches_recorded_baseline": true,
+            "ingest_cores_used": [
+              2.01,
+              1.99
+            ]
+          },
+          "Thunderbird": {
+            "records": 16601745,
+            "raw_bytes": 2516177713,
+            "stored_bytes": 72536064,
+            "templates": 11800,
+            "ingest_peak_rss_bytes": [
+              381464576,
+              382902272
+            ],
+            "full_scan_peak_rss_bytes": [
+              2349711360,
+              2352013312
+            ],
+            "group_by_template_peak_rss_bytes": [
+              298491904,
+              297488384
+            ],
+            "group_by_service_peak_rss_bytes": [
+              298147840,
+              299053056
+            ],
+            "ceiling_bytes": 2352013312,
+            "ceiling_workload": "full_scan",
+            "digest_matches_recorded_baseline": true,
+            "ingest_cores_used": [
+              2.15,
+              2.17
+            ]
+          },
+          "HDFS": {
+            "records": 11167740,
+            "raw_bytes": 1565682217,
+            "stored_bytes": 72474624,
+            "templates": 65,
+            "ingest_peak_rss_bytes": [
+              357601280,
+              358096896
+            ],
+            "full_scan_peak_rss_bytes": [
+              1834455040,
+              1832984576
+            ],
+            "group_by_template_peak_rss_bytes": [
+              316014592,
+              312823808
+            ],
+            "group_by_service_peak_rss_bytes": [
+              313843712,
+              313470976
+            ],
+            "ceiling_bytes": 1834455040,
+            "ceiling_workload": "full_scan",
+            "ingest_cores_used": [
+              2.25,
+              2.27
+            ]
+          },
+          "OpenStack": {
+            "records": 207632,
+            "raw_bytes": 61407564,
+            "stored_bytes": 2977792,
+            "templates": 74,
+            "ingest_peak_rss_bytes": [
+              265441280,
+              264650752
+            ],
+            "full_scan_peak_rss_bytes": [
+              357064704,
+              357203968
+            ],
+            "group_by_template_peak_rss_bytes": [
+              42266624,
+              42278912
+            ],
+            "group_by_service_peak_rss_bytes": [
+              42262528,
+              42262528
+            ],
+            "ceiling_bytes": 357203968,
+            "ceiling_workload": "full_scan",
+            "ingest_cores_used": [
+              2.48,
+              2.47
+            ]
+          },
+          "Hadoop": {
+            "records": 179993,
+            "raw_bytes": 31887283,
+            "stored_bytes": 1126400,
+            "templates": 275,
+            "ingest_peak_rss_bytes": [
+              162676736,
+              164773888
+            ],
+            "full_scan_peak_rss_bytes": [
+              173334528,
+              173346816
+            ],
+            "group_by_template_peak_rss_bytes": [
+              33886208,
+              33873920
+            ],
+            "group_by_service_peak_rss_bytes": [
+              33869824,
+              33882112
+            ],
+            "ceiling_bytes": 173346816,
+            "ceiling_workload": "full_scan",
+            "ingest_cores_used": [
+              1.84,
+              1.87
+            ]
+          }
+        }
+      },
+      "x86_64": {
+        "machine": "linux 6.17.0-1022-azure, x86_64, 8 cores",
+        "cpu": "Intel(R) Xeon(R) 6973P-C",
+        "memory_bytes": 67422646272,
+        "scratch_fstype": "ext4",
+        "time_wrapper": "/usr/bin/time -v",
+        "idle_peak_rss_bytes": [
+          11083776,
+          11018240
+        ],
+        "corpora": {
+          "Spark": {
+            "records": 16075117,
+            "raw_bytes": 1629352119,
+            "stored_bytes": 24981504,
+            "templates": 416,
+            "ingest_peak_rss_bytes": [
+              264925184,
+              263634944
+            ],
+            "full_scan_peak_rss_bytes": [
+              1586827264,
+              1584508928
+            ],
+            "group_by_template_peak_rss_bytes": [
+              306647040,
+              309678080
+            ],
+            "group_by_service_peak_rss_bytes": [
+              307159040,
+              307290112
+            ],
+            "ceiling_bytes": 1586827264,
+            "ceiling_workload": "full_scan",
+            "digest_matches_recorded_baseline": true,
+            "ingest_cores_used": [
+              2.23,
+              2.21
+            ]
+          },
+          "Thunderbird": {
+            "records": 16601745,
+            "raw_bytes": 2516177713,
+            "stored_bytes": 72536064,
+            "templates": 11800,
+            "ingest_peak_rss_bytes": [
+              384880640,
+              377204736
+            ],
+            "full_scan_peak_rss_bytes": [
+              2405203968,
+              2431660032
+            ],
+            "group_by_template_peak_rss_bytes": [
+              351481856,
+              348344320
+            ],
+            "group_by_service_peak_rss_bytes": [
+              349249536,
+              347262976
+            ],
+            "ceiling_bytes": 2431660032,
+            "ceiling_workload": "full_scan",
+            "digest_matches_recorded_baseline": true,
+            "ingest_cores_used": [
+              2.37,
+              2.37
+            ]
+          },
+          "HDFS": {
+            "records": 11167740,
+            "raw_bytes": 1565682217,
+            "stored_bytes": 72474624,
+            "templates": 65,
+            "ingest_peak_rss_bytes": [
+              386625536,
+              383864832
+            ],
+            "full_scan_peak_rss_bytes": [
+              1844838400,
+              1832411136
+            ],
+            "group_by_template_peak_rss_bytes": [
+              363606016,
+              363917312
+            ],
+            "group_by_service_peak_rss_bytes": [
+              372412416,
+              369451008
+            ],
+            "ceiling_bytes": 1844838400,
+            "ceiling_workload": "full_scan",
+            "ingest_cores_used": [
+              2.43,
+              2.42
+            ]
+          },
+          "OpenStack": {
+            "records": 207632,
+            "raw_bytes": 61407564,
+            "stored_bytes": 2977792,
+            "templates": 74,
+            "ingest_peak_rss_bytes": [
+              298815488,
+              303841280
+            ],
+            "full_scan_peak_rss_bytes": [
+              368832512,
+              368922624
+            ],
+            "group_by_template_peak_rss_bytes": [
+              49651712,
+              49545216
+            ],
+            "group_by_service_peak_rss_bytes": [
+              50884608,
+              49524736
+            ],
+            "ceiling_bytes": 368922624,
+            "ceiling_workload": "full_scan",
+            "ingest_cores_used": [
+              2.9,
+              2.84
+            ]
+          },
+          "Hadoop": {
+            "records": 179993,
+            "raw_bytes": 31887283,
+            "stored_bytes": 1126400,
+            "templates": 275,
+            "ingest_peak_rss_bytes": [
+              197451776,
+              192102400
+            ],
+            "full_scan_peak_rss_bytes": [
+              184762368,
+              184766464
+            ],
+            "group_by_template_peak_rss_bytes": [
+              45068288,
+              44941312
+            ],
+            "group_by_service_peak_rss_bytes": [
+              45129728,
+              45010944
+            ],
+            "ceiling_bytes": 197451776,
+            "ceiling_workload": "ingest",
+            "ingest_cores_used": [
+              2.06,
+              2.02
+            ]
+          }
+        }
+      }
+    },
+    "reading": {
+      "the_ceiling_is_the_full_scan": "On nine of the ten corpus/host pairs the peak is `full_scan`, not `ingest`. A `--limit 100000000 --json` dump of Thunderbird peaks at 2,352,013,312 B on aarch64 and 2,431,660,032 B on x86_64 -- 2.35 and 2.43 GB to read back 16,601,745 rows. The single exception is Hadoop on x86_64, where ingest (197,451,776 B) edges out the scan (184,762,368 B) because the corpus is only 179,993 records and the block builder's fixed cost dominates.",
+      "ingest_is_bounded_and_flat": "Ingest peaks between 162,676,736 B (Hadoop, aarch64) and 386,625,536 B (HDFS, x86_64) across a corpus range from 31.9 MB to 2.52 GB of raw text -- an 79x spread in input for a 2.4x spread in peak RSS. The block builder is a bound, not a buffer that grows with the file, which is the same conclusion `results.by_block_size` reached on macOS by a different route.",
+      "group_by_is_the_cheap_read": "The two `--group-by ... --limit 0` rows sit at 33.9-372.4 MB, far under the full scan, because nothing is formatted or emitted -- what is left is the accumulator. Across the five corpora the group-by peak is a fifth to an eighth of the scan peak (1/5.1 on Hadoop, 1/8.4 on OpenStack). The gap between `group_by_template` and `group_by_service` is what the key space costs, and on these corpora it is nearly nothing, because each was ingested under one service name.",
+      "x86_64_costs_more_resident_memory_than_aarch64": "Every row is higher on x86_64: idle 1.83x, ingest 1.01-1.20x, full scan 1.01-1.07x. Page size is the obvious suspect and this measurement does not confirm it -- neither host's page size was recorded, so that is a hypothesis, not a finding."
+    },
+    "what_this_does_not_tell_you": [
+      "Not a Linux number unless `host.os` says linux. RSS is an allocator and page-size property before it is a program property: macOS on arm64 has 16 KiB pages and its own malloc, and neither figure carries over to a glibc x86_64 container.",
+      "Not a limit to configure from. These are peaks of single one-shot commands on an otherwise idle box. A cgroup sized at exactly `peak_rss_ceiling_bytes` will OOM: it leaves nothing for concurrent queries, for compaction, or for the run-to-run spread visible in the repeated runs here.",
+      "Nothing about a long-running agent. Every row is a process that starts, does one thing and exits, so nothing here can show a leak, fragmentation over days, or the sawtooth of a live block builder.",
+      "Nothing about where the memory went. RSS is a total; it does not attribute. bench/results/memory.json's live-heap breakdown still answers that question, on macOS, and the two files are complementary rather than one replacing the other.",
+      "The --group-by rows are bounded by the key spaces these corpora happen to have -- one service name each, and templates in the hundreds to low tens of thousands. A store with a million distinct services would put the same map somewhere else entirely.",
+      "Nothing about a warm query. Every read here is cold by construction (LOGPRESS_QUERY_CACHE=0). What the result cache itself costs in memory is a separate question and this file does not answer it.",
+      "`cpu_seconds` on the read rows includes the `wc`/`tail` the harness pipes into. Only `peak_rss_bytes` is the binary's alone.",
+      "Nothing about the live OTLP writer or a running `query-server`, which is the path a deployment runs and the path `results` and `by_rate` above actually measure. Every Linux row here is a one-shot CLI command. The two halves of this file cover different processes as well as different units.",
+      "It does not settle the prediction in `what_this_does_not_show` above -- 'the block-size scaling should hold; the churn peak may not'. Testing that needs the wire protocol at a fixed rate with `storage.block_events` swept, and this harness sweeps corpora instead. The prediction is still open."
+    ],
+    "not_comparable_to": "The `results`, `by_rate` and `allocator` blocks above. Those are macOS, live heap or physical footprint, and a running agent under load. These are Linux, peak RSS, and a process that starts, does one thing and exits. Quoting a number from one block against a number from the other is the error this note exists to prevent."
+  }
+}

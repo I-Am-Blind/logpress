@@ -1,0 +1,52 @@
+{
+  "question": "The README leads with the SDK wire format. Isolated, on real logs, what is it actually worth?",
+  "answer": "Approximately nothing. 1.10x on Hadoop, 1.06x on HDFS, 0.91x -- worse -- on OpenStack; geometric mean 1.02x. The engine's advantage is the engine's, not the wire format's, and it requires nothing from the application.",
+  "date": "2026-08-19",
+  "machine": "darwin 25.5.0, arm64",
+  "build": "cargo build --release",
+  "method": "Loghub-2.0 ships ground-truth templates, which stand in for what a perfect template-emitting SDK would have sent. Two ingests of byte-identical content through the real codec: the content as text through the Drain miner, and the same content as (template id, extracted args) over the wire protocol into a running agent. Same lines, same order, same block settings. Variable extraction is verified lossless per line by re-rendering and comparing byte for byte; a line that fails is excluded from BOTH sides. All three corpora extracted at 0.00% failure.",
+  "results": {
+    "hadoop": {
+      "lines": 179993,
+      "mined_stored_bytes": 348331,
+      "perfect_template_stored_bytes": 315995,
+      "wire_format_gain_stored": 1.1023,
+      "wire_format_gain_whole_dir": 1.2435,
+      "templates_mined": 892,
+      "templates_ground_truth": 236,
+      "over_split_factor": 3.78
+    },
+    "OpenStack": {
+      "lines": 207632,
+      "mined_stored_bytes": 587598,
+      "perfect_template_stored_bytes": 649036,
+      "wire_format_gain_stored": 0.9053,
+      "wire_format_gain_whole_dir": 0.9319,
+      "templates_mined": 48,
+      "templates_ground_truth": 48,
+      "over_split_factor": 1.0
+    },
+    "HDFS": {
+      "lines": 400000,
+      "mined_stored_bytes": 2158827,
+      "perfect_template_stored_bytes": 2029890,
+      "wire_format_gain_stored": 1.0635,
+      "wire_format_gain_whole_dir": 1.0597,
+      "templates_mined": 55,
+      "templates_ground_truth": 28,
+      "over_split_factor": 1.96
+    }
+  },
+  "findings": [
+    "The wire format is worth 1.02x geometric mean across three real corpora, and is NEGATIVE on OpenStack. The README's '8.4x better than the realistic OTel path' changed two variables at once -- storage engine and wire format -- and attributed the whole gap to the second.",
+    "The 21.33x SDK figure comes from examples/loadgen.rs: 7 call sites, 21 templates. Real corpora here carry 48 to 1,241 ground-truth templates. A 21-template workload makes the template dictionary free and flatters the SDK path enormously.",
+    "Template over-splitting is the larger lever and needs nothing from users: the miner produced 892 templates on Hadoop content against 236 in the ground truth (3.78x), and 55 against 28 on HDFS (1.96x). Closing that gap is worth more than the SDK and is entirely our own work.",
+    "OpenStack is negative because its variables are UUIDs. Splitting an incompressible value out into its own typed column costs the column framing and buys nothing, whereas leaving it in the rendered body lets zstd see it in context."
+  ],
+  "what_this_does_not_show": [
+    "Attributes. The SDK sends typed key/value attributes that a rendered line cannot carry at all; this measures only the message-template half. A workload with rich structured context could favour the SDK and is not represented here.",
+    "Ingest cost. The SDK path skips regex masking and the Drain tree entirely, which is a real CPU saving on the agent, unmeasured here.",
+    "Ground-truth templates are an upper bound on SDK quality, not a prediction. A real SDK's templates are whatever developers wrote, which may be better or worse than Loghub's labels.",
+    "Only three corpora, all Loghub. Spark and Thunderbird were not run."
+  ]
+}

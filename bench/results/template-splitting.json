@@ -1,0 +1,318 @@
+{
+  "question": "One statement in bench/data/corpus30 became about 34 templates. Which of the three suspected causes is that, what does fixing it cost, and what was blocking the fix?",
+  "date": "2026-08-21",
+  "machine": "darwin 25.5.0, arm64",
+  "caveat_that_must_appear_beside_any_number_measured_here": "The attribution below is measured on bench/data/corpus30, which is SYNTHETIC. Its 5% malformed-line rate and the four kinds of damage in it were chosen from published descriptions of production, not fitted to a real corpus, so 'malformed lines are 93% of the inflation' is a fact about that generator's damage model and not a prediction about any production workload. What carries over is the mechanism -- an identifier the masker fails to recognise becomes template literals, and a shape seen once is not a shape -- and both are checked against five real Loghub corpora below.",
+  "harness": {
+    "labelled_stream": "the corpus30 generator driven through a writer that keeps each record's ground-truth template and malformed kind, which the two output formats both throw away. bench/corpus30/gen_corpus30.py was imported unmodified.",
+    "validation": "the harness re-mines the same 11,351,504 records through logpress_codec::drain and reproduces bench/results/corpus30.json's store.templates figure of 41,269 exactly, so every delta below is measured against the same miner the store ran.",
+    "note": "the harness lives outside the repo because it is an attribution tool, not a benchmark: it needs the ground truth the corpus files do not carry."
+  },
+  "today": {
+    "corpus": "bench/data/corpus30, 30 days, 11,351,504 records, OTLP path",
+    "ground_truth_templates": 1200,
+    "template_rows": 41269,
+    "live": 20070,
+    "superseded_versions": 17053,
+    "overflow_sinks": 4146,
+    "authored_by_a_producer": 0,
+    "distinct_texts": 39415,
+    "rows_carrying_a_non_ascii_character": 17397,
+    "note": "41.3% of the table is superseded versions of a template, minted one at a time as a cluster generalised. 42.2% of it carries a character no clean line in this corpus contains, which is the mojibake share by direct count rather than by difference."
+  },
+  "attribution": {
+    "method": "re-mine the same stream with one thing changed, and take the difference. Marginal figures are 'clean lines plus this one kind of damage' minus 'clean lines alone', so they are near-additive but not exactly so.",
+    "malformed_lines": {
+      "template_rows_they_explain": 38395,
+      "share_of_41269": 0.93,
+      "clean_lines_alone": 2874,
+      "by_kind": [
+        {
+          "kind": "mojibake",
+          "lines": 140156,
+          "marginal_templates": 26788,
+          "share": 0.649
+        },
+        {
+          "kind": "truncated",
+          "lines": 222850,
+          "marginal_templates": 10145,
+          "share": 0.246
+        },
+        {
+          "kind": "no_prefix",
+          "lines": 139629,
+          "marginal_templates": 1667,
+          "share": 0.04
+        },
+        {
+          "kind": "overlong",
+          "lines": 55833,
+          "marginal_templates": 88,
+          "share": 0.002
+        }
+      ],
+      "mechanism": "not that a damaged line is unlike its neighbours -- it is that the masker stops recognising the identifier inside it. `manifest d5c66d81-3488-a9ca-3191-a2190f973e`, a UUID a dead writer cut short, is not a UUID any more, so the number and hex patterns nibble its ends and the groups they leave over -- `a9ca`, `3191` -- become TEMPLATE LITERALS. Every differently damaged id then mints its own template. This is the third time this repo has found that bug: bench/results/real-datasets.json records it costing OpenStack 5,345 templates for 208k lines, and commit 7b9edcf records it again for hyphen-prefixed ids."
+    },
+    "scope_splitting": {
+      "verdict": "refuted as a cause of splitting real sentences; confirmed as a multiplier on the junk",
+      "template_rows_it_explains_if_both_scopes_are_merged": 11096,
+      "share_of_41269": 0.269,
+      "merging_severity_only": {
+        "templates": 38646,
+        "saving": 2623
+      },
+      "merging_service_only": {
+        "templates": 34484,
+        "saving": 6785
+      },
+      "one_global_tree": {
+        "templates": 30173,
+        "saving": 11096
+      },
+      "live_rows_that_are_the_same_text_in_two_scopes": 543,
+      "share_of_41269_that_is_a_genuinely_duplicated_sentence": 0.013,
+      "reading": "19,198 of the 19,527 distinct live template texts occur in exactly one scope. The corpus mints each template for one service at one severity -- services do not share code -- so per-scope trees duplicate almost no real sentence. The 26.9% a global tree saves is one damaged shape from ten services landing in one cluster instead of ten, which is worth having but is not the cause the suspicion named. Nothing here justifies giving up per-service template identity."
+    },
+    "token_count_as_a_hard_partition": {
+      "verdict": "confirmed but small",
+      "ground_truths_whose_clean_lines_take_more_than_one_masked_token_count": 276,
+      "distinct_(ground_truth, token_count)_pairs": 2089,
+      "floor_this_forces": 889,
+      "share_of_41269": 0.022,
+      "reading": "the corpus's <reason> slot holds English phrases of two to four words, so one statement splits three ways. Real, and the smallest of the three by an order of magnitude. Absorbing a token-count difference into a wildcard slot would be worth about 2% here, which did not justify the change to Drain's leaf matching that it needs."
+    },
+    "sum": "0.930 + 0.269 + 0.022 overlaps rather than adds: the scope figure is mostly scope fragmenting the malformed lines that the 93% already counts."
+  },
+  "the_41269_vs_8903_gap": {
+    "answer": "not two miners. 41,269 is 30 days of OTLP (11,351,504 records); 8,903 is ONE day of text (408,309 records), because `ingest-file` stamps its own timestamps a millisecond apart from a fixed base and so cannot make a multi-day store. bench/results/corpus30.json says so in day_files_note; the two numbers were never over the same input.",
+    "over_the_same_30_days": {
+      "otlp_path": 41269,
+      "text_path": 35930
+    },
+    "residual_13_percent": "the text form carries the timestamp, level, service and instance inside the line. That gives every line more stable tokens and makes the service a literal rather than a scope, so a damaged line is likelier to match an existing cluster than to start one.",
+    "one_day_cross_check": {
+      "store_text_path": 8903,
+      "harness_text_path": 9048,
+      "difference": "1.6%, from the harness taking each record's severity from the generator where ingest-file derives it from the first 80 bytes of the line"
+    }
+  },
+  "producer_supplied_templates": {
+    "fired_on_this_corpus": 0,
+    "of": 41269,
+    "is_that_a_bug": "no. ingest.otlp_templates defaults to true and otlp::detect_template fires whenever a record carries the {OriginalFormat} attribute. corpus30 carries no record-level attributes at all -- the generator pre-renders every message into the body, in both output formats, deliberately -- so there is no template to honour. bench/results/otlp-template-fast-path.json measures the path on payloads that do carry one: 1.25x stored bytes, stable across four runs.",
+    "audit": "detect_template was read line by line against crates/codec/src/template.rs. Escaped braces, unterminated holes, decorated holes ({Count:N0}, {@User}), duplicate names and a rendered body that re-renders differently all fall back to mining rather than storing something wrong. No case was found where a producer's template is ignored when it could safely be used.",
+    "one_redundancy_found": "BlockBuilder::push_templated stores every attribute of the record, including {OriginalFormat} itself and each argument, alongside the template id and the same argument values as template variables. A .NET-shaped record therefore pays for its values twice. That is in crates/codec/src/block/build.rs and was not changed here."
+  },
+  "changed": [
+    {
+      "what": "crates/codec/src/mask.rs: a hyphen-joined run of three or more hex groups is one variable",
+      "why": "a UUID that has been cut short or had a byte spliced into it is no longer matched by the UUID pattern, and what the number and hex patterns leave behind becomes template text. Three groups of two or more characters, all hex, so it cannot swallow an ordinary hyphenated word. It sits directly after the UUID pattern, so a real UUID still wins the tie and keeps its type hint.",
+      "worth_on_corpus30": "41,269 -> 41,191 rows. Almost nothing on its own: over 30 days Drain generalises the shrapnel into wildcards anyway, so the templates it prevented were mostly transient. It is in because it is correct, not because it is large.",
+      "worth_on_loghub": "nothing at all -- byte-identical and template-identical on all five corpora, whose identifiers are well formed."
+    },
+    {
+      "what": "crates/codec/src/drain.rs: a line whose text failed to decode upstream goes to the raw overflow channel",
+      "signals": [
+        "U+FFFD, the replacement character -- it exists to say a decoder gave up",
+        "a C1 control, U+0080-U+009F -- no log message contains one on purpose",
+        "a UTF-8 lead character immediately followed by a continuation character, both read as Latin-1 (U+00C2-U+00F4 then U+00A0-U+00BF). Mojibake's fingerprint: 'e-acute' is C3 A9, and text decoded as Latin-1 and re-encoded turns it into 'A-tilde' followed by the copyright sign, two characters that are individually legal and never adjacent in real prose."
+      ],
+      "correction_to_the_previous_entry": "the previous version of this file recorded all three signals as shipped. Only the first two were in the tree. That is why the STORE produced 22,491 templates where this file claimed 14,674 -- 'with the first two signals' is exactly the 22,491 it also records. The third signal is in now, and the store reaches 14,674 territory again.",
+      "why": "such a line is not a template and never will be, because the damage falls somewhere different every time. It is stored raw, byte for byte, and stays searchable. Not a guess about language: Chinese, Cyrillic and emoji sit above U+00FF and mine normally.",
+      "known_false_positive": "an accented Latin letter directly followed by Latin-1 punctuation -- French guillemets around a word ending in one -- reads the same way and is stored raw. The cost of being wrong is one raw line, never a lost one, which is why the rule is allowed to be this blunt. The code comment says so.",
+      "worth_on_corpus30_store": "22,491 -> 15,733 rows from min_matches alone, and -> 10,895 with the third signal as well",
+      "worth_on_loghub": "nothing at all. A direct count finds 0 non-ASCII lines in all five corpora -- Hadoop, OpenStack, HDFS, Spark and Thunderbird -- so no signal here can fire on any of them. Hadoop and OpenStack were also re-ingested with and without the third signal and came out byte for byte identical, and the four vendored 2k snapshots are unchanged by it."
+    },
+    {
+      "what": "crates/codec/src/block/build.rs: a repeat advances its shape's match count, and a row stored raw before its shape earned a template is rewritten in place when it does",
+      "why_it_was_the_blocker": "BlockBuilder::push elides a row identical to the row above it into a REPEAT bit before calling the miner, so a burst of ten thousand identical lines reached the miner once. At min_matches 2 the shape never got a second sighting, the template was never earned, and the whole burst was attributed to the raw channel -- the error storm the per-template counts exist to surface.",
+      "the_fix": [
+        "Miner::mine returns the cluster a line landed in beside the parse, as an opaque Shape. It is Some only when the line's shape has a template or can still earn one -- an overflow sink and a line that never reached the tree both come back None, because nothing can come back for them.",
+        "BlockBuilder keeps the rows whose shape has no template yet, indexed by that shape. When a later line earns the shape its template, those rows are rewritten in place from a raw body to a templated one. They are still in the block and nothing outside has seen them, so this is free.",
+        "While the row above is still waiting, its repeats are mined rather than elided, which is what lets a burst earn a template at all. Only while: once the shape has its template a burst goes back to one bit a row.",
+        "Miner::parse_again re-derives a held line's template without counting it a second time. Counting it twice would let one line earn a template on its own."
+      ],
+      "bounded": "a repeat that does not land back in the shape it repeats ends the retry, so a burst costs at most min_matches - 1 extra mines. Two ways in: the shape generalised itself into an overflow sink, or sim_threshold is set so high that a line does not match even itself.",
+      "evidence_it_is_right": "the store's template count now lands on 10,895, which is exactly what the out-of-repo attribution harness measured. That harness fed every record to the miner and so never had the elision; the store did. At min_matches 1 the two agreed because a first sighting was already a template. At 2 they diverged, and this fix is what makes them agree again."
+    },
+    {
+      "what": "mining.min_matches now defaults to 2",
+      "why": "a cluster that has matched one line describes one line. Lines seen before a shape earns its template go to overflow, and inside a block they are picked back up the moment it does, so the rule costs raw bytes only for shapes that never recur -- which are the shapes it exists to keep out of the table.",
+      "documented": "docs/CONFIGURATION.md and SPEC.md, neither of which mentioned the key at all before."
+    }
+  ],
+  "before_and_after": {
+    "corpus": "bench/data/corpus30, 30 days, 11,351,504 records, OTLP path",
+    "measured_by": "bench/corpus30/measure.py against the current tree, i.e. the store and not the out-of-repo attribution harness. Both arms are the same binary and the same config file; the only difference between them is mining.min_matches.",
+    "rows": [
+      {
+        "config": "recorded original (bench/results/corpus30.json)",
+        "template_rows": 41269,
+        "reduction": 1.0
+      },
+      {
+        "config": "mask run + mis-decoded rule, min_matches 1",
+        "template_rows": 14674,
+        "reduction": 2.81,
+        "stored_bytes": 414955018,
+        "ratio": 3.509
+      },
+      {
+        "config": "+ min_matches 2 and the REPEAT fix",
+        "template_rows": 10895,
+        "reduction": 3.79,
+        "stored_bytes": 414930697,
+        "ratio": 3.509
+      }
+    ],
+    "gate": {
+      "asked_for_by_this_round": "3.79x, i.e. 10,890 rows or fewer",
+      "reached": 3.79,
+      "verdict": "MET. 10,895 rows is the figure the earlier attribution harness predicted for this configuration, reached here by the store for the first time.",
+      "corpus30_harness_gates": "record_count, day_files, repeat_runs and trace_lookup pass in both arms. repeat_runs reads a storm window back out and counts rows differing from the row above only in their timestamps, which is the exact path this change touches.",
+      "the_original_5x_gate": "still not met, and the trades that would reach it are still refused. See left_deliberately."
+    }
+  },
+  "stored_bytes": {
+    "method": "one binary, two arms differing only in mining.min_matches read from a config file, `logpress ingest-file` over each whole corpus, bytes = every file in the data directory. Same binary in both arms, so nothing but the knob can move.",
+    "why_the_A_B_is_the_measurement_and_not_the_recorded_ratio": "the tree has drifted from bench/results/real-datasets.json for reasons that have nothing to do with this change: at min_matches 1 it is already -6.02% on Hadoop, -1.70% on OpenStack, -0.96% on Spark and -0.21% on HDFS against the recorded ratios, with template counts identical (Hadoop 382, OpenStack 88, HDFS 91, Spark 491). Comparing min_matches 2 to a stale number would charge this change for someone else's regression. The A/B below isolates the knob.",
+    "loghub": [
+      {
+        "corpus": "OpenStack",
+        "raw_bytes": 61407564,
+        "min_matches_1": {
+          "bytes": 2916352,
+          "ratio": 21.06,
+          "templates": 88
+        },
+        "min_matches_2": {
+          "bytes": 2904064,
+          "ratio": 21.15,
+          "templates": 74
+        },
+        "bytes_change_pct": -0.42
+      },
+      {
+        "corpus": "Hadoop",
+        "raw_bytes": 31887283,
+        "min_matches_1": {
+          "bytes": 1089536,
+          "ratio": 29.27,
+          "templates": 382
+        },
+        "min_matches_2": {
+          "bytes": 1052672,
+          "ratio": 30.29,
+          "templates": 275
+        },
+        "bytes_change_pct": -3.38
+      },
+      {
+        "corpus": "HDFS",
+        "raw_bytes": 1565682217,
+        "min_matches_1": {
+          "bytes": 72368128,
+          "ratio": 21.63,
+          "templates": 91
+        },
+        "min_matches_2": {
+          "bytes": 72364032,
+          "ratio": 21.64,
+          "templates": 65
+        },
+        "bytes_change_pct": -0.01
+      },
+      {
+        "corpus": "Spark",
+        "raw_bytes": 1629352119,
+        "min_matches_1": {
+          "bytes": 24866816,
+          "ratio": 65.52,
+          "templates": 491
+        },
+        "min_matches_2": {
+          "bytes": 24838144,
+          "ratio": 65.6,
+          "templates": 416
+        },
+        "bytes_change_pct": -0.12
+      },
+      {
+        "corpus": "Thunderbird",
+        "raw_bytes": 2516177713,
+        "min_matches_1": {
+          "bytes": 74039296,
+          "ratio": 33.98,
+          "templates": 18754
+        },
+        "min_matches_2": {
+          "bytes": 72089600,
+          "ratio": 34.9,
+          "templates": 11800
+        },
+        "bytes_change_pct": -2.63
+      }
+    ],
+    "corpus30_store": {
+      "min_matches_1_bytes": 414955018,
+      "min_matches_2_bytes": 414930697,
+      "change_pct": -0.01,
+      "ratio_both": 3.509
+    },
+    "gate": "asked for no worse than 2% on every real Loghub corpus. The four the gate names -- Spark, HDFS, Hadoop, OpenStack -- were all measured on the current tree and all four SAVE bytes at min_matches 2: -0.12%, -0.01%, -3.38%, -0.42%. Thunderbird saves 2.63%. Nothing anywhere got worse, so the gate passes with the whole budget unspent, and the default was flipped.",
+    "reading": "min_matches does not trade bytes for template count. It removes rows from meta.db that were never worth writing, and the lines that would otherwise go raw are mostly picked back up inside their own block. Loghub's labelled inventory agrees about quality: Hadoop's ground truth is 236 templates and this takes the miner from 382 to 275; OpenStack's is 48 and it goes from 88 to 74.",
+    "a_separate_regression_worth_someone_looking_at": "at min_matches 1 the current tree stores 1,089,536 bytes for Hadoop where bench/results/real-datasets.json records 1,024,000, a 6.4% regression with an identical template count of 382. It is not from anything in this file -- Hadoop is pure ASCII so the mis-decoded rule cannot fire, and the mask change was measured template-identical. min_matches 2 recovers about half of it.",
+    "measured_on": "all five corpora on the current tree, one binary per corpus, two arms differing only in mining.min_matches. Every corpus was also measured once on the immediately preceding tree and reproduced byte for byte in both arms, which is what says the surrounding work did not move these."
+  },
+  "blocked_on": {
+    "status": "RESOLVED",
+    "what_it_was": "min_matches could not default above 1 because BlockBuilder::push elided a repeat into a REPEAT bit before the miner saw it, so a burst of identical lines was one sighting and its template was never earned.",
+    "fixed_by": "the build.rs entry in `changed` above.",
+    "test": "crates/codec/tests/block_counts.rs. The burst test asserts ten thousand identical lines report one live templated row and ten thousand counted rows; two new tests cover the rescue across non-adjacent rows and the fact that a shape which never recurs still stays raw."
+  },
+  "left_deliberately": [
+    {
+      "what": "merging the per-severity or per-service scope",
+      "why": "measured at 6.4% and 16.4% of the table, but 19,198 of 19,527 live template texts occur in exactly one scope, so almost all of that is one damaged shape being counted per service rather than a real sentence being duplicated. Giving up per-service template identity to deduplicate junk is the wrong trade, and it would make a per-service rate baseline impossible."
+    },
+    {
+      "what": "absorbing a token-count difference into a wildcard slot",
+      "why": "measured at 2.2% of the table. It needs a variable-arity wildcard and a gap-tolerant leaf match, both of which change Drain's core, for the smallest of the three suspected causes."
+    },
+    {
+      "what": "refusing to let one differing line generalise a template a million lines had agreed on",
+      "why": "tried and rejected on measurement. It cut corpus30 from 41,269 to 32,730 and made the Loghub templates visibly better -- OpenSSH kept `Received disconnect from <*>: <*>: Bye Bye [preauth]` instead of eroding it to `<#> <#> <#>` -- but the lines it refuses have to be stored raw, and that cost 16.2% of OpenStack's bytes and 8.3% of Hadoop's against a 2% budget. Not shipped, and worth revisiting only if the refused line can join a sibling cluster instead of going raw."
+    },
+    {
+      "what": "a source-code scanner that extracts format strings at build time",
+      "why": "out of scope, deferred elsewhere."
+    }
+  ],
+  "losslessness": {
+    "checks": "cargo test -p logpress-codec: 162 tests, 0 failures, including crates/codec/tests/roundtrip.rs and crates/codec/tests/loghub.rs, whose hard assertion is that every templated line reconstructs byte for byte.",
+    "loghub_snapshots": "regenerated. Every dataset loses exactly one line per template to overflow -- the first sighting, which the miner path has no block to rescue it into -- and loses outright the shapes that occur once in a 2,000-line sample. Apache 2000/0 templated/overflow -> 1994/6 with 6 live templates unchanged; HDFS 2000/0 -> 1983/17 and 17 live templates -> 12; OpenSSH 2000/0 -> 1975/25 and 25 -> 19; Spark 2000/0 -> 1971/29 and 29 -> 17. templated + overflow is still exactly 2000 everywhere. What HDFS drops is five one-off 'BLOCK* ask ... to delete' lines carrying a hundred distinct block ids each; what Spark drops is twelve once-per-executor-start lines. Both are the rule working.",
+    "note": "the snapshot test drives the Miner directly, so it never sees the block builder's rescue. The store does, which is why its first sightings are not lost."
+  },
+  "what_the_earlier_attribution_got_wrong": {
+    "the_third_signal_was_never_in_the_tree": "this file recorded the mis-decoded rule as shipping with three signals and being worth 41,269 -> 14,674. Only two signals were in drain.rs. The store was at 22,491, which is the number this same file gives for two signals. Anything quoting 2.81x as the shipped baseline was quoting a tree that did not exist.",
+    "store_numbers_and_harness_numbers_were_mixed": "the before_and_after table was measured by an out-of-repo harness that re-mines every record through logpress_codec::drain. That harness has no REPEAT elision. At min_matches 1 it matches the store exactly, which is why nobody noticed; at 2 it did not, and the gap was the whole bug. The table is now store numbers throughout.",
+    "a_second_test_was_blocked_and_not_only_the_burst": "the brief named crates/codec/tests/block_counts.rs. crates/agent/tests/config.rs also broke, for a different reason -- see agent_test_left_failing.",
+    "everything_else_held": "the 93% malformed-line attribution, the refutation of scope splitting, and the 2.2% token-count figure were not re-measured and nothing found here contradicts them."
+  },
+  "agent_test_left_failing": {
+    "resolved": true,
+    "test": "crates/agent/tests/config.rs::a_mining_setting_reaches_the_miner",
+    "what_broke": "the probe ingested a 600-line timestamped fixture at sim_threshold 0.99 and asserted the tighter threshold mined MORE templates. Above min_matches 1 it mined none.",
+    "why": "seq_dist scores a masked position as a non-match, so a line's similarity to its own cluster is (literal tokens / all tokens). Every ingest-file line opens with a timestamp, which masks, so above roughly 0.9 a short line stops matching even itself: no shape recurs and nothing earns a template.",
+    "how_it_was_repaired": "a second fixture with nothing the masker replaces -- 'replica {alpha..zeta} finished the nightly sweep cleanly' -- so identical lines score 1.0 and cluster while different replicas split. The assertion is unchanged; only the stimulus is one that can show what sim_threshold does.",
+    "worth_keeping_in_mind": "sim_threshold and min_matches interact. A threshold high enough that a line does not match itself mines nothing at all above 1. docs/CONFIGURATION.md says so under min_matches."
+  },
+  "shipped": {
+    "commit": "db3b405",
+    "min_matches_default": 2,
+    "verified": "cargo fmt clean, clippy clean under -D warnings, 510 tests run and 510 pass.",
+    "loghub_snapshots_regenerated": true,
+    "the_two_fixes_it_needed": "a repeat advances its shape's count, and a row stored raw before its shape recurred is rewritten in place once it does. The second was not predicted and is not optional: a block of 500 rows with no repeats at all fails without it."
+  }
+}

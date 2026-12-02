@@ -1,0 +1,49 @@
+{
+  "note": "Both stores receive the same 10,000,000 logical events. logpress gets (template, typed args) because its SDK preserves that structure; SigNoz gets the rendered line, which is what an OTel logging pipeline ships. Two SigNoz variants are reported: the realistic one where the body is the full log line, and its best case where the timestamp and level live only in their own columns and the body carries just the message.",
+  "workload": "crates/agent/examples/loadgen.rs, 7 call sites, 20k-id working set, deterministic seed",
+  "rendered_corpus_bytes": 1161903520,
+  "events": 10000000,
+  "signoz_full_line_body": {
+    "on_disk_bytes": 457197113,
+    "ratio_vs_raw": 2.54
+  },
+  "signoz_message_only_body": {
+    "on_disk_bytes": 387217090,
+    "ratio_vs_raw": 3.0
+  },
+  "logpress_64k_blocks": {
+    "on_disk_bytes": 95145988,
+    "ratio_vs_raw": 12.21
+  },
+  "logpress_256k_blocks": {
+    "on_disk_bytes": 65798144,
+    "ratio_vs_raw": 17.66,
+    "ingest_events_per_sec": 1008078
+  },
+  "delta_vs_signoz_best_case": 5.88,
+  "delta_vs_signoz_realistic": 6.95,
+  "headroom_measured": {
+    "block_size_64k_to_256k": "-30.8%, no time cost",
+    "zstd_7_to_19": "-6.2%, ~2x compression CPU",
+    "unexploited": [
+      "trained zstd dictionaries (format supports, never trained)",
+      "global cross-block string dictionary",
+      "body-timestamp elision"
+    ]
+  },
+  "remeasured_2026_08_19": {
+    "logpress_bytes": 54460420,
+    "events": 10000000,
+    "blocks": 39,
+    "templates": 21,
+    "rendered_corpus_bytes": 1161903520,
+    "ratio_vs_raw": 21.33,
+    "vs_signoz_full_line": 8.4,
+    "vs_signoz_message_only": 7.11,
+    "previous_bytes": 55443456,
+    "change_pct": -1.77,
+    "why": "Re-measured after VT_INT_DELTA, run-length columns and protocol v3. The rendered corpus is byte-identical to the original run (1,161,903,520), so the workload is the same and the difference is codec work.",
+    "measured_with": "crates/agent/examples/loadgen.rs, a Rust reference client that speaks the same wire protocol as the Node SDK. This row is the wire-protocol path -- templates plus typed args -- not an end-to-end Node SDK measurement. The Node SDK emits the same frames and is covered end to end against a real agent by sdk/node/test/agent-integration.test.mjs, but has not been benchmarked at this scale.",
+    "throughput_note": "999,607 events/sec sustained to fsync, measured while two other builds were running on the same machine. The recorded 1,095,843 was measured on a quiet one; treat this as a floor, not a regression."
+  }
+}

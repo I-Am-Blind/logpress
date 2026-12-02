@@ -1,0 +1,107 @@
+{
+  "question": "Where does ingest actually spend its time, and is any of it parallelisable without breaking byte-determinism?",
+  "status": "PHASE SPLIT MEASURED for the first time. The answer differs by corpus, which is why no single answer was ever right.",
+  "date": "2026-08-24",
+  "machine": "darwin 25.5.0, arm64, 8 performance + 4 efficiency cores, 24 GB",
+  "NOT_A_PUBLISHED_NUMBER": "macOS, and the benchmark campaign this feeds is Linux on two architectures. What is durable here is the SHAPE -- which phase dominates, and the leaf-scan counts, which are machine-independent. The percentages will move; the ordering is not expected to.",
+  "why_this_exists": "The binary timed exactly one phase, `sealing`, so 76.2% of a Spark run and 95.1% of a Thunderbird one was unattributed. Every argument about multi-core ingest was therefore made without knowing what the cores would be doing. bench/results/ingest-parallel.json calls this Gate 0b and it was never run.",
+  "instrument": {
+    "phases": "`LOGPRESS_INGEST_PHASES=1`, off by default. Two Instant::now() calls per record is not free on a path running 300k times a second, so the timing is opt-in and the untimed path costs one branch on a value read once per process.",
+    "leaf_scan": "Free and always on. The miner has counted `offered` and `compared` since it was written and nothing ever read it. Now printed on every ingest-file run.",
+    "inertness": "Timers on and off produce byte-identical stores, and current HEAD still reproduces the recorded Spark baseline exactly: payload_sha256 8081e661... / 24,257,056 bytes / 62 blocks / 416 templates, from bench/results/ingest-parallel.json. Byte-determinism is intact."
+  },
+  "spark": {
+    "corpus": "bench/data/lh2_Spark/Spark/Spark_full.log",
+    "records": 16075117,
+    "raw_bytes": 1629352119,
+    "templates": 416,
+    "clusters": 262,
+    "rec_s": 295734,
+    "phases_pct": {
+      "read": 1.3,
+      "prepare": 52.9,
+      "mine": 14.9,
+      "columns": 3.1,
+      "promote": 1.9,
+      "seal": 22.7,
+      "accounted": 96.8
+    },
+    "leaf_scan": {
+      "scans": 15681449,
+      "offered": 174560464,
+      "compared": 127313260,
+      "pruned_pct": 27.1,
+      "offered_per_record": 11.1,
+      "compared_per_record": 8.1,
+      "per_line": {
+        "offered": 11.1,
+        "reached": 11.1,
+        "reached_a_string_walk": 8.1,
+        "words_compared": 49.5,
+        "words_per_comparison": 6.1,
+        "ruled_out_on_parameter_count_pct": 27.0
+      },
+      "total_word_comparisons": 776231725
+    }
+  },
+  "thunderbird": {
+    "corpus": "bench/data/lh2_Thunderbird/Thunderbird/Thunderbird_full.log",
+    "records": 16601745,
+    "raw_bytes": 2516177713,
+    "templates": 11800,
+    "clusters": 9036,
+    "rec_s": 51716,
+    "phases_pct": {
+      "read": 0.4,
+      "prepare": 26.8,
+      "mine": 64.4,
+      "columns": 0.9,
+      "promote": 0.7,
+      "seal": 6.2,
+      "accounted": 99.4
+    },
+    "leaf_scan": {
+      "scans": 15395636,
+      "offered": 9890203614,
+      "compared": 6891383231,
+      "pruned_pct": 30.3,
+      "offered_per_record": 642.4,
+      "compared_per_record": 447.6,
+      "per_line": {
+        "offered": 642.4,
+        "reached": 642.4,
+        "reached_a_string_walk": 447.6,
+        "words_compared": 4021.6,
+        "words_per_comparison": 9.0,
+        "ruled_out_on_parameter_count_pct": 30.3
+      },
+      "total_word_comparisons": 61915089737
+    }
+  },
+  "the_finding": {
+    "one_line": "Spark spends half its time in `prepare`, which is pure and parallelisable today. Thunderbird spends two thirds in `mine`, which is not. The same change is worth ~2x on one corpus and ~1.35x on the other.",
+    "prepare_is_pure": "`Prepared::new` in crates/codec/src/block/build.rs carries the doc comment 'is a pure function of its arguments. It reads no builder, no miner and no clock, which is the whole point: the caller chooses where that work happens.' Commit ae88551 hoisted it out of BlockBuilder::push for exactly this, and bench/results/ingest-parallel.json says outright that the hoist 'has to actually run somewhere else -- Stage B, parallel prepare -- before any of it pays'. Stage A landed. Stage B never did. So the tree currently carries the cost of the hoist and none of the benefit.",
+    "why_mining_cannot_be_split": "Drain does not look templates up, it rewrites them. `update_cluster` (drain.rs:871) replaces every token that differs with the wildcard, marks the old template superseded and allocates a new one. Record N's classification therefore depends on what records 1..N-1 did to the tree. A central id-minting worker does not fix this: the id is decided after the tree walk, and the tree walk is the mining.",
+    "the_only_shape_that_could": "Speculate-then-validate: workers mine ahead against a tree snapshot, a central pass replays in record order and re-mines only where the snapshot went stale. Deterministic because the central pass decides everything. Spark settles at 416 templates over 16M records so nearly every speculation would hold; Thunderbird at 11,800 is the case that would test it. Not attempted, and a better leaf index would beat it with no concurrency risk.",
+    "the_55x": "Thunderbird offers 642 candidates per record against Spark's 11 -- 55x more work per line in the same code. That, not a missing thread pool, is the 7.8x throughput gap: 61.9 billion word comparisons to ingest one corpus, against Spark's 0.78 billion."
+  },
+  "the_trade_to_state_in_the_benchmark": "OpenObserve parallelises ingest across every core because nothing in their write path depends on what came before: a batch of lines becomes parquet plus an index, and batch N is independent of batch N-1. Template mining is what makes ours ordered, and template mining is also what makes it store 1.5-6 bytes an event against their 23.3. The thing that makes ingest slower is the thing that makes storage 5.9x smaller. That belongs in the comparison rather than being left for a reader to discover.",
+  "what_this_does_not_tell_you": [
+    "Nothing measured on Linux, and nothing on x86_64. Both are in the campaign this feeds.",
+    "Nothing about the live OTLP writer, which is the path a deployment runs. Every figure here is `ingest-file`.",
+    "Nothing about what parallel prepare would actually achieve. 52.9% is the ceiling Amdahl allows on Spark, and handing worker output back in record order will cost some of it.",
+    "The percentages are one run each. They are a shape, not a published throughput figure."
+  ],
+  "a_trap_this_run_fell_into": {
+    "what": "The digest depends on --service and ingest-parallel.json does not record which value produced it.",
+    "how_it_showed": "Re-running with `--service spark` gives 9d470d37... / 24,256,994 bytes -- 62 bytes short on 62 blocks, exactly one byte per block, because the service name lives in each block's resource blob and `spark` is one character shorter than the `corpus` default the baseline used.",
+    "cost": "Two full-corpus builds and a three-commit bisect, chasing a regression that did not exist. Every codec commit since the baseline is byte-identical.",
+    "fix": "State the exact command beside every digest. A hash is only an oracle if the inputs that produce it are written down, and `--service` is an input."
+  },
+  "which_speedup_to_build_first": {
+    "measured": "69.7% of Thunderbird's candidates reach a string walk and each costs 9.0 words. Spark: 72.9% at 6.1 words. On both corpora `offered` equals `reached` exactly, so the scan never breaks out early -- it walks every candidate in the leaf, every time.",
+    "1_word_fingerprint": "A 64-bit mask per template, one bit per hashed word, ANDed against the line's mask. Rules out a candidate in one instruction where today it costs a 9-word string walk: 6.9 billion ANDs replacing 61.9 billion word comparisons on Thunderbird. CANNOT CHANGE THE ANSWER -- it only rules out candidates that could not have matched, so the winning template and the stored bytes are identical. That is what makes it the first thing to build: provably safe against the determinism gate.",
+    "2_parallel_prepare": "Byte-neutral, and attacks Spark's 52.9%. Stage B, already designed for.",
+    "3_deeper_tree": "`depth: 4` gives token_layers() == 1, so a line is narrowed by word count and its FIRST WORD only; everything after that is the flat 642. Raising depth shrinks the leaf directly. But it splits clusters that would otherwise merge, so it changes the templates and the stored bytes -- and not obviously for the worse, since a word baked into a template is a word not stored as a variable on every row. Needs measuring on speed and size at once, unlike the two above."
+  }
+}

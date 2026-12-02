@@ -1,0 +1,38 @@
+# What `docker build` may send to the daemon: an allow-list, not a deny-list.
+# This tree is 22 GB of corpora and build output against 9 MB of tracked
+# source, and a deny-list that loses one line fails silently by uploading all
+# of it; an allow-list that loses a line fails loudly instead. Everything the
+# builder stage reads has to be named here.
+*
+
+!Cargo.toml
+!Cargo.lock
+!rust-toolchain.toml
+!crates
+
+# Shipped into the runtime image: AGPL section 4 wants the licence text
+# travelling with the binary. See LICENSING.md.
+!LICENSE
+!NOTICE
+!LICENSING.md
+!README.md
+
+# The image's baked configuration, and the template an operator copies from.
+!deploy/docker
+!logpress.toml.example
+
+# `.git` is excluded: `crates/agent/build.rs` can't read the commit then, and
+# stamps the binary `unknown`, the same fallback a crates.io tarball takes.
+# The alternative is 76 MB of context that busts the build cache on every
+# commit; the image tag carries provenance instead. docs/RELEASING.md repeats
+# this.
+.git
+
+# Nothing below here is read by the build; these only guard against a `!crates`
+# sweep dragging in local droppings.
+**/target
+**/node_modules
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/.DS_Store

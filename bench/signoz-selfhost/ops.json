@@ -1,0 +1,173 @@
+{
+  "measured_at": "2026-08-18T13:13:28.122650+00:00",
+  "stack": "signoz-selfhost",
+  "compose_project": "logpress-signoz",
+  "host": {
+    "ncpu": 12,
+    "arch": "arm64"
+  },
+  "versions": {
+    "signoz": "v0.137.1",
+    "signoz_otel_collector": "v0.144.8",
+    "clickhouse_server": "25.12.5",
+    "clickhouse_keeper": "25.12.5",
+    "postgres": "16"
+  },
+  "ports": {
+    "otlp_grpc": 38317,
+    "otlp_http": 38318,
+    "ui_http": 38080
+  },
+  "containers": {
+    "running": 5,
+    "total_including_completed_oneshots": 7
+  },
+  "processes": {
+    "total_in_running_containers": 11,
+    "per_container": {
+      "logpress-signoz-ingester-1": 2,
+      "logpress-signoz-signoz-metastore-postgres-0-1": 6,
+      "logpress-signoz-signoz-signoz-0-1": 1,
+      "logpress-signoz-signoz-telemetrykeeper-clickhousekeeper-0-1": 1,
+      "logpress-signoz-signoz-telemetrystore-clickhouse-0-0-1": 1
+    }
+  },
+  "threads": {
+    "total_in_running_containers": 829,
+    "per_container": {
+      "logpress-signoz-ingester-1": 16,
+      "logpress-signoz-signoz-metastore-postgres-0-1": 7,
+      "logpress-signoz-signoz-signoz-0-1": 17,
+      "logpress-signoz-signoz-telemetrykeeper-clickhousekeeper-0-1": 45,
+      "logpress-signoz-signoz-telemetrystore-clickhouse-0-0-1": 744
+    }
+  },
+  "idle": {
+    "sampling": {
+      "settle_seconds": 60,
+      "window_seconds": 60,
+      "interval_seconds": 5,
+      "sweeps": 9
+    },
+    "ram_bytes_mean": 1016045677,
+    "ram_bytes_min": 793279201,
+    "ram_bytes_max": 1125541478,
+    "cpu_percent_of_one_core_mean": 11.69,
+    "cpu_percent_of_host_mean": 0.975,
+    "per_container": {
+      "logpress-signoz-ingester-1": {
+        "ram_bytes_mean": 83854622,
+        "cpu_percent_of_one_core_mean": 0.57
+      },
+      "logpress-signoz-signoz-metastore-postgres-0-1": {
+        "ram_bytes_mean": 30662692,
+        "cpu_percent_of_one_core_mean": 0.61
+      },
+      "logpress-signoz-signoz-signoz-0-1": {
+        "ram_bytes_mean": 77654043,
+        "cpu_percent_of_one_core_mean": 0.15
+      },
+      "logpress-signoz-signoz-telemetrykeeper-clickhousekeeper-0-1": {
+        "ram_bytes_mean": 141018325,
+        "cpu_percent_of_one_core_mean": 1.64
+      },
+      "logpress-signoz-signoz-telemetrystore-clickhouse-0-0-1": {
+        "ram_bytes_mean": 682855992,
+        "cpu_percent_of_one_core_mean": 8.73
+      }
+    }
+  },
+  "images": {
+    "unique_images": 5,
+    "on_disk_bytes_total": 3360518544,
+    "compressed_bytes_total": 776470464,
+    "on_disk_size_source": "engine-api",
+    "detail": [
+      {
+        "image": "clickhouse/clickhouse-keeper:25.12.5",
+        "on_disk_bytes": 622259719,
+        "compressed_bytes": 138749584,
+        "counted": true
+      },
+      {
+        "image": "clickhouse/clickhouse-server:25.12.5",
+        "on_disk_bytes": 1050720504,
+        "compressed_bytes": 228262241,
+        "counted": true
+      },
+      {
+        "image": "postgres:16",
+        "on_disk_bytes": 660163011,
+        "compressed_bytes": 158840497,
+        "counted": true
+      },
+      {
+        "image": "signoz/signoz-otel-collector:v0.144.8",
+        "on_disk_bytes": 707037256,
+        "compressed_bytes": 178944446,
+        "counted": true
+      },
+      {
+        "image": "signoz/signoz:v0.137.1",
+        "on_disk_bytes": 320338054,
+        "compressed_bytes": 71673696,
+        "counted": true
+      }
+    ],
+    "note": "compressed = sum of layer blob sizes in the registry manifest for this host arch (what a pull downloads); on_disk = unpacked size reported by the Docker Engine API."
+  },
+  "config_lines": {
+    "operator_authored_casting_yaml": 8,
+    "generated_and_pinned_on_disk": 439,
+    "total": 447,
+    "detail": [
+      {
+        "file": "compose.yaml",
+        "lines": 167
+      },
+      {
+        "file": ".env",
+        "lines": 8
+      },
+      {
+        "file": "casting.yaml",
+        "lines": 8
+      },
+      {
+        "file": "config/ingester/ingester.yaml",
+        "lines": 132
+      },
+      {
+        "file": "config/ingester/opamp.yaml",
+        "lines": 1
+      },
+      {
+        "file": "config/telemetrykeeper/clickhousekeeper/keeper-0.yaml",
+        "lines": 22
+      },
+      {
+        "file": "config/telemetrystore/clickhouse/config-0-0.yaml",
+        "lines": 96
+      },
+      {
+        "file": "config/telemetrystore/clickhouse/functions.yaml",
+        "lines": 13
+      }
+    ],
+    "note": "Non-blank, non-comment lines. casting.yaml is the file a SigNoz operator writes; foundryctl forge generates the rest, which must still exist on disk for the stack to run."
+  },
+  "cold_start": {
+    "mode": "cold (images pre-pulled, project volumes deleted)",
+    "up_sh_returned_ms": 17561,
+    "ui_api_health_200_ms": 17619,
+    "org_created_ms": 17821,
+    "first_otlp_200_ms": 38037,
+    "probe_row_queryable_ms": 44583,
+    "note": "Measured with images already present locally. Image pull is excluded and reported separately in README.md."
+  },
+  "time_to_first_rendered_dashboard": {
+    "browser_render_ms": null,
+    "measured": false,
+    "reason": "Not scripted. A rendered dashboard requires a browser and a user-authored dashboard; SigNoz ships no dashboard by default. cold_start.probe_row_queryable_ms is the API-level proxy: the v5/query_range call that every explorer view and dashboard panel makes, returning the ingested row."
+  }
+}

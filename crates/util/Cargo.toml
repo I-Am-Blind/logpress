@@ -1,0 +1,28 @@
+[package]
+name = "logpress-util"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Formatting, clocks, host limits and thread fan-out"
+repository = "https://github.com/logpress/logpress"
+keywords = ["logging", "observability", "formatting", "time", "utility"]
+categories = ["development-tools"]
+
+# No logpress crate may appear here. Cargo enforces the rule, so breaking it
+# shows up as an edit to this file instead of a buried import.
+[dependencies]
+anyhow.workspace = true
+
+# `physical_memory_bytes` calls sysconf, `free_disk_bytes` statvfs and
+# `host::name` gethostname.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+# `free_disk_bytes` is tested against a real directory; a mock would not
+# exercise statvfs.
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

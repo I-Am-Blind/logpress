@@ -1,0 +1,575 @@
+{
+ "question": "What does caching a sealed block's answer buy, and what does it cost?",
+ "corpus": "/Users/amjadali/Desktop/logpress/bench/data/corpus30-store: 11351504 events in 44 blocks over 30 day files",
+ "host": {
+  "os": "darwin",
+  "release": "25.6.0",
+  "arch": "arm64",
+  "cpu": "Apple M4 Pro",
+  "cores": 12,
+  "memory_bytes": 25769803776,
+  "machine": "darwin 25.6.0, arm64, 12 cores"
+ },
+ "scratch": {
+  "path": "/Users/amjadali/Desktop/logpress/bench/out/scratch",
+  "fstype": null,
+  "from_env": false
+ },
+ "hardware": "darwin 25.6.0, arm64, 12 cores",
+ "binary": "logpress 0.1.0 (12be8b70a52d 2026-10-15)",
+ "runs_per_shape": 5,
+ "shapes": {
+  "window_tail_100_desc": {
+   "asks": "the newest 100 rows; what a log UI opens with",
+   "identical": true,
+   "rows": 100,
+   "cold_ms": 36.563,
+   "warm_ms": 0.914,
+   "speedup": 40.0,
+   "cold_wall_ms": 42.4,
+   "warm_wall_ms": 4.0,
+   "blocks_decoded_cold": 1,
+   "blocks_decoded_warm": 0,
+   "blocks_from_cache_warm": 1,
+   "bytes_decoded_cold": 3340943,
+   "bytes_decoded_warm": 0,
+   "first_ask_ms": 37.0,
+   "first_ask_overhead_ms": 0.5,
+   "cache_bytes_after": 24576
+  },
+  "severity_floor_error": {
+   "asks": "every ERROR-or-worse row, first page",
+   "identical": true,
+   "rows": 100,
+   "cold_ms": 57.642,
+   "warm_ms": 1.018,
+   "speedup": 56.6,
+   "cold_wall_ms": 62.5,
+   "warm_wall_ms": 4.2,
+   "blocks_decoded_cold": 1,
+   "blocks_decoded_warm": 0,
+   "blocks_from_cache_warm": 1,
+   "bytes_decoded_cold": 9698177,
+   "bytes_decoded_warm": 0,
+   "first_ask_ms": 59.1,
+   "first_ask_overhead_ms": 1.4,
+   "cache_bytes_after": 24576
+  },
+  "substring_case_sensitive": {
+   "asks": "rows whose body contains a literal string; the 131x shape",
+   "identical": true,
+   "rows": 100,
+   "cold_ms": 90.285,
+   "warm_ms": 0.926,
+   "speedup": 97.5,
+   "cold_wall_ms": 95.5,
+   "warm_wall_ms": 4.0,
+   "blocks_decoded_cold": 1,
+   "blocks_decoded_warm": 0,
+   "blocks_from_cache_warm": 1,
+   "bytes_decoded_cold": 9698177,
+   "bytes_decoded_warm": 0,
+   "first_ask_ms": 91.5,
+   "first_ask_overhead_ms": 1.2,
+   "cache_bytes_after": 24576
+  },
+  "substring_no_match": {
+   "asks": "the same, matching nothing, which cannot short-circuit",
+   "identical": true,
+   "rows": 0,
+   "cold_ms": 7.521,
+   "warm_ms": 6.782,
+   "speedup": 1.1,
+   "cold_wall_ms": 17.3,
+   "warm_wall_ms": 16.3,
+   "blocks_decoded_cold": 0,
+   "blocks_decoded_warm": 0,
+   "blocks_from_cache_warm": 0,
+   "bytes_decoded_cold": 0,
+   "bytes_decoded_warm": 0,
+   "first_ask_ms": 7.8,
+   "first_ask_overhead_ms": 0.3,
+   "cache_bytes_after": 16384
+  },
+  "histogram_1h_filtered": {
+   "asks": "a count per hour of rows containing a needle. The minute counters cannot answer this one, so it is a real scan",
+   "identical": true,
+   "rows": 0,
+   "cold_ms": 721.467,
+   "warm_ms": 7.78,
+   "speedup": 92.7,
+   "cold_wall_ms": 737.5,
+   "warm_wall_ms": 11.1,
+   "blocks_decoded_cold": 44,
+   "blocks_decoded_warm": 0,
+   "blocks_from_cache_warm": 44,
+   "bytes_decoded_cold": 415336580,
+   "bytes_decoded_warm": 0,
+   "first_ask_ms": 717.2,
+   "first_ask_overhead_ms": -4.2,
+   "cache_bytes_after": 36864
+  },
+  "group_by_severity": {
+   "asks": "row count per severity over the whole store",
+   "identical": true,
+   "rows": 0,
+   "cold_ms": 104.878,
+   "warm_ms": 104.962,
+   "speedup": 1.0,
+   "cold_wall_ms": 108.4,
+   "warm_wall_ms": 109.0,
+   "blocks_decoded_cold": 0,
+   "blocks_decoded_warm": 0,
+   "blocks_from_cache_warm": 0,
+   "bytes_decoded_cold": 0,
+   "bytes_decoded_warm": 0,
+   "first_ask_ms": 106.9,
+   "first_ask_overhead_ms": 2.1,
+   "cache_bytes_after": 16384
+  },
+  "group_by_service": {
+   "asks": "row count per service; the group key is a name, not a global id",
+   "identical": true,
+   "rows": 0,
+   "cold_ms": 152.288,
+   "warm_ms": 154.516,
+   "speedup": 1.0,
+   "cold_wall_ms": 155.9,
+   "warm_wall_ms": 158.3,
+   "blocks_decoded_cold": 0,
+   "blocks_decoded_warm": 0,
+   "blocks_from_cache_warm": 0,
+   "bytes_decoded_cold": 0,
+   "bytes_decoded_warm": 0,
+   "first_ask_ms": 153.2,
+   "first_ask_overhead_ms": 0.9,
+   "cache_bytes_after": 16384
+  },
+  "group_by_template": {
+   "asks": "row count per mined template; the one axis whose labels still need the template table on a full hit",
+   "identical": true,
+   "rows": 0,
+   "cold_ms": 390.332,
+   "warm_ms": 23.957,
+   "speedup": 16.3,
+   "cold_wall_ms": 406.8,
+   "warm_wall_ms": 31.0,
+   "blocks_decoded_cold": 44,
+   "blocks_decoded_warm": 0,
+   "blocks_from_cache_warm": 44,
+   "bytes_decoded_cold": 415336580,
+   "bytes_decoded_warm": 0,
+   "first_ask_ms": 392.7,
+   "first_ask_overhead_ms": 2.4,
+   "cache_bytes_after": 569344
+  }
+ },
+ "dashboard_store": {
+  "events": 200000,
+  "blocks": 100,
+  "span_s": 199.999
+ },
+ "shifting_window": [
+  {
+   "label": "count per severity over a window that moves",
+   "width_s": 59.9997,
+   "step_s": 7.199964,
+   "steps": 16,
+   "blocks_served_from_cache": 384,
+   "blocks_read": 81,
+   "hit_rate": 0.8258,
+   "per_step": [
+    {
+     "step": 0,
+     "from_cache": 0,
+     "decoded": 30
+    },
+    {
+     "step": 1,
+     "from_cache": 26,
+     "decoded": 5
+    },
+    {
+     "step": 2,
+     "from_cache": 25,
+     "decoded": 6
+    },
+    {
+     "step": 3,
+     "from_cache": 26,
+     "decoded": 5
+    },
+    {
+     "step": 4,
+     "from_cache": 25,
+     "decoded": 6
+    },
+    {
+     "step": 5,
+     "from_cache": 26,
+     "decoded": 5
+    },
+    {
+     "step": 6,
+     "from_cache": 26,
+     "decoded": 5
+    },
+    {
+     "step": 7,
+     "from_cache": 25,
+     "decoded": 6
+    },
+    {
+     "step": 8,
+     "from_cache": 26,
+     "decoded": 5
+    },
+    {
+     "step": 9,
+     "from_cache": 25,
+     "decoded": 6
+    },
+    {
+     "step": 10,
+     "from_cache": 26,
+     "decoded": 5
+    },
+    {
+     "step": 11,
+     "from_cache": 26,
+     "decoded": 5
+    },
+    {
+     "step": 12,
+     "from_cache": 25,
+     "decoded": 6
+    },
+    {
+     "step": 13,
+     "from_cache": 26,
+     "decoded": 5
+    },
+    {
+     "step": 14,
+     "from_cache": 25,
+     "decoded": 6
+    },
+    {
+     "step": 15,
+     "from_cache": 26,
+     "decoded": 5
+    }
+   ]
+  },
+  {
+   "label": "the newest 100 rows of a window that moves",
+   "width_s": 59.9997,
+   "step_s": 7.199964,
+   "steps": 16,
+   "blocks_served_from_cache": 0,
+   "blocks_read": 15,
+   "hit_rate": 0.0,
+   "per_step": [
+    {
+     "step": 0,
+     "from_cache": 0,
+     "decoded": 1
+    },
+    {
+     "step": 1,
+     "from_cache": 0,
+     "decoded": 1
+    },
+    {
+     "step": 2,
+     "from_cache": 0,
+     "decoded": 1
+    },
+    {
+     "step": 3,
+     "from_cache": 0,
+     "decoded": 1
+    },
+    {
+     "step": 4,
+     "from_cache": 0,
+     "decoded": 1
+    },
+    {
+     "step": 5,
+     "from_cache": 0,
+     "decoded": 1
+    },
+    {
+     "step": 6,
+     "from_cache": 0,
+     "decoded": 1
+    },
+    {
+     "step": 7,
+     "from_cache": 0,
+     "decoded": 1
+    },
+    {
+     "step": 8,
+     "from_cache": 0,
+     "decoded": 1
+    },
+    {
+     "step": 9,
+     "from_cache": 0,
+     "decoded": 1
+    },
+    {
+     "step": 10,
+     "from_cache": 0,
+     "decoded": 1
+    },
+    {
+     "step": 11,
+     "from_cache": 0,
+     "decoded": 1
+    },
+    {
+     "step": 12,
+     "from_cache": 0,
+     "decoded": 1
+    },
+    {
+     "step": 13,
+     "from_cache": 0,
+     "decoded": 1
+    },
+    {
+     "step": 14,
+     "from_cache": 0,
+     "decoded": 1
+    },
+    {
+     "step": 15,
+     "from_cache": 0,
+     "decoded": 1
+    }
+   ]
+  }
+ ],
+ "shifting_window_open_ended": [
+  {
+   "label": "count per severity from a lower bound that moves",
+   "width_s": 199.999,
+   "step_s": 7.199964,
+   "steps": 16,
+   "blocks_served_from_cache": 637,
+   "blocks_read": 50,
+   "hit_rate": 0.9272,
+   "per_step": [
+    {
+     "step": 0,
+     "from_cache": 0,
+     "decoded": 100
+    },
+    {
+     "step": 1,
+     "from_cache": 96,
+     "decoded": 1
+    },
+    {
+     "step": 2,
+     "from_cache": 92,
+     "decoded": 1
+    },
+    {
+     "step": 3,
+     "from_cache": 0,
+     "decoded": 10
+    },
+    {
+     "step": 4,
+     "from_cache": 0,
+     "decoded": 6
+    },
+    {
+     "step": 5,
+     "from_cache": 0,
+     "decoded": 3
+    },
+    {
+     "step": 6,
+     "from_cache": 78,
+     "decoded": 1
+    },
+    {
+     "step": 7,
+     "from_cache": 74,
+     "decoded": 1
+    },
+    {
+     "step": 8,
+     "from_cache": 71,
+     "decoded": 1
+    },
+    {
+     "step": 9,
+     "from_cache": 67,
+     "decoded": 1
+    },
+    {
+     "step": 10,
+     "from_cache": 64,
+     "decoded": 1
+    },
+    {
+     "step": 11,
+     "from_cache": 0,
+     "decoded": 11
+    },
+    {
+     "step": 12,
+     "from_cache": 0,
+     "decoded": 7
+    },
+    {
+     "step": 13,
+     "from_cache": 0,
+     "decoded": 4
+    },
+    {
+     "step": 14,
+     "from_cache": 49,
+     "decoded": 1
+    },
+    {
+     "step": 15,
+     "from_cache": 46,
+     "decoded": 1
+    }
+   ]
+  },
+  {
+   "label": "the newest 100 rows from a lower bound that moves",
+   "width_s": 199.999,
+   "step_s": 7.199964,
+   "steps": 16,
+   "blocks_served_from_cache": 15,
+   "blocks_read": 0,
+   "hit_rate": 1.0,
+   "per_step": [
+    {
+     "step": 0,
+     "from_cache": 0,
+     "decoded": 1
+    },
+    {
+     "step": 1,
+     "from_cache": 1,
+     "decoded": 0
+    },
+    {
+     "step": 2,
+     "from_cache": 1,
+     "decoded": 0
+    },
+    {
+     "step": 3,
+     "from_cache": 1,
+     "decoded": 0
+    },
+    {
+     "step": 4,
+     "from_cache": 1,
+     "decoded": 0
+    },
+    {
+     "step": 5,
+     "from_cache": 1,
+     "decoded": 0
+    },
+    {
+     "step": 6,
+     "from_cache": 1,
+     "decoded": 0
+    },
+    {
+     "step": 7,
+     "from_cache": 1,
+     "decoded": 0
+    },
+    {
+     "step": 8,
+     "from_cache": 1,
+     "decoded": 0
+    },
+    {
+     "step": 9,
+     "from_cache": 1,
+     "decoded": 0
+    },
+    {
+     "step": 10,
+     "from_cache": 1,
+     "decoded": 0
+    },
+    {
+     "step": 11,
+     "from_cache": 1,
+     "decoded": 0
+    },
+    {
+     "step": 12,
+     "from_cache": 1,
+     "decoded": 0
+    },
+    {
+     "step": 13,
+     "from_cache": 1,
+     "decoded": 0
+    },
+    {
+     "step": 14,
+     "from_cache": 1,
+     "decoded": 0
+    },
+    {
+     "step": 15,
+     "from_cache": 1,
+     "decoded": 0
+    }
+   ]
+  }
+ ],
+ "does_not_improve": {
+  "count_from_the_minute_counters": {
+   "why": "`logpress count` reads the rollup and opens no block, so there is nothing for a block cache to save",
+   "cold_wall_ms": 3.44,
+   "warm_wall_ms": 3.36
+  },
+  "histogram_with_an_unaligned_since": {
+   "why": "counts are stored on the absolute bucket grid, and a `--since` that is not a whole number of buckets from the epoch cannot be re-gridded exactly, so nothing is stored",
+   "first_ms": 853.462,
+   "second_ms": 743.753,
+   "blocks_cached": 0,
+   "blocks_from_cache": 0
+  },
+  "export_sized_page": {
+   "why": "a page above --limit 10000 is an export asked once, and would fill the cache with an entry per block that nothing reads twice",
+   "first_ms": 527.938,
+   "second_ms": 575.653,
+   "blocks_cached": 0,
+   "blocks_from_cache": 0
+  }
+ },
+ "cache_bytes": {
+  "corpus30_every_shape_in_one_cache": 610304,
+  "corpus30_stored_bytes": 415336580,
+  "dashboard_after_every_window": 20480
+ },
+ "headline": "Repeat latency falls 1.0-97.5x over 8 shapes on a 44-block, 11.4M-event store, and every warm answer is byte-identical to a cold one. Blocks served from cache on a moving window: 82.6% for count per severity over a window that moves, 0.0% for the newest 100 rows of a window that moves, 92.7% for count per severity from a lower bound that moves, 100.0% for the newest 100 rows from a lower bound that moves.",
+ "what_this_does_not_fix": {
+  "a_question_asked_once": "A cold query is exactly as slow as it was, and pays a little more to fill the cache. Nothing here makes a NEW question faster; that is what the tiered text resolver in bench/openobserve/LESSONS.md section 5 is for.",
+  "a_page_over_a_window_with_both_edges": "Measured at a 0% hit rate. With --until set inside the data and --order desc, the newest block is the one the window cuts, and it alone fills the page -- so the scan never reaches a block whose answer could have been stored. The same query with no --until, which is what a dashboard sends, hits 100%.",
+  "an_unaligned_histogram": "Not cached at all; see does_not_improve.",
+  "an_export": "A page above --limit 10000 is not cached; see does_not_improve.",
+  "storage": "Nothing here moves a stored byte. Ingest, compression and compaction are untouched, and the cache is counted apart from the store in `logpress stats`.",
+  "a_store_being_written": "A block still being filled is not visible to a query at all -- a query reads sealed blocks only -- so there is no open-block path to cache or to invalidate. A newly sealed block is a new id, which is a miss, which is computed and stored."
+ }
+}

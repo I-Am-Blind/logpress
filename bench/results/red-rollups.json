@@ -1,0 +1,163 @@
+{
+  "question": "What is left of the minute rollups' ingest cost once the write path stops reading each block back, and does one query answer rate and error rate per service without touching a block?",
+  "what_is_not_here": "Duration, the D of RED, and no column was invented to fake it. A span is stored as one event whose timestamp is its start and whose observed time is its end, so a per-span duration exists in the block -- but nothing counted at seal time carries it, and a per-ROUTE duration needs more than a column: a route is a span attribute, so no seal-time count is keyed by one. `duration` below states what each would take.",
+  "date": "2026-08-22",
+  "machine": "darwin 25.5.0, arm64",
+  "build": "cargo build --release, both sides from HEAD with only this change applied to one (bench/red-rollups/build-ab.sh)",
+  "binaries": {
+    "base": "77e323a1454f562943b09ebc0e4e8a68607b14a079b5cb79049bec9ccd69ecf0",
+    "new": "fd3977c2ce2b82c28f34b55a134c2cd7d4d2af2588625b3106b0c835b25f29ab"
+  },
+  "caveat_that_must_appear_beside_any_number_measured_here": "Measured on bench/corpus30, which is SYNTHETIC -- see bench/corpus30/README.md. The store settings are bench/alert-rollups/logpress.toml, unchanged, so these figures are comparable with bench/results/alert-rollups.json; compaction is off in it for the reason that file's header gives. The machine was running three other agents' work throughout; each side was loaded 4 times, alternating, the best of each is reported and the spread across all runs is published beside it.",
+  "corpus": "/Users/amjadali/Desktop/logpress/bench/data/corpus30",
+  "ingest": {
+    "gate": "agent CPU per event no more than 2% above the base binary",
+    "what_changed": "The write path used to decode every sealed block back and bucket its rows a second time, because the counts the rollup needed were not in the sealed block. The codec now counts them in the pass it already makes over those rows (SealedBlock::minutes), so Store::write_block reads no payload and needs no id tables at all.",
+    "base": {
+      "wall_seconds": 84.13,
+      "agent_cpu_seconds": 80.31,
+      "events": 11351504,
+      "agent_ns_per_event": 7074.6,
+      "db_bytes": 471547908,
+      "blocks": 44
+    },
+    "new": {
+      "wall_seconds": 81.84,
+      "agent_cpu_seconds": 78.15,
+      "events": 11351504,
+      "agent_ns_per_event": 6884.3,
+      "db_bytes": 471859204,
+      "blocks": 44
+    },
+    "all_runs": {
+      "base": [
+        {
+          "wall_seconds": 92.58,
+          "agent_cpu_seconds": 83.82,
+          "events": 11351504,
+          "agent_ns_per_event": 7384.4,
+          "db_bytes": 471654404,
+          "blocks": 44
+        },
+        {
+          "wall_seconds": 84.13,
+          "agent_cpu_seconds": 80.31,
+          "events": 11351504,
+          "agent_ns_per_event": 7074.6,
+          "db_bytes": 471547908,
+          "blocks": 44
+        },
+        {
+          "wall_seconds": 85.64,
+          "agent_cpu_seconds": 81.94,
+          "events": 11351504,
+          "agent_ns_per_event": 7218.7,
+          "db_bytes": 471556100,
+          "blocks": 44
+        },
+        {
+          "wall_seconds": 87.29,
+          "agent_cpu_seconds": 83.24,
+          "events": 11351504,
+          "agent_ns_per_event": 7333.1,
+          "db_bytes": 471302148,
+          "blocks": 44
+        }
+      ],
+      "new": [
+        {
+          "wall_seconds": 84.96,
+          "agent_cpu_seconds": 80.46,
+          "events": 11351504,
+          "agent_ns_per_event": 7088.1,
+          "db_bytes": 471474180,
+          "blocks": 44
+        },
+        {
+          "wall_seconds": 84.56,
+          "agent_cpu_seconds": 79.73,
+          "events": 11351504,
+          "agent_ns_per_event": 7024.0,
+          "db_bytes": 471887876,
+          "blocks": 44
+        },
+        {
+          "wall_seconds": 86.41,
+          "agent_cpu_seconds": 82.06,
+          "events": 11351504,
+          "agent_ns_per_event": 7229.1,
+          "db_bytes": 471744516,
+          "blocks": 44
+        },
+        {
+          "wall_seconds": 81.84,
+          "agent_cpu_seconds": 78.15,
+          "events": 11351504,
+          "agent_ns_per_event": 6884.3,
+          "db_bytes": 471859204,
+          "blocks": 44
+        }
+      ]
+    },
+    "spread": {
+      "base": {
+        "best_ns_per_event": 7074.6,
+        "worst_ns_per_event": 7384.4,
+        "spread_pct": 4.38
+      },
+      "new": {
+        "best_ns_per_event": 6884.3,
+        "worst_ns_per_event": 7229.1,
+        "spread_pct": 5.01
+      }
+    },
+    "change_pct": -2.69,
+    "wall_change_pct": -2.72,
+    "the_claim_this_revisits": {
+      "published_rollup_regression_pct": 6.82,
+      "published_attribution": "The ingest cost is the walk over each block's rows, not the rows written.",
+      "walk_ns_per_event": 186,
+      "base_ns_per_event": 7074.6,
+      "walk_pct_of_ingest": 2.63,
+      "worst_run_to_run_spread_pct": 5.01,
+      "verdict": "The attribution does not hold, and the two ways of sizing the walk agree about why. Timed directly over every block in the store it is 186 ns an event, 2.63% of what this base binary spends on an event; deleting it moved this A/B by -2.69%, which is the same figure from the other side. So the walk was real and is gone -- and it was about a third of the 6.82% the counters were first measured at, not the bulk of it. What the other two thirds were is not identified here, and attributing it again without measuring would repeat the mistake this corrects. Two cautions on the arithmetic: the run-to-run spread on the same binary is 5.0%, larger than the effect, so the agreement between the two figures is closer than this machine can strictly support; and the base binary is today's HEAD rather than the one 6.82% was measured against, at 7,075 ns an event against 6,257 then, so the two totals are not directly comparable."
+    }
+  },
+  "measured": {
+    "red_query_us": {
+      "p50": 254,
+      "p99": 348,
+      "worst": 359,
+      "n": 200
+    },
+    "services": 10,
+    "equality": {
+      "windows": 100,
+      "service_rows_compared": 1000,
+      "events_compared": 1745574,
+      "scan_ms": 9501
+    },
+    "write_path_walk_removed_ns_per_event": {
+      "decode_walk": 160,
+      "minute_buckets": 26
+    },
+    "blocks_walked_rows": 11351504
+  },
+  "duration": {
+    "what_can_be_rolled_up": "Rate and errors, per service, per minute, exactly. Severity is already a rollup key and a failed span carries ERROR, so a span that failed is counted as an error with no new column.",
+    "what_cannot": [
+      "Per-span duration, at any grain. A span's start is the row timestamp and its end is the observed time, so the subtraction exists per row -- but nothing in BlockCounts or SealedBlock::minutes carries it, and rollup_1m has no column for it. Adding it means the codec accumulating sum, count and a bucketed histogram per (minute, resource) in the pass count_rows already makes, then three more columns on rollup_1m. That is a change to the sealed block and to a table that outlives its raw, so it is a decision rather than an addition.",
+      "Anything per route, duration or not. A route is a span attribute (http.route), and attributes are not a rollup key: rollup_1m is keyed by (minute, service_id, severity). Counting by route at seal time needs the resource-style interning that services get, applied to one attribute key, and the cardinality is unbounded in a way a service name is not -- a route template is bounded, a raw URL path is not. Nothing here should be built before that bound is chosen and measured.",
+      "Telling a span from a log line. Both are ordinary events and no column says which, so even a duration column would be summing over rows that have no duration. The span rows are identifiable only by their attributes, which is the same problem as the route."
+    ],
+    "what_answers_duration_today": "logpress waterfall, per request, by reading the blocks for one trace id. That is the right shape for debugging one request and the wrong shape for a dashboard, which is the gap this records rather than closes."
+  },
+  "a_harness_defect_found_after_this_was_published": {
+    "measured_in": "bench/results/ab-harness-bias.json",
+    "what": "The loads ran base first every round, which hands the machine's drift between the two loads of a pair to whichever side runs second -- here, new. On a null pair that is worth about half a percent.",
+    "what_it_does_to_this_file": "The direction and the decision hold; the A/B leg of the evidence is weaker than it reads. The bias works against a gain, so the real gain is at least the -2.69% published. But the four adjacent pairs are -4.01, -0.72, +0.14 and -6.12: a 95% half-width of 2.85% on a mean of -2.68%, which does not clear zero. This run did not settle the number on its own.",
+    "what_to_read_more_loosely": "`the_claim_this_revisits.verdict` reads 2.63% timed directly against 2.69% from the A/B as the same figure from two sides. One of the two has an interval larger than the figure. The direct timing is the one to quote -- which is what this file already argues, in `ingest.the_claim_this_revisits` and in the comment above it.",
+    "the_harness_since": "bench/red-rollups/measure.py now runs four loads to a block, base new new base, and reports what the run could resolve."
+  },
+  "compaction_note_added_later": "This run had compaction off, which bench/alert-rollups/logpress.toml no longer does. The reason it was off was wrong -- the duplication was two agents sharing a data directory -- and the switch is a no-op on this corpus, where no block is ever a compaction candidate."
+}

@@ -1,0 +1,6 @@
+# Deliberately empty of scrape targets. The corpus is backfilled into the TSDB
+# with `promtool tsdb create-blocks-from openmetrics`, so Prometheus stores
+# exactly the points the other stores were given and not one it scraped itself.
+global:
+  scrape_interval: 15s
+scrape_configs: []

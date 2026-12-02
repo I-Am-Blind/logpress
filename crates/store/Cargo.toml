@@ -1,0 +1,43 @@
+[package]
+name = "logpress-store"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "The logpress store: one metadata database plus one SQLite block file per day, and everything that reads or repairs them"
+repository = "https://github.com/logpress/logpress"
+keywords = ["storage", "sqlite", "log-storage", "retention", "observability"]
+categories = ["database-implementations", "filesystem"]
+
+# Only crates below this one in the extraction order. logpress-wire and
+# logpress-otlp must never appear here: a store holds sealed blocks and knows
+# nothing about their protocol or signal.
+[dependencies]
+logpress-codec.workspace = true
+logpress-config.workspace = true
+logpress-util.workspace = true
+logpress-version.workspace = true
+anyhow.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+zstd.workspace = true
+# `bundled` so a build needs no system SQLite and every platform gets the same
+# version.
+rusqlite = { version = "0.40", features = ["bundled"] }
+
+[target.'cfg(unix)'.dependencies]
+# `handle.rs` takes an flock(2) on the data directory; the kernel releases it
+# if the process dies, so a crash leaves nothing stale to clean up.
+libc = "0.2"
+
+# `testkit.rs` builds a real store in a real directory for tests; declared here
+# so `cargo test -p logpress-store` passes on its own.
+[dev-dependencies]
+tempfile = "3"
+# `testkit::capture_warnings` installs a subscriber to read back what a
+# `tracing::warn!` would show an operator. Declared here so
+# `cargo test -p logpress-store` gets it without relying on feature unification.
+tracing-subscriber = "0.3"
+
+[lints]
+workspace = true

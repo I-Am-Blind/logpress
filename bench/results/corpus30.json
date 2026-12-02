@@ -1,0 +1,1957 @@
+{
+  "question": "Does a 30-day, multi-service, deliberately ugly corpus load into a store that matches its own manifest?",
+  "harness": "bench/corpus30/measure.py",
+  "generator": "bench/corpus30/gen_corpus30.py",
+  "synthetic": true,
+  "caveat_that_must_appear_beside_any_number_measured_here": "These figures are measured on a SYNTHETIC corpus. Its template inventory, frequency distribution, service mix, severity mix, malformed-line rate, instance churn and diurnal profile were chosen from published descriptions of real corpora -- Loghub's 88-to-18,754 template range, and the one-service-at-40%-of-volume shape in docs/workload_research.md -- and were NOT fitted to any real corpus, because no public month-scale log corpus exists to fit to. Absolute throughput, absolute latency and absolute compression measured here are therefore facts about bench/corpus30/gen_corpus30.py, not predictions about any production workload. Every query measured on this corpus must be reported with its match count and selectivity, because an index's advantage over a scan is a direct function of selectivity and selectivity here is partly an artifact of the generator. The generator, the seed, the parameters and the per-file checksums are published alongside this file so the corpus can be regenerated exactly.",
+  "corpus": {
+    "path": "bench/data/corpus30",
+    "seed": 1729,
+    "generator_sha256": "b7f1160f5429217edd1fc9c137bfae009f9cf61a998affbd9c8da5853e1c426e",
+    "command": "python3 bench/corpus30/gen_corpus30.py --out <dir> --batch-bytes 4194304 --block-events 262144 --days 30 --diurnal-amplitude 0.6 --dominant-share 0.4 --error-rate 0.02 --events-per-day 400000 --format both --id-pool 40000 --instance-lifetime-hours 6.0 --instances-per-service 12 --malformed-rate 0.05 --overlong-max-bytes 16384 --peak-hour 15.0 --redeploys-per-day 1.5 --seed 1729 --service-zipf 1.1 --services 10 --stack-fraction 0.35 --start 2026-07-01 --storm-minutes 5 --storm-multiplier 100.0 --storm-rate-floor-per-min 400 --storm-repeat-fraction 0.9 --storms-per-day 3.0 --template-zipf 1.1 --templates 1200 --trace-fraction 0.65 --trace-lines-max 8 --trace-lines-min 2 --weekend-factor 0.72",
+    "generation_seconds": 161.0
+  },
+  "manifest": {
+    "command": "python3 bench/corpus30/gen_corpus30.py --out <dir> --batch-bytes 4194304 --block-events 262144 --days 30 --diurnal-amplitude 0.6 --dominant-share 0.4 --error-rate 0.02 --events-per-day 400000 --format both --id-pool 40000 --instance-lifetime-hours 6.0 --instances-per-service 12 --malformed-rate 0.05 --overlong-max-bytes 16384 --peak-hour 15.0 --redeploys-per-day 1.5 --seed 1729 --service-zipf 1.1 --services 10 --stack-fraction 0.35 --start 2026-07-01 --storm-minutes 5 --storm-multiplier 100.0 --storm-rate-floor-per-min 400 --storm-repeat-fraction 0.9 --storms-per-day 3.0 --template-zipf 1.1 --templates 1200 --trace-fraction 0.65 --trace-lines-max 8 --trace-lines-min 2 --weekend-factor 0.72",
+    "corpus": "corpus30",
+    "derived": {
+      "first_day": "2026-07-01",
+      "last_day": "2026-07-30",
+      "mean_records_per_session": 2.0833,
+      "session_error_probability": 0.027778,
+      "session_traced_probability": 0.270833
+    },
+    "files": [
+      {
+        "bytes": 89288352,
+        "path": "otlp/20260701.otlpstream",
+        "sha256": "10ef2d70e4d1fcee7302581f9d7c482d5ff73f55039c2e3d5c4bbc61fe4935b6"
+      },
+      {
+        "bytes": 88897611,
+        "path": "otlp/20260702.otlpstream",
+        "sha256": "705b4eb91b79bc3bc19cb3b41602bc362c34a58aabbbdfea9cde1e43414e0ff5"
+      },
+      {
+        "bytes": 89272721,
+        "path": "otlp/20260703.otlpstream",
+        "sha256": "7e02d64ee973f80e5da4aba92b554898d70b5db362c10f959181038715899623"
+      },
+      {
+        "bytes": 64535593,
+        "path": "otlp/20260704.otlpstream",
+        "sha256": "0e466ddec73be7ff61305b7387d62c4fc3975af0f561ad956287967834bf2805"
+      },
+      {
+        "bytes": 64130671,
+        "path": "otlp/20260705.otlpstream",
+        "sha256": "51ead7b69b9bdc37d209bea72d910e518cf0e0a26ab21cef994afa609a248587"
+      },
+      {
+        "bytes": 89635984,
+        "path": "otlp/20260706.otlpstream",
+        "sha256": "75d58ed2fab1bdfd3424f431cbb5f284e9c9c82f888c13f4d78c740d963f7e1d"
+      },
+      {
+        "bytes": 88944567,
+        "path": "otlp/20260707.otlpstream",
+        "sha256": "dfa3d5e145fa06515a82f429e68e28e2a790dac90e31d1f789550a6915197985"
+      },
+      {
+        "bytes": 89361943,
+        "path": "otlp/20260708.otlpstream",
+        "sha256": "a2d560ccefb7724d6dbeb3a2a08ecb5ba484e5661b1d58c7ef061a549a088242"
+      },
+      {
+        "bytes": 89411458,
+        "path": "otlp/20260709.otlpstream",
+        "sha256": "fb6245039a7a0ab0652938a109bbdb704e6e5ba44c95ebdf1089bb2418e9a955"
+      },
+      {
+        "bytes": 89488000,
+        "path": "otlp/20260710.otlpstream",
+        "sha256": "17de03880ff3d99c2aad4f502464df74175acbe7ba14c4a80aa46b0b09e7934a"
+      },
+      {
+        "bytes": 64397331,
+        "path": "otlp/20260711.otlpstream",
+        "sha256": "1a732c50ba52aec242857c7f92675cedfda836062a36d8bf76cc16ef1b31fe9b"
+      },
+      {
+        "bytes": 64536819,
+        "path": "otlp/20260712.otlpstream",
+        "sha256": "8edc563c0dd5e9ad6a68dc3ede177d5dcb25191edcc20b51ecac1840c8fa44f6"
+      },
+      {
+        "bytes": 89335894,
+        "path": "otlp/20260713.otlpstream",
+        "sha256": "dceb43080ff8246b3f2f13c96fdfd600a509b6e2875737ef2c1814334d67893b"
+      },
+      {
+        "bytes": 88990846,
+        "path": "otlp/20260714.otlpstream",
+        "sha256": "87463569e93d3ff5aee6f4ff63cec097913eea866b3935b114d3abe4c4e7d41b"
+      },
+      {
+        "bytes": 89056864,
+        "path": "otlp/20260715.otlpstream",
+        "sha256": "886f26d1bcfd20a9e13dc868ceb9dd388e992d12a0ba00d493e87293426ece54"
+      },
+      {
+        "bytes": 89114653,
+        "path": "otlp/20260716.otlpstream",
+        "sha256": "5f16e6b1e8acaeebc076fa76d6ee2f80804be6ee2d4f5b34b87604eb54a4120e"
+      },
+      {
+        "bytes": 89460318,
+        "path": "otlp/20260717.otlpstream",
+        "sha256": "c5142e2064563e40fdd361d09303f5cb9ce2238a5ea1acab1b6499fadb83d506"
+      },
+      {
+        "bytes": 64231027,
+        "path": "otlp/20260718.otlpstream",
+        "sha256": "5770626401ef330bef15e1834bc048affb099c7fa70da1721ec000f140cf9b63"
+      },
+      {
+        "bytes": 64522321,
+        "path": "otlp/20260719.otlpstream",
+        "sha256": "1fd59c404bc327e6829bdba1d971e6dacf23222f030a7a9f6dfb969afbf35033"
+      },
+      {
+        "bytes": 89632366,
+        "path": "otlp/20260720.otlpstream",
+        "sha256": "a94892689b38cbadc6234cc7f4c99a1982bcd0bec9c5f25b1e4790f11004cd82"
+      },
+      {
+        "bytes": 89273671,
+        "path": "otlp/20260721.otlpstream",
+        "sha256": "28af97da9143f8f52633031a00ad2e7fa444a19f1a0a6bb4b5012442f6696aaa"
+      },
+      {
+        "bytes": 89681382,
+        "path": "otlp/20260722.otlpstream",
+        "sha256": "02fb0831450660b85f99a0efaaba9eccd3add31d6197c9bc41d07f9a6b653af5"
+      },
+      {
+        "bytes": 89431596,
+        "path": "otlp/20260723.otlpstream",
+        "sha256": "0cfb61567771cd3e7f2f49291e579e135f96f4ed5920c9a84dee72b204215c66"
+      },
+      {
+        "bytes": 89539830,
+        "path": "otlp/20260724.otlpstream",
+        "sha256": "4a185dbcf2b2da68bc6473fe07ceb9a473935eca4c907060537134350488e4a5"
+      },
+      {
+        "bytes": 64408374,
+        "path": "otlp/20260725.otlpstream",
+        "sha256": "f6265a3c0a729d8f25cfa2c25eb3146a359993de97a03b4da8c1d06cedf55129"
+      },
+      {
+        "bytes": 64607734,
+        "path": "otlp/20260726.otlpstream",
+        "sha256": "0c4784551c631a34c3fadbb92a86d7fca31b2aafcd655fdb6bbc21e1bcf416c0"
+      },
+      {
+        "bytes": 89209365,
+        "path": "otlp/20260727.otlpstream",
+        "sha256": "003bc09efe4c3cf45eeb17549ad5e72e7188e0e18342e75ec51452588d6c1721"
+      },
+      {
+        "bytes": 89553941,
+        "path": "otlp/20260728.otlpstream",
+        "sha256": "e72a9ba6d6dfc41f3ac31b11e5836418473e07c6fb005eb2461fdf65a2122a71"
+      },
+      {
+        "bytes": 89126517,
+        "path": "otlp/20260729.otlpstream",
+        "sha256": "8f213ea14877e6cf8561f9f2a5e7b04618fab7d8cdaa1318bec2da6c7cb09d13"
+      },
+      {
+        "bytes": 89131474,
+        "path": "otlp/20260730.otlpstream",
+        "sha256": "059ea5ed1c48aa9ce5818d235af4831c595a99a041ae303196b3d78e9e891b99"
+      },
+      {
+        "bytes": 87487435,
+        "path": "text/20260701.log",
+        "sha256": "f0e885a3091c065a4fc017734e1a9917a027ae2a01723dc3c131bbc86a9715ad"
+      },
+      {
+        "bytes": 87277997,
+        "path": "text/20260702.log",
+        "sha256": "e5823b14ce646d1ed71502de263da901cec36dfe728c83aa91fced4154e74cea"
+      },
+      {
+        "bytes": 87595136,
+        "path": "text/20260703.log",
+        "sha256": "9c2579be33d3cb6f3b4a06d1aa150913289ca73ad8204cda035a13d35778a26a"
+      },
+      {
+        "bytes": 63571697,
+        "path": "text/20260704.log",
+        "sha256": "accee6588b323f3ec3c8789fa232677533e6d00b3ea52b3afd07615acedeeb73"
+      },
+      {
+        "bytes": 63109894,
+        "path": "text/20260705.log",
+        "sha256": "ab810b13c53a82ebdfd626c7a2f563c6811614204fcae2eefa3f2e04261213cf"
+      },
+      {
+        "bytes": 87997900,
+        "path": "text/20260706.log",
+        "sha256": "23e7d5e0bac46b2d8820af7d8b95d029b1fa82aa825ddb29a1196554f92e77f4"
+      },
+      {
+        "bytes": 87207016,
+        "path": "text/20260707.log",
+        "sha256": "51ca87864a9205cbb7f45fb2e9752efbb54cb4c922978bb7f026435aa215b423"
+      },
+      {
+        "bytes": 87502743,
+        "path": "text/20260708.log",
+        "sha256": "c1488b54d040d85424e75f4cef02e77588176e89a3ca1df4c3c3ed60dd1d636f"
+      },
+      {
+        "bytes": 87687108,
+        "path": "text/20260709.log",
+        "sha256": "d20ee95579418f463bd6eeaf705dae294bfd585808c06d00062fa4eb57f0a8cd"
+      },
+      {
+        "bytes": 87486278,
+        "path": "text/20260710.log",
+        "sha256": "207c5bf4f88a5c00f9c536a28b33653fabc18e528aa3a40bfba39ea8c7bb5664"
+      },
+      {
+        "bytes": 63194027,
+        "path": "text/20260711.log",
+        "sha256": "c02c941681ce01acaccd3561f2d3a693091fc67f5d3f1e9269710001e80a98f0"
+      },
+      {
+        "bytes": 63201591,
+        "path": "text/20260712.log",
+        "sha256": "f91ca6cde528b5d6ac4861bc39f1a36aa18f8b0d30c0e32afaf87b6f93897a1e"
+      },
+      {
+        "bytes": 87514236,
+        "path": "text/20260713.log",
+        "sha256": "245ac6284ac4b63085a990ae4161dbfb97cbc3470074a5bde92f6b4e8a447d92"
+      },
+      {
+        "bytes": 87087399,
+        "path": "text/20260714.log",
+        "sha256": "6bf64bae9ef4ebb2db1a467bf5698f375e9f784d9178ca2a8dc1452a17dd2430"
+      },
+      {
+        "bytes": 87212313,
+        "path": "text/20260715.log",
+        "sha256": "a3a52bf0e24e65a5fb7b43896b610b0e8f014c3e3fdb33be6fdb508c0ee2dc3a"
+      },
+      {
+        "bytes": 87308079,
+        "path": "text/20260716.log",
+        "sha256": "9703bd4f03895e10614c2a1fe8360c3eae7051e19df6ceb7cafb812e19eb1944"
+      },
+      {
+        "bytes": 87670538,
+        "path": "text/20260717.log",
+        "sha256": "ad65337a62fc93d8e6f869c4f9a9be335b853045e0300e57388f6998abf0afc5"
+      },
+      {
+        "bytes": 63010409,
+        "path": "text/20260718.log",
+        "sha256": "9d0443f81c88e8c7ec0f40e954883693b0609e539679def9851138ce6d5aa5dc"
+      },
+      {
+        "bytes": 63254534,
+        "path": "text/20260719.log",
+        "sha256": "4e93c6b22aad8f2f5c8fe7263e499a8079de19860e4ec89aba88dbbb8bd11629"
+      },
+      {
+        "bytes": 87742256,
+        "path": "text/20260720.log",
+        "sha256": "33bddcb0fba81bed194da71bf9a755cb603b559a1f067e0724703417eeffd180"
+      },
+      {
+        "bytes": 87545832,
+        "path": "text/20260721.log",
+        "sha256": "d5f94a41b3bb0d5ed5caf050a6ce637375d0dfa47c96cb745e02d845e04a86f2"
+      },
+      {
+        "bytes": 87862045,
+        "path": "text/20260722.log",
+        "sha256": "a6430db0617168db7dd780e813b42ae87ffc92291a9e0c5554730537821427a7"
+      },
+      {
+        "bytes": 87465958,
+        "path": "text/20260723.log",
+        "sha256": "88e87b79ed2c9d545b680ec31cb6b9b03639249a6acc3e9e23a5da9caa439fe5"
+      },
+      {
+        "bytes": 87652020,
+        "path": "text/20260724.log",
+        "sha256": "fc397a03b3101f9753cdb505b64b69997f970b73665ce955cb0a2fa3c2b1d1cf"
+      },
+      {
+        "bytes": 63196672,
+        "path": "text/20260725.log",
+        "sha256": "d2f14a621816e5b9ae49c6909ebac89d1c3c2507e2c1bda6bf4cd7a507e9aecc"
+      },
+      {
+        "bytes": 63360522,
+        "path": "text/20260726.log",
+        "sha256": "9dd9894fe2f38086127635bf9ecb065d961c6233d8b01c93fedc5f2f56eda9c0"
+      },
+      {
+        "bytes": 87249471,
+        "path": "text/20260727.log",
+        "sha256": "70e5e63e163ac3a56c86d4d8d1c42ec88bcdff2ec79a3b2393bbc5a5dedb8fbb"
+      },
+      {
+        "bytes": 87832452,
+        "path": "text/20260728.log",
+        "sha256": "bd983827315dc11c90a35a029664342cefc550b8149fa9a1e38ab94fda86d571"
+      },
+      {
+        "bytes": 87351263,
+        "path": "text/20260729.log",
+        "sha256": "098657fd60dc8389c8cd94d970eb230833598308f172b644b1a8d774d5bd7d0d"
+      },
+      {
+        "bytes": 87224319,
+        "path": "text/20260730.log",
+        "sha256": "4c5e09c3c32fab336c97368bb8d074afdb331e999d94ca0d63af5be07d052c78"
+      }
+    ],
+    "generator": "bench/corpus30/gen_corpus30.py",
+    "generator_sha256": "b7f1160f5429217edd1fc9c137bfae009f9cf61a998affbd9c8da5853e1c426e",
+    "malformed_mix": {
+      "mojibake": 0.25,
+      "no_prefix": 0.25,
+      "overlong": 0.1,
+      "truncated": 0.4
+    },
+    "measured": {
+      "achieved": {
+        "dominant_service_share": 0.3989,
+        "error_fraction": 0.03124,
+        "malformed_fraction": 0.0492,
+        "mean_repeat_run_length": 10.77,
+        "repeat_row_fraction": 0.01424,
+        "trace_id_fraction": 0.65506
+      },
+      "distinct_instance_ids": 15278,
+      "distinct_templates_used": 1200,
+      "distinct_trace_ids": 1470084,
+      "error_records": 354619,
+      "longest_repeat_run": 96,
+      "malformed_by_kind": {
+        "mojibake": 140156,
+        "no_prefix": 139629,
+        "overlong": 55833,
+        "truncated": 222850
+      },
+      "malformed_records": 558468,
+      "mean_records_per_trace": 5.058,
+      "otlp_bytes": 2480209223,
+      "otlp_requests": 612,
+      "records": 11351504,
+      "records_per_day": [
+        {
+          "date": "2026-07-01",
+          "records": 408309
+        },
+        {
+          "date": "2026-07-02",
+          "records": 408220
+        },
+        {
+          "date": "2026-07-03",
+          "records": 408351
+        },
+        {
+          "date": "2026-07-04",
+          "records": 296238
+        },
+        {
+          "date": "2026-07-05",
+          "records": 296276
+        },
+        {
+          "date": "2026-07-06",
+          "records": 408244
+        },
+        {
+          "date": "2026-07-07",
+          "records": 408143
+        },
+        {
+          "date": "2026-07-08",
+          "records": 408332
+        },
+        {
+          "date": "2026-07-09",
+          "records": 408288
+        },
+        {
+          "date": "2026-07-10",
+          "records": 408113
+        },
+        {
+          "date": "2026-07-11",
+          "records": 296226
+        },
+        {
+          "date": "2026-07-12",
+          "records": 296257
+        },
+        {
+          "date": "2026-07-13",
+          "records": 408343
+        },
+        {
+          "date": "2026-07-14",
+          "records": 408326
+        },
+        {
+          "date": "2026-07-15",
+          "records": 408242
+        },
+        {
+          "date": "2026-07-16",
+          "records": 408252
+        },
+        {
+          "date": "2026-07-17",
+          "records": 408303
+        },
+        {
+          "date": "2026-07-18",
+          "records": 296237
+        },
+        {
+          "date": "2026-07-19",
+          "records": 296142
+        },
+        {
+          "date": "2026-07-20",
+          "records": 408278
+        },
+        {
+          "date": "2026-07-21",
+          "records": 408267
+        },
+        {
+          "date": "2026-07-22",
+          "records": 408120
+        },
+        {
+          "date": "2026-07-23",
+          "records": 408241
+        },
+        {
+          "date": "2026-07-24",
+          "records": 408187
+        },
+        {
+          "date": "2026-07-25",
+          "records": 296250
+        },
+        {
+          "date": "2026-07-26",
+          "records": 296185
+        },
+        {
+          "date": "2026-07-27",
+          "records": 408342
+        },
+        {
+          "date": "2026-07-28",
+          "records": 408325
+        },
+        {
+          "date": "2026-07-29",
+          "records": 408240
+        },
+        {
+          "date": "2026-07-30",
+          "records": 408227
+        }
+      ],
+      "records_per_service": {
+        "auth": 445374,
+        "checkout-api": 4528078,
+        "inventory": 1223343,
+        "media-proxy": 229650,
+        "notifier": 575715,
+        "payments": 2624981,
+        "pricing": 267225,
+        "recommendations": 310946,
+        "search": 779613,
+        "shipping": 366579
+      },
+      "records_per_severity": {
+        "DEBUG": 682217,
+        "ERROR": 320477,
+        "FATAL": 34142,
+        "INFO": 7737432,
+        "WARN": 2577236
+      },
+      "records_with_trace_id": 7435935,
+      "redeploys": 413,
+      "repeat_rows": 161637,
+      "repeat_runs": 16544,
+      "sample_trace_ids": [
+        {
+          "records": 7,
+          "trace_id": "0bad5b403c63dcac7567fd8bced1842c"
+        },
+        {
+          "records": 4,
+          "trace_id": "cf9a837057ec3e2ed23e8b9a488fd664"
+        },
+        {
+          "records": 6,
+          "trace_id": "1660d10935731af14377bcf9ee9a13b7"
+        },
+        {
+          "records": 8,
+          "trace_id": "aa535af285f28725f2fc3c66ba5cd8d3"
+        },
+        {
+          "records": 3,
+          "trace_id": "853fbb6326bc516042470a407a6d095b"
+        }
+      ],
+      "service_shares": {
+        "auth": 0.03923,
+        "checkout-api": 0.3989,
+        "inventory": 0.10777,
+        "media-proxy": 0.02023,
+        "notifier": 0.05072,
+        "payments": 0.23125,
+        "pricing": 0.02354,
+        "recommendations": 0.02739,
+        "search": 0.06868,
+        "shipping": 0.03229
+      },
+      "stack_records": 60816,
+      "storm_records": 180000,
+      "storm_windows": [
+        {
+          "day": "2026-07-01",
+          "instance": "notifier-d11ae1091-8chwg",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "notifier",
+          "start_minute": 1035,
+          "template": "batch <uuid> throttled after <int> attempts, <ms>ms elapsed"
+        },
+        {
+          "day": "2026-07-01",
+          "instance": "checkout-api-4da8d9a66-gzv95",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "checkout-api",
+          "start_minute": 175,
+          "template": "ledger entry <uuid> reconciled from <ip> with status <status>"
+        },
+        {
+          "day": "2026-07-01",
+          "instance": "shipping-d5ec82aa3-fqc46",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "shipping",
+          "start_minute": 526,
+          "template": "advisory lock <hex> expired for order <uuid>, <money> USD"
+        },
+        {
+          "day": "2026-07-02",
+          "instance": "pricing-7348965ff-xs7pv",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "pricing",
+          "start_minute": 1282,
+          "template": "message <uuid> expired for customer <uuid>"
+        },
+        {
+          "day": "2026-07-02",
+          "instance": "inventory-14960951d-xq7b8",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "inventory",
+          "start_minute": 1086,
+          "template": "connection <uuid> acknowledged for customer <uuid>"
+        },
+        {
+          "day": "2026-07-02",
+          "instance": "search-be1f85c0c-hgpcj",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "search",
+          "start_minute": 952,
+          "template": "rolled back payment <int>, lag <int> messages"
+        },
+        {
+          "day": "2026-07-03",
+          "instance": "notifier-fdc6d156a-c5bz8",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "notifier",
+          "start_minute": 94,
+          "template": "batch <uuid> throttled after <int> attempts, <ms>ms elapsed"
+        },
+        {
+          "day": "2026-07-03",
+          "instance": "checkout-api-96c08c201-p5859",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "checkout-api",
+          "start_minute": 1211,
+          "template": "upload <uuid> reconciled: <reason> (attempt <int>)"
+        },
+        {
+          "day": "2026-07-03",
+          "instance": "checkout-api-96c08c201-s9d2q",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "checkout-api",
+          "start_minute": 1206,
+          "template": "manifest <uuid> deduplicated from <ip> with status <status>"
+        },
+        {
+          "day": "2026-07-04",
+          "instance": "checkout-api-46c0d41e8-b4rg4",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "checkout-api",
+          "start_minute": 1285,
+          "template": "cache entry <uuid> retried after <int> attempts, <ms>ms elapsed"
+        },
+        {
+          "day": "2026-07-04",
+          "instance": "checkout-api-46c0d41e8-trfnf",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "checkout-api",
+          "start_minute": 789,
+          "template": "released refund <uuid> on partition <int>, offset <int>"
+        },
+        {
+          "day": "2026-07-04",
+          "instance": "checkout-api-46c0d41e8-jspxj",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "checkout-api",
+          "start_minute": 1350,
+          "template": "manifest <uuid> deduplicated from <ip> with status <status>"
+        },
+        {
+          "day": "2026-07-05",
+          "instance": "notifier-a55f9c944-76px5",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "notifier",
+          "start_minute": 464,
+          "template": "deduplicated token <uuid> on partition <int>, offset <int>"
+        },
+        {
+          "day": "2026-07-05",
+          "instance": "payments-3916369f4-r4rj7",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "payments",
+          "start_minute": 1374,
+          "template": "throttled coupon <uuid>: <reason>"
+        },
+        {
+          "day": "2026-07-05",
+          "instance": "checkout-api-46c0d41e8-mmsjf",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "checkout-api",
+          "start_minute": 63,
+          "template": "settled token for tenant <uuid> (<int> rows, <bytes> bytes)"
+        },
+        {
+          "day": "2026-07-06",
+          "instance": "inventory-6463a7c64-nf99s",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "inventory",
+          "start_minute": 369,
+          "template": "connection <uuid> acknowledged for customer <uuid>"
+        },
+        {
+          "day": "2026-07-06",
+          "instance": "checkout-api-13b7eb217-8hwdr",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "checkout-api",
+          "start_minute": 536,
+          "template": "manifest <uuid> deduplicated from <ip> with status <status>"
+        },
+        {
+          "day": "2026-07-06",
+          "instance": "inventory-6463a7c64-zp8pj",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "inventory",
+          "start_minute": 9,
+          "template": "reservation <hex> settled for order <uuid>, <money> USD"
+        },
+        {
+          "day": "2026-07-07",
+          "instance": "payments-0ca242144-8q6c4",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "payments",
+          "start_minute": 1164,
+          "template": "compacted message <path> (<bytes> bytes, <ms>ms)"
+        },
+        {
+          "day": "2026-07-07",
+          "instance": "checkout-api-d5dd30370-gncb9",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "checkout-api",
+          "start_minute": 946,
+          "template": "reservation <uuid> reserved after <int> attempts, <ms>ms elapsed"
+        },
+        {
+          "day": "2026-07-07",
+          "instance": "shipping-52d15beff-6mvhn",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "shipping",
+          "start_minute": 338,
+          "template": "reconciled token <uuid>: <reason>"
+        },
+        {
+          "day": "2026-07-08",
+          "instance": "pricing-8b16b41fa-xxxn8",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "pricing",
+          "start_minute": 10,
+          "template": "message <uuid> expired for customer <uuid>"
+        },
+        {
+          "day": "2026-07-08",
+          "instance": "inventory-182787e89-jj65z",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "inventory",
+          "start_minute": 145,
+          "template": "connection <uuid> acknowledged for customer <uuid>"
+        },
+        {
+          "day": "2026-07-08",
+          "instance": "payments-d995a05e5-4prpz",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "payments",
+          "start_minute": 1346,
+          "template": "shipment <uuid> rebalanced after <int> attempts, <ms>ms elapsed"
+        },
+        {
+          "day": "2026-07-09",
+          "instance": "auth-4fbbedf13-cpn9m",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "auth",
+          "start_minute": 795,
+          "template": "reservation <uuid> promoted in <sec>s, <float> per second"
+        },
+        {
+          "day": "2026-07-09",
+          "instance": "checkout-api-fc9713d37-jzm6z",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "checkout-api",
+          "start_minute": 364,
+          "template": "created job <uuid>: <reason>"
+        },
+        {
+          "day": "2026-07-09",
+          "instance": "inventory-ccd6ec8d8-4pdjf",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "inventory",
+          "start_minute": 971,
+          "template": "snapshot <uuid> committed for customer <uuid>"
+        },
+        {
+          "day": "2026-07-10",
+          "instance": "notifier-98b99c431-ggkkr",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "notifier",
+          "start_minute": 421,
+          "template": "batch <uuid> throttled after <int> attempts, <ms>ms elapsed"
+        },
+        {
+          "day": "2026-07-10",
+          "instance": "payments-f2a98551a-696td",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "payments",
+          "start_minute": 1376,
+          "template": "price list <uuid> evicted; next retry in <ms>ms"
+        },
+        {
+          "day": "2026-07-10",
+          "instance": "payments-f2a98551a-p222v",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "payments",
+          "start_minute": 979,
+          "template": "compacted message <path> (<bytes> bytes, <ms>ms)"
+        },
+        {
+          "day": "2026-07-11",
+          "instance": "payments-f2a98551a-tp4cd",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "payments",
+          "start_minute": 833,
+          "template": "settled payment <uuid>: <reason>"
+        },
+        {
+          "day": "2026-07-11",
+          "instance": "payments-f2a98551a-zdtp4",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "payments",
+          "start_minute": 649,
+          "template": "token <uuid> reserved after <int> attempts, <ms>ms elapsed"
+        },
+        {
+          "day": "2026-07-11",
+          "instance": "checkout-api-d885ea9ea-qpfqz",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "checkout-api",
+          "start_minute": 1069,
+          "template": "quote <hex> created by <host> in <ms>ms"
+        },
+        {
+          "day": "2026-07-12",
+          "instance": "payments-fe12ecb52-gfcs9",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "payments",
+          "start_minute": 222,
+          "template": "dispatched session <path> (<bytes> bytes, <ms>ms)"
+        },
+        {
+          "day": "2026-07-12",
+          "instance": "notifier-be584d847-5xddz",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "notifier",
+          "start_minute": 1195,
+          "template": "batch <uuid> throttled after <int> attempts, <ms>ms elapsed"
+        },
+        {
+          "day": "2026-07-12",
+          "instance": "checkout-api-09b13f2f2-p7qbc",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "checkout-api",
+          "start_minute": 1229,
+          "template": "settled token for tenant <uuid> (<int> rows, <bytes> bytes)"
+        },
+        {
+          "day": "2026-07-13",
+          "instance": "recommendations-3f334a037-zkvnv",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "recommendations",
+          "start_minute": 706,
+          "template": "queued message <path> (<bytes> bytes, <ms>ms)"
+        },
+        {
+          "day": "2026-07-13",
+          "instance": "checkout-api-9f37bba68-4q8vz",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "checkout-api",
+          "start_minute": 836,
+          "template": "index segment <sku> reserved, quantity <int>, warehouse <int>"
+        },
+        {
+          "day": "2026-07-13",
+          "instance": "checkout-api-9f37bba68-d8kr8",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "checkout-api",
+          "start_minute": 1048,
+          "template": "connection <sku> created, quantity <int>, warehouse <int>"
+        },
+        {
+          "day": "2026-07-14",
+          "instance": "recommendations-52b360881-bqfwq",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "recommendations",
+          "start_minute": 1044,
+          "template": "batch <uuid> retried from <ip> with status <status>"
+        },
+        {
+          "day": "2026-07-14",
+          "instance": "checkout-api-7c13edc6a-f5ffc",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "checkout-api",
+          "start_minute": 606,
+          "template": "manifest <uuid> deduplicated from <ip> with status <status>"
+        },
+        {
+          "day": "2026-07-14",
+          "instance": "shipping-e677f7469-24h8f",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "shipping",
+          "start_minute": 426,
+          "template": "refund <hex> dispatched for order <uuid>, <money> USD"
+        },
+        {
+          "day": "2026-07-15",
+          "instance": "inventory-870ee7392-rkrfz",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "inventory",
+          "start_minute": 983,
+          "template": "rebalanced connection <uuid> on partition <int>, offset <int>"
+        },
+        {
+          "day": "2026-07-15",
+          "instance": "payments-0e8197f5b-5x74r",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "payments",
+          "start_minute": 154,
+          "template": "token <uuid> reserved after <int> attempts, <ms>ms elapsed"
+        },
+        {
+          "day": "2026-07-15",
+          "instance": "payments-fba571867-8slxc",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "payments",
+          "start_minute": 1182,
+          "template": "token <uuid> reserved after <int> attempts, <ms>ms elapsed"
+        },
+        {
+          "day": "2026-07-16",
+          "instance": "inventory-870ee7392-5x8c5",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "inventory",
+          "start_minute": 296,
+          "template": "partition <uuid> committed after <int> attempts, <ms>ms elapsed"
+        },
+        {
+          "day": "2026-07-16",
+          "instance": "payments-6f4529b4e-pvwq5",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "payments",
+          "start_minute": 958,
+          "template": "tax rule <sku> queued, quantity <int>, warehouse <int>"
+        },
+        {
+          "day": "2026-07-16",
+          "instance": "payments-6f4529b4e-c6k6h",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "payments",
+          "start_minute": 218,
+          "template": "token <uuid> reserved after <int> attempts, <ms>ms elapsed"
+        },
+        {
+          "day": "2026-07-17",
+          "instance": "payments-a37a5ce4e-4g5mg",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "payments",
+          "start_minute": 984,
+          "template": "shipment <uuid> rebalanced after <int> attempts, <ms>ms elapsed"
+        },
+        {
+          "day": "2026-07-17",
+          "instance": "payments-a37a5ce4e-bsqhz",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "payments",
+          "start_minute": 1196,
+          "template": "dispatched session <path> (<bytes> bytes, <ms>ms)"
+        },
+        {
+          "day": "2026-07-17",
+          "instance": "checkout-api-dc12d4252-fgh2g",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "checkout-api",
+          "start_minute": 1418,
+          "template": "index segment <hex> committed for order <uuid>, <money> USD"
+        },
+        {
+          "day": "2026-07-18",
+          "instance": "payments-7bf8bb77e-str2h",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "payments",
+          "start_minute": 792,
+          "template": "refund <uuid> reloaded, <int> of <int> items, <money> USD"
+        },
+        {
+          "day": "2026-07-18",
+          "instance": "checkout-api-dc12d4252-bglr6",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "checkout-api",
+          "start_minute": 534,
+          "template": "session <uuid> reconciled: <reason> (attempt <int>)"
+        },
+        {
+          "day": "2026-07-18",
+          "instance": "checkout-api-4435988f9-bkkrp",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "checkout-api",
+          "start_minute": 963,
+          "template": "connection <uuid> reserved from <ip> with status <status>"
+        },
+        {
+          "day": "2026-07-19",
+          "instance": "checkout-api-3483f6594-kvj98",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "checkout-api",
+          "start_minute": 728,
+          "template": "ledger entry <uuid> reconciled from <ip> with status <status>"
+        },
+        {
+          "day": "2026-07-19",
+          "instance": "payments-71c7c22b0-cn9cf",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "payments",
+          "start_minute": 973,
+          "template": "token <uuid> reserved after <int> attempts, <ms>ms elapsed"
+        },
+        {
+          "day": "2026-07-19",
+          "instance": "checkout-api-3483f6594-hnlf2",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "checkout-api",
+          "start_minute": 325,
+          "template": "reservation <uuid> reserved after <int> attempts, <ms>ms elapsed"
+        },
+        {
+          "day": "2026-07-20",
+          "instance": "checkout-api-195fc750e-m42b9",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "checkout-api",
+          "start_minute": 646,
+          "template": "cart <uuid> settled; next retry in <ms>ms"
+        },
+        {
+          "day": "2026-07-20",
+          "instance": "payments-71c7c22b0-wrpnj",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "payments",
+          "start_minute": 294,
+          "template": "settled payment <uuid>: <reason>"
+        },
+        {
+          "day": "2026-07-20",
+          "instance": "shipping-7b11c845e-d6txt",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "shipping",
+          "start_minute": 1017,
+          "template": "reconciled token <uuid>: <reason>"
+        },
+        {
+          "day": "2026-07-21",
+          "instance": "search-efa542d22-n69xl",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "search",
+          "start_minute": 1012,
+          "template": "settled ledger entry for tenant <uuid> (<int> rows, <bytes> bytes)"
+        },
+        {
+          "day": "2026-07-21",
+          "instance": "payments-7fffe84b3-h6vz7",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "payments",
+          "start_minute": 59,
+          "template": "refund <uuid> evicted from <ip> with status <status>"
+        },
+        {
+          "day": "2026-07-21",
+          "instance": "payments-84bff359f-89444",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "payments",
+          "start_minute": 1207,
+          "template": "reservation <uuid> retried for customer <uuid>"
+        },
+        {
+          "day": "2026-07-22",
+          "instance": "payments-9e4e9c23f-jrf4t",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "payments",
+          "start_minute": 936,
+          "template": "throttled refund <uuid>: <reason>"
+        },
+        {
+          "day": "2026-07-22",
+          "instance": "payments-9e4e9c23f-ps4kt",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "payments",
+          "start_minute": 934,
+          "template": "manifest <hex> throttled for order <uuid>, <money> USD"
+        },
+        {
+          "day": "2026-07-22",
+          "instance": "auth-b16d8d42f-9hbxq",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "auth",
+          "start_minute": 972,
+          "template": "upload <uuid> rolled back, <int> of <int> items, <money> USD"
+        },
+        {
+          "day": "2026-07-23",
+          "instance": "checkout-api-63172068a-nfblg",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "checkout-api",
+          "start_minute": 1055,
+          "template": "snapshot <uuid> rejected from <ip> with status <status>"
+        },
+        {
+          "day": "2026-07-23",
+          "instance": "search-136005cf2-8gdlr",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "search",
+          "start_minute": 540,
+          "template": "job <uuid> updated in <sec>s, <float> per second"
+        },
+        {
+          "day": "2026-07-23",
+          "instance": "checkout-api-63172068a-lnjvs",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "checkout-api",
+          "start_minute": 249,
+          "template": "manifest <uuid> deduplicated from <ip> with status <status>"
+        },
+        {
+          "day": "2026-07-24",
+          "instance": "checkout-api-da96d1d03-mvrch",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "checkout-api",
+          "start_minute": 603,
+          "template": "connection <uuid> reserved from <ip> with status <status>"
+        },
+        {
+          "day": "2026-07-24",
+          "instance": "search-136005cf2-kqf8n",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "search",
+          "start_minute": 8,
+          "template": "settled ledger entry for tenant <uuid> (<int> rows, <bytes> bytes)"
+        },
+        {
+          "day": "2026-07-24",
+          "instance": "inventory-9ac22bc57-q9j55",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "inventory",
+          "start_minute": 770,
+          "template": "reservation <hex> settled for order <uuid>, <money> USD"
+        },
+        {
+          "day": "2026-07-25",
+          "instance": "checkout-api-cf17969eb-xhbpv",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "checkout-api",
+          "start_minute": 450,
+          "template": "manifest <uuid> deduplicated from <ip> with status <status>"
+        },
+        {
+          "day": "2026-07-25",
+          "instance": "payments-038313001-655h9",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "payments",
+          "start_minute": 993,
+          "template": "dispatched session <path> (<bytes> bytes, <ms>ms)"
+        },
+        {
+          "day": "2026-07-25",
+          "instance": "checkout-api-cf17969eb-xhbpv",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "checkout-api",
+          "start_minute": 499,
+          "template": "manifest <uuid> deduplicated from <ip> with status <status>"
+        },
+        {
+          "day": "2026-07-26",
+          "instance": "notifier-7ffdb945a-sc2g9",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "notifier",
+          "start_minute": 508,
+          "template": "price list <uuid> queued in <ms>ms"
+        },
+        {
+          "day": "2026-07-26",
+          "instance": "recommendations-93bbb9386-pg8pf",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "recommendations",
+          "start_minute": 1431,
+          "template": "queued message <path> (<bytes> bytes, <ms>ms)"
+        },
+        {
+          "day": "2026-07-26",
+          "instance": "checkout-api-5148eefce-zt48s",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "checkout-api",
+          "start_minute": 1060,
+          "template": "index segment <hex> committed for order <uuid>, <money> USD"
+        },
+        {
+          "day": "2026-07-27",
+          "instance": "notifier-02abb602d-cqmf6",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "notifier",
+          "start_minute": 1176,
+          "template": "deduplicated token <uuid> on partition <int>, offset <int>"
+        },
+        {
+          "day": "2026-07-27",
+          "instance": "notifier-02abb602d-xvtqc",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "notifier",
+          "start_minute": 843,
+          "template": "ledger entry <sku> reserved, quantity <int>, warehouse <int>"
+        },
+        {
+          "day": "2026-07-27",
+          "instance": "payments-8760ec628-jgzq9",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "payments",
+          "start_minute": 1307,
+          "template": "refund <uuid> evicted from <ip> with status <status>"
+        },
+        {
+          "day": "2026-07-28",
+          "instance": "inventory-57bdbff82-9lpzr",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "inventory",
+          "start_minute": 48,
+          "template": "partition <uuid> committed after <int> attempts, <ms>ms elapsed"
+        },
+        {
+          "day": "2026-07-28",
+          "instance": "search-b2b88b7c8-gtkcc",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "search",
+          "start_minute": 249,
+          "template": "settled ledger entry for tenant <uuid> (<int> rows, <bytes> bytes)"
+        },
+        {
+          "day": "2026-07-28",
+          "instance": "checkout-api-d156aab58-xpk2g",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "checkout-api",
+          "start_minute": 590,
+          "template": "manifest <uuid> deduplicated from <ip> with status <status>"
+        },
+        {
+          "day": "2026-07-29",
+          "instance": "checkout-api-73375161f-cd8dx",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "checkout-api",
+          "start_minute": 312,
+          "template": "settled token for tenant <uuid> (<int> rows, <bytes> bytes)"
+        },
+        {
+          "day": "2026-07-29",
+          "instance": "inventory-66ca97568-wtcjq",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "inventory",
+          "start_minute": 1044,
+          "template": "reservation <hex> settled for order <uuid>, <money> USD"
+        },
+        {
+          "day": "2026-07-29",
+          "instance": "payments-bd493a445-cxwt9",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "payments",
+          "start_minute": 1280,
+          "template": "compacted message <path> (<bytes> bytes, <ms>ms)"
+        },
+        {
+          "day": "2026-07-30",
+          "instance": "checkout-api-6ea4e70ef-cjtgk",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "checkout-api",
+          "start_minute": 1212,
+          "template": "connection <uuid> reserved from <ip> with status <status>"
+        },
+        {
+          "day": "2026-07-30",
+          "instance": "auth-63ca7f2d2-4v5tm",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "auth",
+          "start_minute": 980,
+          "template": "upload <uuid> rolled back, <int> of <int> items, <money> USD"
+        },
+        {
+          "day": "2026-07-30",
+          "instance": "payments-8c6d26895-4hmv7",
+          "minutes": 5,
+          "records_per_minute": 400,
+          "service": "payments",
+          "start_minute": 1309,
+          "template": "settled payment <uuid>: <reason>"
+        }
+      ],
+      "storms": 90,
+      "template_shares": {
+        "quietest_half_of_inventory": 0.08868,
+        "top_1": 0.0756,
+        "top_10": 0.28478,
+        "top_100": 0.63525
+      },
+      "text_bytes": 2430859140,
+      "text_lines": 11610333,
+      "top_templates": [
+        {
+          "records": 858205,
+          "template": "declined token for tenant <uuid> (<int> rows, <bytes> bytes)"
+        },
+        {
+          "records": 526282,
+          "template": "updated invoice <int>, lag <int> messages"
+        },
+        {
+          "records": 400672,
+          "template": "tax rule <uuid> rebalanced in <sec>s, <float> per second"
+        },
+        {
+          "records": 270054,
+          "template": "price list <uuid> retried; next retry in <ms>ms"
+        },
+        {
+          "records": 256787,
+          "template": "retried cache entry <uuid> on partition <int>, offset <int>"
+        },
+        {
+          "records": 244283,
+          "template": "manifest <uuid> updated: <reason> (attempt <int>)"
+        },
+        {
+          "records": 186799,
+          "template": "advisory lock <uuid> authorised from <ip> with status <status>"
+        },
+        {
+          "records": 185601,
+          "template": "throttled snapshot <uuid> on partition <int>, offset <int>"
+        },
+        {
+          "records": 157598,
+          "template": "shipment <uuid> evicted in <ms>ms"
+        },
+        {
+          "records": 146412,
+          "template": "connection <uuid> rolled back in <sec>s, <float> per second"
+        },
+        {
+          "records": 141649,
+          "template": "snapshot <hex> throttled by <host> in <ms>ms"
+        },
+        {
+          "records": 125232,
+          "template": "reloaded quote <uuid>: <reason>"
+        },
+        {
+          "records": 119687,
+          "template": "connection <uuid> retried after <int> attempts, <ms>ms elapsed"
+        },
+        {
+          "records": 117093,
+          "template": "created ledger entry for tenant <uuid> (<int> rows, <bytes> bytes)"
+        },
+        {
+          "records": 115127,
+          "template": "settled tax rule for tenant <uuid> (<int> rows, <bytes> bytes)"
+        }
+      ]
+    },
+    "otlp_stream_format": "one 4-byte big-endian length, then that many bytes of an OTLP ExportLogsServiceRequest, repeated to the end of the file",
+    "parameters": {
+      "batch_bytes": 4194304,
+      "block_events": 262144,
+      "days": 30,
+      "diurnal_amplitude": 0.6,
+      "dominant_share": 0.4,
+      "error_rate": 0.02,
+      "events_per_day": 400000,
+      "format": "both",
+      "id_pool": 40000,
+      "instance_lifetime_hours": 6.0,
+      "instances_per_service": 12,
+      "malformed_rate": 0.05,
+      "overlong_max_bytes": 16384,
+      "peak_hour": 15.0,
+      "redeploys_per_day": 1.5,
+      "seed": 1729,
+      "service_zipf": 1.1,
+      "services": 10,
+      "stack_fraction": 0.35,
+      "start": "2026-07-01",
+      "storm_minutes": 5,
+      "storm_multiplier": 100.0,
+      "storm_rate_floor_per_min": 400,
+      "storm_repeat_fraction": 0.9,
+      "storms_per_day": 3.0,
+      "template_zipf": 1.1,
+      "templates": 1200,
+      "trace_fraction": 0.65,
+      "trace_lines_max": 8,
+      "trace_lines_min": 2,
+      "weekend_factor": 0.72
+    },
+    "synthetic": true,
+    "warnings": []
+  },
+  "load": {
+    "requests": 612,
+    "bytes_posted": 2480206775,
+    "seconds": 79.19
+  },
+  "store": {
+    "events": 11351504,
+    "blocks": 44,
+    "raw_bytes": 1455952962,
+    "stored_bytes": 427083495,
+    "db_bytes": 445452292,
+    "ratio": 3.409,
+    "templates": 41269,
+    "attr_keys": 0,
+    "global_dict": 575392,
+    "day_files": 30,
+    "dropped_records": 0
+  },
+  "measured": {
+    "template_count_note": "`--templates` is how many distinct message shapes the generator wrote. `store.templates` and `distributions.template.distinct` are how many the miner ended up with, and the second is much larger than the first. That is not a discrepancy: Drain splits a shape whose slot values differ in token count, and every malformed line is a shape of its own. The gap is a measurement of the miner against a known inventory, which is a thing this corpus can offer and a real corpus cannot.",
+    "span": {
+      "oldest": "2026-07-01T00:00:01.216Z",
+      "newest": "2026-07-30T23:59:59.870Z"
+    },
+    "distributions": {
+      "service": {
+        "distinct": 10,
+        "top": [
+          {
+            "key": "checkout-api",
+            "records": 4528078,
+            "share": 0.3989
+          },
+          {
+            "key": "payments",
+            "records": 2624981,
+            "share": 0.23125
+          },
+          {
+            "key": "inventory",
+            "records": 1223343,
+            "share": 0.10777
+          },
+          {
+            "key": "search",
+            "records": 779613,
+            "share": 0.06868
+          },
+          {
+            "key": "notifier",
+            "records": 575715,
+            "share": 0.05072
+          },
+          {
+            "key": "auth",
+            "records": 445374,
+            "share": 0.03923
+          },
+          {
+            "key": "shipping",
+            "records": 366579,
+            "share": 0.03229
+          },
+          {
+            "key": "recommendations",
+            "records": 310946,
+            "share": 0.02739
+          },
+          {
+            "key": "pricing",
+            "records": 267225,
+            "share": 0.02354
+          },
+          {
+            "key": "media-proxy",
+            "records": 229650,
+            "share": 0.02023
+          }
+        ],
+        "matched": 11351504
+      },
+      "severity": {
+        "distinct": 5,
+        "top": [
+          {
+            "key": "INFO",
+            "records": 7737432,
+            "share": 0.68162
+          },
+          {
+            "key": "WARN",
+            "records": 2577236,
+            "share": 0.22704
+          },
+          {
+            "key": "DEBUG",
+            "records": 682217,
+            "share": 0.0601
+          },
+          {
+            "key": "ERROR",
+            "records": 320477,
+            "share": 0.02823
+          },
+          {
+            "key": "FATAL",
+            "records": 34142,
+            "share": 0.00301
+          }
+        ],
+        "matched": 11351504
+      },
+      "template": {
+        "distinct": 36362,
+        "top": [
+          {
+            "key": "declined token <#> tenant <#> (<*> rows, <#> <#>",
+            "records": 809899,
+            "share": 0.07135
+          },
+          {
+            "key": "updated invoice <#> lag <#> <#>",
+            "records": 503013,
+            "share": 0.04431
+          },
+          {
+            "key": "tax rule <#> rebalanced in <#> <#> per second",
+            "records": 376004,
+            "share": 0.03312
+          },
+          {
+            "key": "price list <#> retried; next <#> in <#>",
+            "records": 254199,
+            "share": 0.02239
+          },
+          {
+            "key": "retried cache <#> <#> on partition <#> offset <#>",
+            "records": 239409,
+            "share": 0.02109
+          },
+          {
+            "key": "advisory lock <#> <#> from <#> with status <#>",
+            "records": 192187,
+            "share": 0.01693
+          },
+          {
+            "key": "throttled <#> <#> on partition <*>, offset <#>",
+            "records": 176332,
+            "share": 0.01553
+          },
+          {
+            "key": "manifest <#> updated: <#> <#> (attempt <*>)",
+            "records": 162735,
+            "share": 0.01434
+          },
+          {
+            "key": "shipment <#> evicted in <#>",
+            "records": 150628,
+            "share": 0.01327
+          },
+          {
+            "key": "snapshot <#> throttled by <#> in <#>",
+            "records": 135160,
+            "share": 0.01191
+          },
+          {
+            "key": "connection <#> rolled back in <#> <#> per second",
+            "records": 134949,
+            "share": 0.01189
+          },
+          {
+            "key": "(not templated)",
+            "records": 116260,
+            "share": 0.01024
+          },
+          {
+            "key": "connection <#> retried after <#> attempts, <#> <#>",
+            "records": 112368,
+            "share": 0.0099
+          },
+          {
+            "key": "created ledger entry <#> <#> <#> (<*> rows, <#> <#>",
+            "records": 111375,
+            "share": 0.00981
+          },
+          {
+            "key": "settled <#> <#> for tenant <#> <#> rows, <#> bytes)",
+            "records": 109032,
+            "share": 0.00961
+          }
+        ],
+        "matched": 11351504
+      },
+      "per_day": [
+        {
+          "day": "2026-07-01",
+          "records": 408309
+        },
+        {
+          "day": "2026-07-02",
+          "records": 408220
+        },
+        {
+          "day": "2026-07-03",
+          "records": 408351
+        },
+        {
+          "day": "2026-07-04",
+          "records": 296238
+        },
+        {
+          "day": "2026-07-05",
+          "records": 296276
+        },
+        {
+          "day": "2026-07-06",
+          "records": 408244
+        },
+        {
+          "day": "2026-07-07",
+          "records": 408143
+        },
+        {
+          "day": "2026-07-08",
+          "records": 408332
+        },
+        {
+          "day": "2026-07-09",
+          "records": 408288
+        },
+        {
+          "day": "2026-07-10",
+          "records": 408113
+        },
+        {
+          "day": "2026-07-11",
+          "records": 296226
+        },
+        {
+          "day": "2026-07-12",
+          "records": 296257
+        },
+        {
+          "day": "2026-07-13",
+          "records": 408343
+        },
+        {
+          "day": "2026-07-14",
+          "records": 408326
+        },
+        {
+          "day": "2026-07-15",
+          "records": 408242
+        },
+        {
+          "day": "2026-07-16",
+          "records": 408252
+        },
+        {
+          "day": "2026-07-17",
+          "records": 408303
+        },
+        {
+          "day": "2026-07-18",
+          "records": 296237
+        },
+        {
+          "day": "2026-07-19",
+          "records": 296142
+        },
+        {
+          "day": "2026-07-20",
+          "records": 408278
+        },
+        {
+          "day": "2026-07-21",
+          "records": 408267
+        },
+        {
+          "day": "2026-07-22",
+          "records": 408120
+        },
+        {
+          "day": "2026-07-23",
+          "records": 408241
+        },
+        {
+          "day": "2026-07-24",
+          "records": 408187
+        },
+        {
+          "day": "2026-07-25",
+          "records": 296250
+        },
+        {
+          "day": "2026-07-26",
+          "records": 296185
+        },
+        {
+          "day": "2026-07-27",
+          "records": 408342
+        },
+        {
+          "day": "2026-07-28",
+          "records": 408325
+        },
+        {
+          "day": "2026-07-29",
+          "records": 408240
+        },
+        {
+          "day": "2026-07-30",
+          "records": 408227
+        }
+      ],
+      "diurnal": {
+        "hours": 720,
+        "busiest_hour_records": 30649,
+        "quietest_hour_records": 4940,
+        "peak_to_trough": 6.204
+      }
+    },
+    "repeat_run_windows": [
+      {
+        "day": "2026-07-01",
+        "service": "notifier",
+        "start_minute": 1035,
+        "minutes": 5,
+        "storm_records_per_minute": 400,
+        "rows_read": 4493,
+        "longest_run": 58,
+        "runs": 181,
+        "rows_elided_by_those_runs": 1802,
+        "error": ""
+      },
+      {
+        "day": "2026-07-01",
+        "service": "checkout-api",
+        "start_minute": 175,
+        "minutes": 5,
+        "storm_records_per_minute": 400,
+        "rows_read": 2673,
+        "longest_run": 64,
+        "runs": 174,
+        "rows_elided_by_those_runs": 1802,
+        "error": ""
+      },
+      {
+        "day": "2026-07-01",
+        "service": "shipping",
+        "start_minute": 526,
+        "minutes": 5,
+        "storm_records_per_minute": 400,
+        "rows_read": 3623,
+        "longest_run": 40,
+        "runs": 186,
+        "rows_elided_by_those_runs": 1791,
+        "error": ""
+      },
+      {
+        "day": "2026-07-02",
+        "service": "pricing",
+        "start_minute": 1282,
+        "minutes": 5,
+        "storm_records_per_minute": 400,
+        "rows_read": 3548,
+        "longest_run": 43,
+        "runs": 175,
+        "rows_elided_by_those_runs": 1800,
+        "error": ""
+      }
+    ],
+    "trace_lookups": [
+      {
+        "trace_id": "0bad5b403c63dcac7567fd8bced1842c",
+        "records_declared": 7,
+        "records_returned": 7,
+        "matched": 7,
+        "blocks_decoded": 3,
+        "blocks_pruned": 41,
+        "first_result_ms": 112.7,
+        "elapsed_ms": 240.4,
+        "error": ""
+      },
+      {
+        "trace_id": "cf9a837057ec3e2ed23e8b9a488fd664",
+        "records_declared": 4,
+        "records_returned": 4,
+        "matched": 4,
+        "blocks_decoded": 1,
+        "blocks_pruned": 43,
+        "first_result_ms": 112.6,
+        "elapsed_ms": 120.9,
+        "error": ""
+      },
+      {
+        "trace_id": "1660d10935731af14377bcf9ee9a13b7",
+        "records_declared": 6,
+        "records_returned": 6,
+        "matched": 6,
+        "blocks_decoded": 1,
+        "blocks_pruned": 43,
+        "first_result_ms": 122.9,
+        "elapsed_ms": 132.3,
+        "error": ""
+      },
+      {
+        "trace_id": "aa535af285f28725f2fc3c66ba5cd8d3",
+        "records_declared": 8,
+        "records_returned": 8,
+        "matched": 8,
+        "blocks_decoded": 5,
+        "blocks_pruned": 39,
+        "first_result_ms": 117.4,
+        "elapsed_ms": 256.7,
+        "error": ""
+      },
+      {
+        "trace_id": "853fbb6326bc516042470a407a6d095b",
+        "records_declared": 3,
+        "records_returned": 3,
+        "matched": 3,
+        "blocks_decoded": 1,
+        "blocks_pruned": 43,
+        "first_result_ms": 117.5,
+        "elapsed_ms": 126.7,
+        "error": ""
+      }
+    ],
+    "text_path": {
+      "day": "2026-07-01",
+      "file": "bench/data/corpus30/text/20260701.log",
+      "events": 408309,
+      "records_declared_for_that_day": 408309,
+      "framing_agrees": true,
+      "raw_bytes": 96878542,
+      "stored_bytes": 20581587,
+      "ratio": 4.707,
+      "templates": 8903,
+      "day_files": 1,
+      "day_files_note": "one, and that is correct: ingest-file assigns its own timestamps one millisecond apart from a fixed base, so the text path cannot produce a multi-day store"
+    }
+  },
+  "repeat_ab": {
+    "question": "what do the byte-identical runs cost, or save, in the store?",
+    "method": "two corpora from the same seed drawing the same random numbers in the same order, differing only in whether a storm line repeats the line above it",
+    "with_repeat_runs": {
+      "events": 816529,
+      "blocks": 4,
+      "raw_bytes": 104706611,
+      "stored_bytes": 31094852,
+      "ratio": 3.367
+    },
+    "without_repeat_runs": {
+      "events": 816529,
+      "blocks": 4,
+      "raw_bytes": 104706714,
+      "stored_bytes": 31503727,
+      "ratio": 3.324
+    },
+    "raw_bytes_note": "the two raw totals differ by a few dozen bytes out of a hundred million: a repeated line reuses the body above it rather than the one drawn for it, and the two are not always the same length. The record counts are identical, which is the part the comparison depends on",
+    "stored_bytes_ratio": 1.0131
+  },
+  "gates": {
+    "record_count": {
+      "declared_by_manifest": 11351504,
+      "reported_by_store": 11351504,
+      "difference": 0,
+      "pass": true
+    },
+    "day_files": {
+      "required": 30,
+      "store_day_files": 30,
+      "days_with_records": 30,
+      "pass": true
+    },
+    "repeat_runs": {
+      "declared_runs": 16544,
+      "declared_rows_in_runs": 161637,
+      "declared_longest_run": 96,
+      "longest_run_read_back": 64,
+      "windows_sampled": 4,
+      "pass": true
+    },
+    "trace_lookup": {
+      "sampled": 5,
+      "returned_the_declared_line_count": 5,
+      "pass": true
+    },
+    "text_record_framing": {
+      "day": "2026-07-01",
+      "declared_by_manifest": 408309,
+      "reported_by_store": 408309,
+      "pass": true
+    }
+  }
+}

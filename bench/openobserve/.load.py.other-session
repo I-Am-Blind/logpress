@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Load a log file into an OpenObserve stream.
+
+The record built here carries exactly what `logpress ingest-file` stores for the
+same line and nothing more, so that a byte comparison is about the stores rather
+than about what they were told. That means:
+
+  - the same record folding (an indented line continues the one above it),
+  - the same severity rule (first level word in the first 80 characters),
+  - the same synthetic clock: base 1700000000000 ms, one millisecond a record,
+    which is `TS_BASE_NANOS`/`TS_STEP_NANOS` in crates/agent/src/mined.rs,
+  - the body verbatim, the file's own timestamps left inside it.
+
+`bench/signoz-baseline/load.py` is the same loader for the SigNoz side and the
+two agree line for line on folding, severity and the clock.
+
+Field names are OpenObserve's own, not invented for this: `_timestamp` is its
+timestamp column, `body` is in its `default_fts_keys` so it is full-text indexed
+without configuring anything, and `service_name` is in its
+`default_secondary_index_fields`. Both lists come from `GET /config` on the
+running node and are recorded in results/openobserve-storage.json.
+"""
+import argparse
+import base64
+import json
+import sys
+import time
+import urllib.error
+import urllib.request
+
+LEVELS = {
+    "TRACE": 1, "DEBUG": 5, "INFO": 9, "WARN": 13, "WARNING": 13,
+    "ERROR": 17, "FATAL": 21, "CRITICAL": 21,
+}
+
+
+def records(path):
+    """Yield folded records: an indented line continues the one above it."""
+    cur = None
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            line = line.rstrip("\n")
+            if cur is not None and line[:1] in (" ", "\t"):
+                cur += "\n" + line
+                continue
+            if cur is not None:
+                yield cur
+            cur = line
+    if cur is not None:
+        yield cur
+
+
+def severity(body):
+    head = body[:80]
+    for name, num in LEVELS.items():
+        if name in head:
+            return name, num
+    return "INFO", 9
+
+
+def post(url, auth, lines, retries=5):
+    data = ("\n".join(lines) + "\n").encode()
+    for attempt in range(retries):
+        req = urllib.request.Request(url, data=data, method="POST")
+        req.add_header("Authorization", "Basic " + auth)
+        req.add_header("Content-Type", "application/json")
+        try:
+            body = urllib.request.urlopen(req, timeout=600).read()
+            out = json.loads(body)
+            failed = 0
+            for st in out.get("status", []):
+                failed += st.get("failed", 0)
+            if failed:
+                sys.exit("ingest rejected %d records: %s" % (failed, body[:500]))
+            return
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode()[:500]
+            if attempt == retries - 1:
+                sys.exit("ingest failed: %s %s" % (e.code, detail))
+            time.sleep(1 + attempt)
+        except urllib.error.URLError as e:
+            if attempt == retries - 1:
+                sys.exit("ingest failed: %s" % e)
+            time.sleep(1 + attempt)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("file")
+    ap.add_argument("--stream", required=True)
+    ap.add_argument("--service", default="corpus")
+    ap.add_argument("--org", default="default")
+    ap.add_argument("--url", default="http://127.0.0.1:35080")
+    ap.add_argument("--user", default="bench@logpress.local")
+    ap.add_argument("--password", default="Benchmark#2026")
+    ap.add_argument("--base-ts", type=int, default=1700000000000,
+                    help="milliseconds; matches TS_BASE_NANOS in mined.rs")
+    ap.add_argument("--batch", type=int, default=20000)
+    ap.add_argument("--limit", type=int, default=0,
+                    help="stop after this many records, 0 for all")
+    ap.add_argument("--no-severity-text", action="store_true",
+                    help="omit severity_text, which logpress derives and does "
+                         "not store; sizes what carrying it costs")
+    a = ap.parse_args()
+
+    auth = base64.b64encode(("%s:%s" % (a.user, a.password)).encode()).decode()
+    url = "%s/api/%s/%s/_multi" % (a.url, a.org, a.stream)
+
+    buf, n, raw = [], 0, 0
+    ms = a.base_ts
+    t0 = time.time()
+    for body in records(a.file):
+        ms += 1
+        text, num = severity(body)
+        rec = {
+            "_timestamp": ms * 1000,
+            "body": body,
+            "severity_number": num,
+            "service_name": a.service,
+        }
+        if not a.no_severity_text:
+            rec["severity_text"] = text
+        buf.append(json.dumps(rec))
+        n += 1
+        raw += len(body.encode()) + 1
+        if len(buf) >= a.batch:
+            post(url, auth, buf)
+            buf = []
+        if a.limit and n >= a.limit:
+            break
+    if buf:
+        post(url, auth, buf)
+
+    print(json.dumps({
+        "stream": a.stream,
+        "records": n,
+        "raw_bytes": raw,
+        "wall_seconds": round(time.time() - t0, 2),
+        "records_per_sec": round(n / max(time.time() - t0, 1e-9)),
+    }))
+
+
+if __name__ == "__main__":
+    main()

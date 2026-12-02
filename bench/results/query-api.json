@@ -1,0 +1,228 @@
+{
+  "question": "Can the query API be a network service without changing what a query answers, and without becoming the hole in a project that had no authentication anywhere?",
+  "answer": "Yes. Over twelve query shapes the NDJSON body is byte-for-byte what `logpress query --json` prints on stdout, including the trailing `_summary` line, with the two timing fields inside `_summary` -- `elapsed_ms` and `first_result_ms` -- the only bytes that differ, because they are how long a particular run took and two processes cannot agree on them. The stream is chunked and genuinely incremental: time to the first byte was 3.270 ms against the CLI's own `first_result_ms` of 2.891 ms for the same query, a difference of 0.379 ms, while the last byte arrived at 120.5 ms. A client that hangs up stops the scan after 1 of 48 blocks. Binding a `tcp:` endpoint with no `query.auth_token_file` is refused before the socket is opened, and the error names the key. Missing, wrong, truncated, over-long and wrong-scheme credentials all get 401 and read zero blocks, because the check happens before the request body is read and before the store is opened at all.",
+  "date": "2026-08-21",
+  "machine": "darwin 25.5.0, arm64",
+  "method": "Every number here comes from the gates themselves, in `crates/agent/src/query_http/tests.rs`, run with LOGPRESS_QUERY_API_REPORT set to a directory. The store is built by `ingest-file` from two services of 12,000 lines each at 500 events per block, which fixes the timestamps and makes the corpus reproducible. The server runs over a `memory:` endpoint, so no port is bound and no socket file is written. The comparison side is the shipped binary, spawned once per shape with every LOGPRESS_* variable removed and a working directory holding no logpress.toml, so both sides run on the same defaults. Time to first byte is measured from the last byte of the request to the first byte of the response; the CLI's first_result_ms comes from the QUERYSTATS line it already emits for bench/query/measure.py. Both sides are warmed once and the best of three taken, because a cold page cache is a property of the machine and not of either server.",
+  "gates": {
+    "byte_identity": "12 of 12 shapes identical",
+    "network_bind_without_credential": "refused; the error names query.auth_token_file",
+    "bad_credentials": "6 of 6 cases 401 with zero blocks read",
+    "time_to_first_byte": "within 0.379 ms of the CLI's first_result_ms (gate: 5 ms)",
+    "early_stop_on_hangup": "1 of 48 blocks decoded",
+    "max_blocks_scanned": "422 naming the key and its value"
+  },
+  "measured": {
+    "byte_identity": {
+      "shapes": [
+        {
+          "api": "GET /v1/query?since=2023-11-14T00:00:00Z",
+          "blocks_decoded": 1,
+          "bytes": 14727,
+          "cli": "logpress query --json --since 2023-11-14T00:00:00Z",
+          "identical": true,
+          "rows": 100,
+          "shape": "everything",
+          "summary_line": false
+        },
+        {
+          "api": "GET /v1/query?since=2023-11-14T00:00:00Z&contains=handled%20task%2042%20",
+          "blocks_decoded": 48,
+          "bytes": 296,
+          "cli": "logpress query --json --since 2023-11-14T00:00:00Z --contains handled task 42 ",
+          "identical": true,
+          "rows": 2,
+          "shape": "contains",
+          "summary_line": false
+        },
+        {
+          "api": "GET /v1/query?since=2023-11-14T00:00:00Z&min_severity=17",
+          "blocks_decoded": 13,
+          "bytes": 15066,
+          "cli": "logpress query --json --since 2023-11-14T00:00:00Z --min-severity 17",
+          "identical": true,
+          "rows": 100,
+          "shape": "min_severity",
+          "summary_line": false
+        },
+        {
+          "api": "GET /v1/query?since=2023-11-14T00:00:00Z&service=checkout&limit=40",
+          "blocks_decoded": 1,
+          "bytes": 5880,
+          "cli": "logpress query --json --since 2023-11-14T00:00:00Z --service checkout --limit 40",
+          "identical": true,
+          "rows": 40,
+          "shape": "service",
+          "summary_line": false
+        },
+        {
+          "api": "GET /v1/query?since=2023-11-14T00:00:00Z&limit=7",
+          "blocks_decoded": 1,
+          "bytes": 1020,
+          "cli": "logpress query --json --since 2023-11-14T00:00:00Z --limit 7",
+          "identical": true,
+          "rows": 7,
+          "shape": "limit",
+          "summary_line": false
+        },
+        {
+          "api": "GET /v1/query?since=2023-11-14T00:00:00Z&order=desc&limit=25",
+          "blocks_decoded": 1,
+          "bytes": 3760,
+          "cli": "logpress query --json --since 2023-11-14T00:00:00Z --order desc --limit 25",
+          "identical": true,
+          "rows": 25,
+          "shape": "newest_first",
+          "summary_line": false
+        },
+        {
+          "api": "GET /v1/query?since=2023-11-14T22:13:22Z&until=2023-11-14T22:13:24Z",
+          "blocks_decoded": 10,
+          "bytes": 14940,
+          "cli": "logpress query --json --since 2023-11-14T22:13:22Z --until 2023-11-14T22:13:24Z",
+          "identical": true,
+          "rows": 100,
+          "shape": "window",
+          "summary_line": false
+        },
+        {
+          "api": "GET /v1/query?since=2023-11-14T00:00:00Z&host=no-such-host",
+          "blocks_decoded": 48,
+          "bytes": 0,
+          "cli": "logpress query --json --since 2023-11-14T00:00:00Z --host no-such-host",
+          "identical": true,
+          "rows": 0,
+          "shape": "host_matches_nothing",
+          "summary_line": false
+        },
+        {
+          "api": "GET /v1/query?since=2023-11-14T00:00:00Z&trace_id=00000000000000000000000000000001",
+          "blocks_decoded": 0,
+          "bytes": 0,
+          "cli": "logpress query --json --since 2023-11-14T00:00:00Z --trace-id 00000000000000000000000000000001",
+          "identical": true,
+          "rows": 0,
+          "shape": "trace_id_matches_nothing",
+          "summary_line": false
+        },
+        {
+          "api": "GET /v1/query?since=2023-11-14T00:00:00Z&histogram=1s&limit=5",
+          "blocks_decoded": 48,
+          "bytes": 1459,
+          "cli": "logpress query --json --since 2023-11-14T00:00:00Z --histogram 1s --limit 5",
+          "identical": true,
+          "rows": 5,
+          "shape": "histogram",
+          "summary_line": true
+        },
+        {
+          "api": "GET /v1/query?since=2023-11-14T00:00:00Z&group_by=severity&limit=5",
+          "blocks_decoded": 48,
+          "bytes": 981,
+          "cli": "logpress query --json --since 2023-11-14T00:00:00Z --group-by severity --limit 5",
+          "identical": true,
+          "rows": 5,
+          "shape": "group_by_severity",
+          "summary_line": true
+        },
+        {
+          "api": "GET /v1/query?since=2023-11-14T00:00:00Z&contains=in%207.&histogram=5s&group_by=template&limit=3",
+          "blocks_decoded": 48,
+          "bytes": 1179,
+          "cli": "logpress query --json --since 2023-11-14T00:00:00Z --contains in 7. --histogram 5s --group-by template --limit 3",
+          "identical": true,
+          "rows": 3,
+          "shape": "contains_histogram_and_templates",
+          "summary_line": true
+        }
+      ]
+    },
+    "time_to_first_byte": {
+      "api_time_to_first_byte_ms": 3.27,
+      "api_time_to_last_byte_ms": 120.484,
+      "cli_first_result_ms": 2.891,
+      "difference_ms": 0.379,
+      "gate_ms": 5.0,
+      "query": "GET /v1/query?since=2023-11-14T00:00:00Z&limit=1000000",
+      "runs": 3
+    },
+    "auth": {
+      "bind_refusal": {
+        "endpoint": "tcp:127.0.0.1:0",
+        "with_auth_token_file": {
+          "bound": true,
+          "listening_on": "tcp:127.0.0.1:60785"
+        },
+        "without_auth_token_file": {
+          "bound": false,
+          "error": "refusing to serve the query API on tcp:127.0.0.1:0: a query returns every stored log line, and this endpoint is reachable from other machines with no credential. Set query.auth_token_file to a file holding a bearer token, or leave query.listen on a unix socket."
+        }
+      },
+      "request_rejection": {
+        "accepted": {
+          "case": "correct",
+          "rows": 1,
+          "status": 200
+        },
+        "refused": [
+          {
+            "blocks_read": 0,
+            "case": "missing",
+            "status": 401
+          },
+          {
+            "blocks_read": 0,
+            "case": "wrong",
+            "status": 401
+          },
+          {
+            "blocks_read": 0,
+            "case": "truncated",
+            "status": 401
+          },
+          {
+            "blocks_read": 0,
+            "case": "one_byte_over",
+            "status": 401
+          },
+          {
+            "blocks_read": 0,
+            "case": "empty",
+            "status": 401
+          },
+          {
+            "blocks_read": 0,
+            "case": "wrong_scheme",
+            "status": 401
+          }
+        ]
+      }
+    },
+    "limits": {
+      "max_blocks_scanned": {
+        "blocks_in_store": 48,
+        "max_blocks_scanned": 4,
+        "narrow_query": {
+          "blocks_decoded": 2,
+          "status": 200
+        },
+        "wide_query": {
+          "blocks_read": 0,
+          "message": "this query covers 48 blocks and query.max_blocks_scanned is 4; narrow the range with since and until, or raise query.max_blocks_scanned",
+          "status": 422
+        }
+      },
+      "client_hangup": {
+        "blocks_decoded_after_hangup": 1,
+        "blocks_in_store": 48,
+        "bytes_read_by_client": 2048,
+        "rows_emitted_after_hangup": 467
+      }
+    }
+  },
+  "notes": [
+    "The `_summary` line is emitted exactly when the CLI emits one: only when a histogram or a group-by actually matched something. `--json` on its own stays one row per line and nothing else, and the API keeps that promise rather than improving on it.",
+    "`elapsed_ms` and `first_result_ms` are excluded from the byte comparison and nothing else is. Every count, every bucket, every group and their order are compared exactly, as is every row.",
+    "The API compresses nothing and carries no TLS. Put a reverse proxy in front of it; see SECURITY.md."
+  ]
+}

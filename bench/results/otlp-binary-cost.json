@@ -1,0 +1,156 @@
+{
+  "question": "What does an OTLP receiver cost the binary, and is hand-rolling the protobuf worth it?",
+  "answer": "OTLP/HTTP with prost costs 94,880 bytes (1.4%). Hand-rolling the protobuf decoder would save only 42,736 of those bytes -- 0.6% of the binary -- so the plan's recommendation to hand-roll is OVERTURNED and prost + opentelemetry-proto is adopted. gRPC costs a further 328,512 bytes, 3.5x the entire HTTP path, and is therefore feature-gated rather than default.",
+  "date": "2026-08-19",
+  "machine": "darwin 25.5.0, arm64",
+  "build": "cargo build --release, opt-level 3, lto thin, codegen-units 1, panic unwind, unstripped",
+  "method": "Throwaway binaries that link the candidate stacks and do nothing else. Each variant adds a selftest that touches the linked types so the linker cannot discard them -- a dependency that is declared but never referenced costs zero bytes and would have measured a fake win. Sizes are unstripped, matching bench/results/binary-size.json. Between variants the tree was restored from a saved copy and re-measured against the baseline figure to prove the restore was clean.",
+  "baseline_bytes": 6695376,
+  "baseline_packages": 128,
+  "baseline_note": "bench/results/binary-size.json records 6,335,632 for the same build. The 359,744-byte difference is tikv-jemallocator, added afterwards by the memory work (bench/results/memory.json: 3.5x less RSS at -1.3% throughput). The two files are consistent; this one is simply later.",
+  "variants": [
+    {
+      "name": "A: otlp-http, hand-rolled protobuf",
+      "links": [
+        "httparse 1",
+        "flate2 1 (default-features=false, rust_backend)"
+      ],
+      "bytes": 6747520,
+      "delta_baseline": 52144,
+      "delta_previous": 52144,
+      "packages": 134,
+      "delta_packages": 6,
+      "note": "rust_backend rather than zlib so no C toolchain enters the build. flate2 is required, not optional: the OTel Collector's otlphttp exporter defaults to gzip, so a receiver without it fails against a stock Collector."
+    },
+    {
+      "name": "B: otlp-http, prost",
+      "links": [
+        "A",
+        "prost 0.14",
+        "opentelemetry-proto 0.32 (logs, gen-tonic-messages)"
+      ],
+      "bytes": 6790256,
+      "delta_baseline": 94880,
+      "delta_previous": 42736,
+      "packages": 150,
+      "delta_packages": 16,
+      "note": "gen-tonic-messages generates the message types only, no service stub. 2,671 bytes per package added -- the generated OTLP message set is mostly derive output over small structs, which is why it costs so little."
+    },
+    {
+      "name": "C: otlp-grpc",
+      "links": [
+        "B",
+        "tonic 0.14 (router, server, codegen, transport)",
+        "opentelemetry-proto 0.32 (logs, gen-tonic)"
+      ],
+      "bytes": 7118768,
+      "delta_baseline": 423392,
+      "delta_previous": 328512,
+      "packages": 178,
+      "delta_packages": 28,
+      "note": "gen-tonic rather than gen-tonic-messages, which is what generates logs_service_server. Pulls h2, tower, hyper and the HTTP/2 stack: 11,733 bytes per package, 4.4x B's rate."
+    },
+    {
+      "name": "D: otlp traces, message set only",
+      "links": [
+        "C",
+        "opentelemetry-proto 0.32 (+ trace)"
+      ],
+      "bytes": 8517552,
+      "delta_baseline": 19040,
+      "delta_previous": 18912,
+      "packages": 178,
+      "delta_packages": 0,
+      "note": "Measured against a 2026-08-21 HEAD of 8,498,512 bytes, not against variant C's tree -- 1.8 MB of unrelated work landed in between, so only the delta is comparable, which is what this column is for. `delta_previous` is against a control build that carries the same reachability probe with the `trace` feature off (8,498,640), so it prices the trace message set alone and not the probe. Zero new packages: `trace` turns on features of opentelemetry and opentelemetry_sdk that `logs` had already pulled in."
+    },
+    {
+      "name": "E: otlp metrics, message set only",
+      "links": [
+        "D",
+        "opentelemetry-proto 0.32 (+ metrics)"
+      ],
+      "bytes": 9565296,
+      "delta_baseline": 40272,
+      "delta_previous": 37760,
+      "packages": 166,
+      "delta_packages": 0,
+      "note": "Measured against a 2026-08-21 HEAD, not against variant D's tree -- a megabyte of unrelated work landed in between, so only the delta is comparable, which is what this column is for. `delta_baseline` is against that HEAD (9,525,024); `delta_previous` is against a control carrying the same reachability probe with the `metrics` feature off (9,527,536), so it prices the metrics message set alone and not the probe. The probe encodes and decodes an ExportMetricsServiceRequest so the linker cannot discard the generated types. Zero new packages, for the same reason `trace` added none."
+    }
+  ],
+  "decisions": [
+    {
+      "decision": "Use prost + opentelemetry-proto. Do not hand-roll the protobuf decoder.",
+      "overturns": "The approved plan recommended hand-rolling, reasoning that OTLP logs is a small stable message set and that crates/codec/src/varint.rs already provides protobuf's varint primitives. Both remain true. The plan was wrong about the price: it assumed prost would cost enough to justify the correctness risk, and it costs 42,736 bytes.",
+      "why": "0.6% of the binary is not worth owning a decoder for attacker-supplied protobuf. The risk is asymmetric -- a hand-rolled decoder's failure mode is a parsing bug on untrusted input, and SECURITY.md's position is already 'no authentication, trusted network', so the receiver has no second line of defence. prost is also generated from the same .proto the Collector encodes against, which removes the version-drift class of bug that the SDK/agent split already taught this repo once."
+    },
+    {
+      "decision": "OTLP/HTTP is built by default.",
+      "why": "94,880 bytes is 16.7% of the 566,976 the size campaign recovered, spent on what is now the product's entire adoption path. A single binary that speaks OTLP with no feature flags is the pitch; making users rebuild to get it would undo the thing being sold."
+    },
+    {
+      "decision": "OTLP/gRPC is feature-gated behind --features otlp-grpc.",
+      "why": "328,512 bytes -- 4.9% of the binary and 3.5x the HTTP path -- for a transport whose payload is byte-identical to the HTTP one. Users who need gRPC can build for it or put a Collector in front; users who do not should not carry an HTTP/2 stack. The user's standing decision that separate compiled binaries per use case are acceptable is what makes this cheap to offer."
+    },
+    {
+      "decision": "OTLP/gRPC ships by default rather than behind a feature flag, reversing the earlier call.",
+      "why": "The earlier decision gated it at +328,512 bytes for a byte-identical payload. What that reasoning missed is that gRPC is the OTel Collector's own default receiver protocol and one of the three stock JS exporters, so the cost of not having it is a pipeline that cannot reach us at all. Reversed on the author's instruction that binary size is not the binding constraint."
+    },
+    {
+      "decision": "OTLP/JSON ships, decoded by hand-mapping serde_json rather than a derive.",
+      "why": "`@opentelemetry/exporter-logs-otlp-http` sends JSON and is the package every Node guide names. serde_json already ships and is the part facing untrusted input; only the field mapping is written here, because OTLP/JSON encodes 64-bit ints as strings OR numbers, encodes traceId and spanId as hex rather than base64, and uses lowerCamelCase names. A derive gets the first of those wrong and every record lands on the epoch."
+    }
+  ],
+  "history": {
+    "commit": "26e18e7",
+    "what": "removed hyper, hyper-util, http-body-util, bytes, http, prost and opentelemetry-proto -- 32 lockfile packages -- declared ahead of code that was never written, with no size number recorded",
+    "relevance": "this measurement is what that commit should have had. Variant B restores a subset of exactly those packages, now with a number and a receiver to justify them."
+  },
+  "measurement_errors_corrected": [
+    "tonic 0.14 has no `prost` feature (available: _tls-any, channel, codegen, default, deflate, gzip, router, server, tls-*, transport, zstd). The first variant C build failed and the harness printed the stale variant B size as C's -- 6,790,256, +0 over B. That number is wrong and must not be quoted.",
+    "opentelemetry-proto's `gen-tonic-messages` generates messages but no service; the service stub needs `gen-tonic`. The second variant C attempt failed to compile for this reason, and would have understated gRPC's cost had it linked.",
+    "The baseline package count was typed into a progress echo as 145 from memory rather than measured. It is 128. No conclusion depended on it, but the printed line was wrong."
+  ],
+  "shipped": {
+    "what": "the complete OTLP receiver as landed: HTTP/1.1 + protobuf + JSON + gzip + chunked, and gRPC over HTTP/2. otlp.rs, otlp_http.rs, otlp_grpc.rs, config, and three server arms in run().",
+    "bytes": 8405872,
+    "stripped_bytes": 6075832,
+    "delta_baseline": 1710496,
+    "delta_baseline_percent": 25.55,
+    "of_which_dependencies": 94880,
+    "of_which_receiver_code": 114416,
+    "note": "O1 measured dependency cost only, which is what the gate asked for and what the hand-roll-or-prost decision turned on. The feature as shipped is 1,710,496 bytes -- 25.5% -- because it is three transports of real code, not only linked crates. The size gate was subsequently retired by the author's decision: a megabyte of binary is not a real constraint, and being unreachable from a pipeline that already exists is. The measurements stay because they are still the honest record of what each piece cost."
+  },
+  "shipped_traces": {
+    "what": "the traces receiver as landed: POST /v1/traces over protobuf and JSON, the gRPC TraceService alongside LogsService, crates/agent/src/otlp/spans.rs turning each span into one templated event, the span-id renumbering table, and the export-time id derivation.",
+    "bytes": 8646496,
+    "stripped_bytes": 7502072,
+    "baseline_bytes": 8498512,
+    "baseline_stripped_bytes": 7369712,
+    "delta_baseline": 147984,
+    "delta_baseline_percent": 1.74,
+    "of_which_dependencies": 18912,
+    "of_which_receiver_code": 129072,
+    "packages": 178,
+    "delta_packages": 0,
+    "date": "2026-08-21",
+    "note": "The message set is 13% of what the feature costs; the rest is the converter, the renumbering table, the two decoders, the export path and the two service arms. That ratio is the reverse of the logs receiver's first measurement, where the dependency was the question -- adding a second signal to an OTLP receiver that already exists is mostly code, because the transports, the queue and the durability handshake are already there. Storage is measured separately in bench/results/span-as-events.json."
+  },
+  "shipped_metrics": {
+    "what": "the metrics receiver as landed: POST /v1/metrics over protobuf and JSON, the gRPC MetricsService alongside LogsService and TraceService, crates/agent/src/otlp/metrics.rs turning each data point into one templated event, series-major ordering within a request, and the export path back to OTLP.",
+    "bytes": 9703776,
+    "stripped_bytes": 8480336,
+    "baseline_bytes": 9525024,
+    "baseline_stripped_bytes": 8315024,
+    "delta_baseline": 178752,
+    "delta_baseline_percent": 1.88,
+    "delta_baseline_stripped": 165312,
+    "delta_baseline_stripped_percent": 1.99,
+    "of_which_dependencies": 37760,
+    "of_which_receiver_code": 140992,
+    "packages": 166,
+    "delta_packages": 0,
+    "date": "2026-08-21",
+    "method": "Both binaries built from ONE snapshot of the tree, copied twice in the same instant, differing only in this feature. Three other agents were editing the tree while this was measured; a control built even minutes earlier is not a control. bench/results/metrics-ingest.json records what a stale one cost.",
+    "note": "The message set is 21% of what the feature costs -- five instruments, their data points, exemplars and the service stub -- and the rest is the two decoders, the converter, the export path, the series ordering and the three service arms. Same shape as the traces row: adding a signal to a receiver that already exists is mostly code, because the transports, the queue and the durability handshake are already there. Storage is measured separately in bench/results/metrics-ingest.json, which publishes VictoriaMetrics' 1.852 bytes per point beside every figure of ours because we do not beat it."
+  }
+}

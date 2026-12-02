@@ -1,0 +1,82 @@
+{
+  "question": "Can the pure per-record analysis run on worker threads without moving a stored byte, and what is it worth?",
+  "answer": "Yes. Parallel prepare alone is 1.53x on Spark and 1.76x on Thunderbird. Cumulative with the word fingerprint: 1.54x and 4.66x. Every digest unchanged.",
+  "date": "2026-08-24",
+  "machine": "darwin 25.5.0, arm64, 8 performance + 4 efficiency cores, 24 GB, quiet",
+  "NOT_A_PUBLISHED_NUMBER": "macOS. The Linux campaign re-takes the absolute rates. The byte identity is machine-independent by construction; the ratios are not.",
+  "what_it_is": {
+    "mechanism": "`ingest-file` reads PREPARE_BATCH (16,384) records, hands contiguous slices to `std::thread::scope` workers that each run `prepare`, then pushes the results strictly in file order.",
+    "why_it_cannot_move_a_byte": "`prepare` is pure -- `Prepared::new` reads no builder, no miner and no clock, and its doc comment has said so since ae88551 hoisted it out of `push` for exactly this. Order is preserved by construction rather than restored by sorting: each worker owns a contiguous output slice and writes only into it, so slot i holds record i whatever order the threads finish in. The miner therefore still sees the file order, and the miner's order is what decides template ids.",
+    "batch_size": "16,384 is roughly 55 ms of Spark against well under a millisecond of thread spawn, and holds a few megabytes rather than the file. Below PARALLEL_FLOOR (512) a batch is prepared on the calling thread, because the last batch of a file is usually short.",
+    "threads": "`[ingest] threads`, the same setting the parallel seal uses. 0 resolves to the machine's parallelism."
+  },
+  "byte_identity": {
+    "method": "bench/ingest-parallel/digest.py. Fresh directory per run. NO --service flag, so the `corpus` default applies.",
+    "spark": "8081e6618920d0d71076951ac01918f7721c450c6c1f6db1c8af52c9665925d1, 24,257,056 bytes, 62 blocks, 416 templates.",
+    "thunderbird": "f2472168d93aaaede131bb83de77ab9b459dbd68186037fa6e7e5e439cd0c6fb, 69,029,003 bytes, 64 blocks, 11,800 templates.",
+    "note": "Identical on every run of every A/B in this file and in drain-fingerprint.json, across three binaries. These are the baselines ingest-parallel.json recorded before any of this work."
+  },
+  "ab_cumulative": {
+    "what": "base is c035f5b -- the phase counters, neither optimisation. new is both the word fingerprint and parallel prepare.",
+    "schedule": "base, new, new, base, mirrored, since this machine drifts ~12% over an afternoon.",
+    "spark": {
+      "base_s": [
+        51.7,
+        52.3
+      ],
+      "new_s": [
+        34.3,
+        33.3
+      ],
+      "speedup": 1.54
+    },
+    "thunderbird": {
+      "base_s": [
+        318.3,
+        315.7
+      ],
+      "new_s": [
+        68.1,
+        67.9
+      ],
+      "speedup": 4.66,
+      "rec_s_before": 51716,
+      "rec_s_after": 243465
+    }
+  },
+  "what_this_does_not_tell_you": [
+    "IT DOES NOT COVER THE LIVE OTLP WRITER, which is the path a deployment runs. That path enters the builder through `BlockBuilder::push`, which computes TextFacts inline on the calling thread -- computing inside the ordered function is exactly what makes it unparallelisable. Every ingest figure in bench/ comes from `ingest-file`, so the campaign measures the path that got faster. Closing that gap is a hoist at a second call site, not a second implementation: the analysis is already shared, since both entry points compute the same `TextFacts::of` and both land in `push_analysed`.",
+    "Nothing on Linux or x86_64.",
+    "Nothing about a machine with fewer cores. The batch is split `threads` ways and `threads` defaults to the machine's parallelism; a 2-core host gets proportionally less.",
+    "Nothing about memory. A batch holds 16,384 records and their facts at once, which is a few MB, but it was not measured and the campaign's RSS pass should cover it."
+  ],
+  "ab_isolated": {
+    "what": "base is 44a45e5 -- the word fingerprint, sequential prepare. new is the same tree plus parallel prepare, so the only difference between the binaries is where `prepare` runs.",
+    "schedule": "base, new, new, base, mirrored.",
+    "spark": {
+      "base_s": [
+        50.7,
+        51.1
+      ],
+      "new_s": [
+        33.1,
+        33.4
+      ],
+      "speedup": 1.53,
+      "within_arm_spread_pct": 0.9
+    },
+    "thunderbird": {
+      "base_s": [
+        119.5,
+        119.8
+      ],
+      "new_s": [
+        68.1,
+        67.9
+      ],
+      "speedup": 1.76,
+      "within_arm_spread_pct": 0.3
+    },
+    "reading": "1.53x and 1.76x, against within-arm spreads under 1%. Both resolved with room to spare. `prepare` is 52.9% of a Spark run and 26.8% of a Thunderbird one, so Amdahl caps these at 2.12x and 1.37x on 12 cores -- Spark lands under its ceiling as expected, and Thunderbird lands ABOVE its 1.37x, because the fingerprint had already removed most of the mining that the 26.8% was measured against. The phase shares move as each phase is optimised; they are a snapshot, not constants."
+  }
+}

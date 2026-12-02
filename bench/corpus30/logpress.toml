@@ -1,0 +1,29 @@
+# Store settings for the corpus30 benchmark store.
+#
+# Two of these are load-bearing and the rest are the shipped defaults written
+# out explicitly, so a future change to a default cannot quietly change what a
+# published number was measured on.
+#
+# Everything else -- data directory, socket, listen addresses -- comes from the
+# command line, because the same config has to serve the main store and the
+# small A/B stores beside it.
+
+[storage]
+# The block size the day-file arithmetic assumes: a day has to hold more
+# records than a block, or a block can span a whole day without starting
+# inside it, leaving fewer day files than the corpus has days.
+block_events = 262144
+block_max_age_ms = 5000
+zstd_level = 7
+
+[ingest]
+fsync_interval_ms = 100
+
+[retention]
+# OFF, and this one matters: the corpus is dated in the past, so the 30-day
+# default would delete most of it during the load.
+max_age_days = 0
+
+[compaction]
+enabled = true
+check_interval_secs = 300

@@ -1,0 +1,142 @@
+{
+  "question": "How much of a histogram query is spent on rows it will never show?",
+  "answer": "Most of it, and none of it where the plan said. Three things were paying for rows nobody looks at: the variable strings of every template group, a B-tree insert and a 24-byte description per counted row, and -- the surprise -- two clock reads per row taken to measure a predicate that, on a query with no filter, does not exist. Removing all three takes all_events_histogram_1m from 181 ms to 62.6 ms and peak resident memory from 890 MB to 426 MB, with every bucket count identical across 142 query shapes on two stores.",
+  "date": "2026-08-21",
+  "machine": "darwin 25.5.0, arm64",
+  "status": "COMPLETE. The decoder half landed in 9083068; this is the query half.",
+  "corpus": {
+    "path": "bench/data/lh2_Spark/Spark/Spark_full.log",
+    "lines": 3000000,
+    "events": 3000000,
+    "blocks": 12,
+    "stored_bytes": 4571354,
+    "templates": 382,
+    "timestamps": "ingest-file stamps +1 ms per record, so the store spans 50 minutes and is strictly monotonic"
+  },
+  "harness": {
+    "method": "Two release binaries over one store, alternating run by run, seven pairs, median of each. Alternating rather than one binary then the other: this machine was shared with other builds throughout, and a script that finishes one side before starting the other measures the load as much as the change.",
+    "before": "commit 903e368, working tree clean.",
+    "after": "903e368 plus this change and nothing else, built in a separate checkout so that concurrent in-flight edits to other files were not in the binary.",
+    "peak_rss": "/usr/bin/time -l, median of three."
+  },
+  "landed_now": [
+    "The query layer buckets from `DecodedBlock.counted` and `DecodedBlock.times` instead of walking `matched_unmaterialised`. `RowFilter.row_details` is on only for `--group-by` and `--host`, which need each counted row's own template, severity and resource; a plain histogram gets a bit a row instead of twenty-four bytes.",
+    "When a block's timestamps are sorted the in-window rows are one contiguous run, so each bucket boundary is found by galloping over `times` and the bucket is one `Bitmask::count_range`. That is the time predicate ANDed with the match mask analytically -- no second mask is built and no bucket costs a pass over rows it does not contain. Empty buckets cost nothing at all: the search lands on the first row of the next bucket that has one.",
+    "When they are not sorted -- OTLP does not promise ordered batches and nothing here reorders them -- the fallback walks `counted.ones()` and tests each row's own timestamp.",
+    "Two counters, `blocks_bucketed_by_popcount` and `blocks_bucketed_by_scan`, in `--explain` and in the QUERYSTATS line. Both paths return the same counts, so without them a change that stopped the fast path ever firing would leave every test passing and only the time would move.",
+    "Bucket counts are a `VecDeque<u64>` with a base bucket index, grown at either end as blocks arrive, refused above 100,000 buckets with a message naming a width to try. Deliberately not sized from `since`: `--since 2000-01-01 --histogram 1s` with no `--until` is 830 million buckets, and the only thing that knows where the store really ends is `Store::time_span`, which opens every day file to find out.",
+    "The predicate is timed only when there is a predicate. See `the_measurement_was_the_cost` below."
+  ],
+  "the_measurement_was_the_cost": {
+    "what": "`decode_block_filtered` took `Instant::now()` twice for every live row to attribute time to `predicate_ns`. On a filter with no predicates the timed region does no work at all -- `RowFilter::is_noop` short-circuits it -- so three million rows bought six million clock reads and a number that was measuring itself.",
+    "how_much": "14.3 ms of a 74.5 ms query, or 19%, on all_events_histogram_1m. It is paid by every query, `--explain` or not.",
+    "why_it_counts_as_a_fix_and_not_as_gaming_the_gate": "It is real time in the shipped binary, and removing it does not weaken the diagnostic: `predicate_ms` now reads 0 when nothing was tested, which is the truth, and is unchanged for every shape that has a filter. `errors_histogram_5m` and `substring_histogram_1m` gain nothing from it, and that is the correct outcome.",
+    "also_worth_saying": "The brief predicted the remaining 31 ms was all query-layer work. It was not. The query layer was worth 21.7 ms of it (filter_ms 22.8 -> 1.1); dropping the per-row descriptions was worth about 1 ms of wall time and 93 MB of memory; the clock reads were the rest and more."
+  },
+  "measured": {
+    "note": "Spark, 3,000,000 events, median of seven interleaved pairs. `before`/`after` in milliseconds.",
+    "all_events_histogram_1m": {
+      "query": "--since 2000-01-01T00:00:00Z --histogram 1m --limit 10",
+      "elapsed_ms": { "before": 102.25, "after": 62.63, "gain": 1.63 },
+      "first_result_ms": { "before": 23.87, "after": 14.51 },
+      "decode_ms": { "before": 77.66, "after": 59.38 },
+      "filter_ms": { "before": 22.84, "after": 1.09 },
+      "predicate_ms": { "before": 48.71, "after": 0.0 },
+      "materialise_ms": { "before": 207.86, "after": 135.74 },
+      "columns_ms": { "before": 123.35, "after": 126.15 },
+      "peak_rss_mb": { "before": 518.7, "after": 425.8, "delta": -92.9 },
+      "events_matched": { "before": 3000000, "after": 3000000 },
+      "blocks_bucketed_by_popcount": 12,
+      "blocks_bucketed_by_scan": 0
+    },
+    "histogram_1s": {
+      "query": "--since 2000-01-01T00:00:00Z --histogram 1s --limit 10",
+      "elapsed_ms": { "before": 128.39, "after": 63.89, "gain": 2.01 },
+      "buckets": 3001,
+      "note": "The finest width gains the most, which is the shape of the old cost: a division and a B-tree insert per row, into a tree that got deeper as the key space widened. A popcount does not care how many buckets there are."
+    },
+    "errors_histogram_5m": {
+      "query": "--since 2000-01-01T00:00:00Z --min-severity 17 --histogram 5m --limit 1000000",
+      "elapsed_ms": { "before": 60.59, "after": 60.36, "gain": 1.0 },
+      "events_matched": { "before": 1694, "after": 1694 },
+      "note": "No change, and it should not have one. The limit is above the match count so almost every matching row is built rather than counted, and the severity filter keeps the predicate timer running."
+    },
+    "errors_desc_histogram_1m": {
+      "query": "--since 2000-01-01T00:00:00Z --min-severity 17 --histogram 1m --order desc --limit 20",
+      "elapsed_ms": { "before": 48.18, "after": 46.54 },
+      "first_result_ms": { "before": 10.25, "after": 10.3 }
+    },
+    "errors_desc_rows": {
+      "query": "--since 2000-01-01T00:00:00Z --min-severity 17 --order desc --limit 20",
+      "elapsed_ms": { "before": 10.44, "after": 10.33 }
+    },
+    "substring_histogram_1m": {
+      "query": "--since 2000-01-01T00:00:00Z --contains 'Finished task' --histogram 1m --limit 10",
+      "elapsed_ms": { "before": 485.9, "after": 457.2, "fastest_run": { "before": 435.5, "after": 432.4 } },
+      "events_matched": { "before": 391637, "after": 391637 },
+      "note": "No measurable change, on eleven pairs rather than seven because this shape is the noisiest here. Its cost is the substring predicate, which is untouched and which still decodes the variable columns it tests."
+    },
+    "group_by_template": {
+      "query": "--since 2000-01-01T00:00:00Z --group-by template --limit 10",
+      "elapsed_ms": { "before": 307.6, "after": 290.19 },
+      "events_matched": { "before": 3000000, "after": 3000000 },
+      "note": "Keeps the descriptions and so keeps the old loop; a group-by cannot be answered from a bit. `blocks_bucketed_by_popcount` is 0 here and that is what --explain reports."
+    },
+    "all_events_all_rows": {
+      "query": "--since 2000-01-01T00:00:00Z --limit 100000000",
+      "elapsed_ms": { "before": 1320.14, "after": 1292.3 },
+      "note": "A row query counts nothing and buckets nothing. What it gains is the clock reads."
+    }
+  },
+  "second_corpus": {
+    "store": "120,000 mixed-severity lines with 4%-density bursts of identical lines, so most rows are stored as REPEATs. One block.",
+    "all_events_histogram_1m": { "before": 11.11, "after": 6.95, "gain": 1.6 },
+    "histogram_1s": { "before": 11.74, "after": 7.02, "gain": 1.67 },
+    "group_by_template": { "before": 18.79, "after": 15.76 },
+    "note": "Every count identical. A REPEAT carries its own timestamp and gets its own bit, so a store made mostly of them is the one that would expose a mask indexed by live row instead of stored row."
+  },
+  "popcount_hit_rate": {
+    "spark_3m": "12 of 12 blocks, 1.00",
+    "mixed_120k": "1 of 1 block, 1.00",
+    "why_it_is_not_always_1": "The fallback fires per block, on `DecodedBlock.times_sorted`. Both corpora here are ingested from files and are monotonic. `crates/agent/tests/query_histogram.rs` builds an out-of-order block over the real wire to exercise the other path."
+  },
+  "correctness": {
+    "method": "Both binaries run over the same store with --json, and the emitted rows and the whole `_summary` object -- which carries every bucket count and every group count -- compared exactly. Timings stripped, nothing else. Run twice: once after the query-layer change and again after the decoder change.",
+    "shapes_per_corpus": 71,
+    "corpora": [
+      { "store": "3M Spark events, 12 blocks, monotonic", "identical": "71/71" },
+      { "store": "120k lines with 4%-density bursts of identical lines", "identical": "71/71" }
+    ],
+    "shapes_covered": "histograms at 1s/5s/1m/5m/1h crossed with --limit 0/1/10/1000, with and without --min-severity 17; --group-by over all four axes at three page sizes, with and without a histogram; three --contains needles including one that matches nothing; --order desc with and without a histogram; and plain row queries in both orders.",
+    "new_tests": [
+      "`a_block_that_goes_backwards_still_buckets_every_row` -- 600 records over the real wire whose timestamp deltas are signed and go backwards 37 times, in runs of ten identical bodies so the codec stores 540 of them as REPEATs. Every one-second bucket must hold exactly ten rows. Forcing the popcount path onto this block returns 17 buckets instead of 60, with 584 rows in the last one, which is what the test is for.",
+      "`a_host_filter_still_applies_to_rows_a_histogram_only_counts` -- a bit does not say which resource its row came from, so `--host` has to keep the descriptions on. If it did not, the filter would silently stop applying to every counted row.",
+      "`sorted_blocks_are_counted_by_popcount` -- sixteen blocks, hit rate over 0.95.",
+      "`too_many_buckets_names_a_width_that_fits` -- the refusal names a width, and the test runs that width rather than merely matching the text.",
+      "`galloping_to_a_boundary_agrees_with_walking_to_it`, `buckets_grow_at_either_end_and_keep_only_the_full_ones`, and `a_histogram_wider_than_the_ceiling_names_a_width_that_fits` in `query.rs`."
+    ],
+    "suite": "cargo test --workspace 453 passed / 0 failed, including a_histogram_counts_everything_it_matched_not_everything_it_built and histogram_buckets_partition_the_range unchanged. cargo clippy --workspace --all-targets clean. cargo fmt --all 0 diffs."
+  },
+  "gates": {
+    "contract_tests_pass_unchanged": "MET -- both, unedited.",
+    "all_events_histogram_1m_under_70ms": "MET -- 62.6 ms, from 102.2. Read `the_measurement_was_the_cost`: the query-layer work alone reached roughly 75 ms and would not have met this on its own.",
+    "popcount_hit_rate_over_0.95": "MET -- 12/12 on Spark and 1/1 on the repeat-heavy store, both 1.00, with the out-of-order fallback proven separately.",
+    "counts_identical_to_pre_change": "MET -- 142/142 shapes across two corpora, proven by running both binaries and diffing."
+  },
+  "the_bucket_ceiling": {
+    "why": "`histogram_buckets_partition_the_range` runs `--since 2000-01-01 --histogram 1s` with no `--until`. Sizing the counts from the window would be 830 million buckets for a store holding forty seconds of logs.",
+    "what": "The vector spans the timestamps that arrive, not the request, and refuses above 100,000 buckets.",
+    "the_honest_part": "Both numbers in the refusal are floors and it says so. The scan stops at the ceiling and so never learns how much range was behind it, and the only thing that would know is a pass over every day file. On a store wide enough to stop the scan early the suggested width can itself be too fine, which is why the message reads `Try --histogram 5s or wider` rather than promising a number it cannot check."
+  },
+  "what_is_still_slow": [
+    "The two largest phases are now `materialise_ms` at 136 ms of CPU across twelve threads and `columns_ms` at 126 ms. Neither is building rows -- only 120 were built. `materialise` is what is left of the row loop: the repeat bookkeeping, the cap check and the mask bit, three million times. `columns` is the per-event streams a block decodes whether or not a row is built, including `obs_delta`, one svarint a row decoded three million times so that ten rows can have an observed timestamp.",
+    "The first block is decoded alone so a page can be streamed early, which costs the histogram roughly 15 ms of serial work it does not need -- a histogram reads every block regardless. Trading it away would move `first_result_ms` from 14.5 ms to about 60, so it is a real trade and not a free win.",
+    "The substring predicate is untouched and is the dominant cost of `--contains`.",
+    "`--group-by` still pays 24 bytes a row for descriptions. A group-by over a low-cardinality axis could be a mask per group instead, which is the same trick again."
+  ],
+  "known_and_out_of_scope": {
+    "desc_histogram_shows_the_oldest_rows_of_the_newest_block": "Still true, deliberately untouched.",
+    "did_this_make_it_easier": "Easier. The fix needs the row loop split into a predicate pass and a build pass with an anchor row, and the predicate pass now exists as a data structure: decoding with `materialise_limit: Some(0)` marks every matching row in `counted` and builds none of them, and `row_details: false` makes that pass a bit a row rather than twenty-four bytes. Finding the last k matching rows of a block is then `count_range` over the mask. The hard half -- rebuilding a page that may begin with a REPEAT whose predecessor was never built -- is untouched.",
+    "the_coupling_to_watch": "`counted` currently means 'matched and not built', not 'matched'. The bucketing above depends on that, so anything that redefines it has to change the query layer in the same commit."
+  }
+}

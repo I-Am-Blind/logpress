@@ -1,0 +1,174 @@
+{
+  "question": "Two fast paths already exist in the read path and no query reaches either. What are they worth once the query gets there?",
+  "answer": "The block-level severity prune is worth 40-123x when nothing in the store is severe enough, 1.2x on a real error hunt, and exactly nothing when every block holds a matching row -- which is most stores. Routing a wide histogram through the minute counters is worth 10.4x on 11.4M rows and 75.8x on 16.1M, reading no block at all for the chart and one block for the page. Every bucket, and every count, is identical to the scan's.",
+  "date": "2026-08-23",
+  "machine": "darwin 25.5.0, arm64",
+
+  "the_two_bugs": {
+    "severity": "`Store::scan_blocks` compares `block_meta.max_severity` with the scan's floor and counts what it skips in `Pruned::by_severity`. `query.rs` built its scan through `scan_blocks_for_trace`, a trace-only wrapper that fills the rest in from `..Default::default()`, so `min_severity` was silently `None`. `--min-severity` was applied one row at a time, after every block had been decompressed, and `by_severity` was written but read nowhere.",
+    "histogram": "`logpress count --buckets` answers a per-minute histogram from `rollup_1m` and opens no day file. `query --histogram` took a different path and decoded every block in the range to count the same rows."
+  },
+
+  "corpora": {
+    "spark": {
+      "what": "Loghub Spark_full.log, ingested with `logpress ingest-file` into a scratch store (not into bench/data)",
+      "records": 16075117,
+      "blocks": 62,
+      "stored_block_bytes": 24257056,
+      "severities": {"INFO": 16059905, "ERROR": 8731, "WARN": 6481},
+      "why": "the shape both fixes are for: overwhelmingly one severity, with the interesting rows clustered rather than spread"
+    },
+    "corpus30": {
+      "what": "bench/data/baseline-store",
+      "records": 11351504,
+      "blocks": 44,
+      "day_files": 30,
+      "stored_block_bytes": 433930032,
+      "severities": {"INFO": 7737432, "WARN": 2577236, "DEBUG": 682217, "ERROR": 320477, "FATAL": 34142},
+      "why": "the opposite shape: five severities interleaved, so every block holds an ERROR and a FATAL"
+    }
+  },
+
+  "method": {
+    "severity": "Two release binaries from the same working tree, differing only in whether `min_severity` is put on the `BlockScan`. Runs alternate between the two, median of five (seven or nine where the spread mattered).",
+    "histogram": "One binary. `LOGPRESS_QUERY_ROLLUP=0` puts the histogram back on the block scan, the same escape hatch `LOGPRESS_QUERY_PUSHDOWN` is, so both arms are the same build on the same store under the same load. Runs alternate, median of five.",
+    "why_not_two_builds_for_the_histogram": "bench/results/query-pushdown.json records what comparing builds minutes apart did to a number this size: it reported a regression on a query the change cannot touch. That was the machine."
+  },
+
+  "measured_severity_prune": {
+    "spark_no_fatal": {
+      "query": "--min-severity 21 --limit 5, on a corpus whose highest severity is ERROR",
+      "before": {"ms": 197.2, "blocks_decoded": 62, "bytes_decoded": 24257056, "events_scanned": 16075117},
+      "after": {"ms": 1.6, "blocks_decoded": 0, "blocks_pruned_severity": 62, "bytes_decoded": 0, "events_scanned": 0},
+      "matched": 0,
+      "speedup": 123.2
+    },
+    "corpus30_no_match": {
+      "query": "--min-severity 22 --limit 5, above the highest severity the store holds",
+      "before": {"ms": 709.8, "blocks_decoded": 44, "bytes_decoded": 433930032, "events_scanned": 11351504},
+      "after": {"ms": 17.7, "blocks_decoded": 0, "blocks_pruned_severity": 44, "bytes_decoded": 0, "events_scanned": 0},
+      "matched": 0,
+      "speedup": 40.1
+    },
+    "spark_every_error": {
+      "query": "--min-severity 17 --limit 100000",
+      "before": {"ms": 221.0, "blocks_decoded": 62, "bytes_decoded": 24257056, "events_scanned": 16075117},
+      "after": {"ms": 190.9, "blocks_decoded": 51, "blocks_pruned_severity": 11, "bytes_decoded": 20418125, "events_scanned": 13369344},
+      "matched": 8731,
+      "speedup": 1.2,
+      "note": "11 of 62 blocks hold no ERROR at all and are skipped unread. The other 51 do, so 83% of the work remains."
+    },
+    "corpus30_every_error": {
+      "query": "--min-severity 17 --limit 500000",
+      "before": {"ms": 997.4, "blocks_decoded": 44, "bytes_decoded": 433930032, "events_scanned": 11351504},
+      "after": {"ms": 1023.2, "blocks_decoded": 44, "blocks_pruned_severity": 0, "bytes_decoded": 433930032, "events_scanned": 11351504},
+      "matched": 354619,
+      "speedup": 1.0,
+      "note": "nothing is prunable and nothing is saved, which is the correct outcome and the honest half of this row. A block is 262,144 rows; the odds that not one of them is an ERROR are the whole prune."
+    }
+  },
+
+  "measured_histogram_from_counters": {
+    "corpus30_1m_chart_only": {
+      "query": "--histogram 1m --limit 0",
+      "scan": {"ms": 712.0, "blocks_decoded": 44, "bytes_decoded": 433930032},
+      "counters": {"ms": 68.5, "blocks_decoded": 0, "bytes_decoded": 0},
+      "matched": 11351504,
+      "buckets": 43200,
+      "speedup": 10.4
+    },
+    "corpus30_1h_default_page": {
+      "query": "--histogram 1h --limit 100",
+      "scan": {"ms": 712.7, "blocks_decoded": 44, "bytes_decoded": 433930032},
+      "counters": {"ms": 122.6, "blocks_decoded": 1, "bytes_decoded": 9362148},
+      "matched": 11351504,
+      "speedup": 5.8
+    },
+    "corpus30_1h_desc_page": {
+      "query": "--histogram 1h --limit 100 --order desc",
+      "scan": {"ms": 678.2, "blocks_decoded": 44},
+      "counters": {"ms": 95.5, "blocks_decoded": 1},
+      "matched": 11351504,
+      "speedup": 7.1
+    },
+    "corpus30_1h_errors_page": {
+      "query": "--histogram 1h --min-severity 17 --limit 100",
+      "scan": {"ms": 706.8, "blocks_decoded": 44},
+      "counters": {"ms": 103.0, "blocks_decoded": 1},
+      "matched": 354619,
+      "speedup": 6.9,
+      "note": "the counters are keyed by severity, so `--min-severity` goes through them rather than forcing the scan"
+    },
+    "spark_1m_chart_only": {
+      "query": "--histogram 1m --limit 0",
+      "scan": {"ms": 128.9, "blocks_decoded": 62, "bytes_decoded": 24257056},
+      "counters": {"ms": 1.7, "blocks_decoded": 0, "bytes_decoded": 0},
+      "matched": 16075117,
+      "speedup": 75.8
+    },
+    "spark_1h_default_page": {
+      "query": "--histogram 1h --limit 100",
+      "scan": {"ms": 135.9, "blocks_decoded": 62},
+      "counters": {"ms": 21.9, "blocks_decoded": 1},
+      "matched": 16075117,
+      "speedup": 6.2
+    },
+    "corpus30_30s_falls_back": {
+      "query": "--histogram 30s --limit 0",
+      "scan": {"ms": 676.8}, "counters": {"ms": 676.0}, "speedup": 1.0,
+      "note": "narrower than a counted minute, so the scan runs and the fallback costs nothing"
+    },
+    "corpus30_contains_falls_back": {
+      "query": "--histogram 1h --contains order --limit 0",
+      "scan": {"ms": 1926.0}, "counters": {"ms": 1917.8}, "speedup": 1.0,
+      "note": "no counter carries a substring"
+    },
+    "for_reference": "`logpress count --since ... --until ... --buckets` over the same corpus30 window is 50 ms, five runs. That is the floor this path is now within 20 ms of."
+  },
+
+  "correctness": {
+    "histogram_equals_the_scan": "Twenty query shapes on corpus30, each run both ways and compared on matched, bucket width and every bucket: 0 mismatches. Widths 1m/5m/15m/1h/6h/1d, with and without --min-severity, with and without a page, ascending and descending, plus every shape that must fall back.",
+    "severity_answer_unchanged": "Every severity row above asserts the before and after match counts are equal before reporting a time. Spark --min-severity 17 returns exactly 8,731 -- its ERROR count -- with 11 of 62 blocks never read.",
+    "counters_agree_with_the_blocks": "`logpress verify` over the same corpus30 window: 44 blocks read, 11,351,504 rows scanned, 11,351,504 rows counted, agree yes.",
+    "stored_bytes_unchanged": "Both fixes are read-side. crates/codec/tests/determinism.rs and crates/agent/tests/determinism.rs pass."
+  },
+
+  "when_the_counters_are_refused": [
+    "a bucket narrower than a minute, or not a whole number of minutes",
+    "a --since that does not land on a minute: buckets are measured from --since and counted minutes from the epoch, so an unaligned start splits every counted minute across two buckets. Measured with the guard removed: the counters answered 11,351,504 where the scan answered 11,351,435, and 707 of 720 buckets differed",
+    "an --until inside the counters' range that is not the last nanosecond of a minute, which would take the whole of a minute the window only partly covers",
+    "--contains, --host, --trace-id: no counter carries them",
+    "--group-by: the counters hold service and severity, not template or host, and half an axis is not an axis",
+    "--service: a counter is filtered by the service that wrote the row, while --service on a query keeps every row of every block that carries the service. On corpus30 that difference is the whole store -- every block carries every service, so `--service payments` returns all 11,351,504 rows",
+    "a store whose rollup was never complete, or whose counters do not cover the window (RollupAnswer::reach), or whose blocks the counters have not folded yet"
+  ],
+
+  "the_hole_reach_does_not_cover": {
+    "what": "`RollupReach` compares where the counters start with where the blocks start. The hole the write path leaves is at the other end: a block is durable in its day file one transaction before its counts reach meta.db -- SQLite has no transaction across two databases -- so between those commits the counters are short by a block and nothing about the range they cover says so.",
+    "fix": "`Store::rollup_folded_every_block` compares `rollup_progress.through_block` with `max(id)` in each day file, which is the same watermark `rollup_catch_up` repairs from. A histogram is only answered from the counters when every stored block has been folded.",
+    "cost": "one indexed row per day file. Over corpus30's 30 day files it is ~3 ms of the 68 ms answer.",
+    "checked": "rolling the watermark back one block on a copy of a store puts the query straight back on the block scan: 0 blocks decoded becomes 1, and the histogram is counted from rows again."
+  },
+
+  "what_is_not_faster": [
+    "A severity query on a store where every block holds a matching row. That is corpus30, and it is most real stores: a block is 262,144 rows.",
+    "A histogram narrower than a minute, or with a predicate no counter carries. Those still decode every block, and the fallback itself costs nothing measurable.",
+    "The page. A histogram still shows rows, and fetching them still costs one block. That is the floor on --limit 100: 122 ms of corpus30's 123, and 21 of Spark's 22.",
+    "An earlier version of the change fetched that page as a plain row query, which builds every row of the block it reads. On Spark that made --histogram 1h --limit 100 slower than the scan it replaced -- 191 ms against 137 -- because the scan decodes 62 blocks in parallel and builds only the hundred rows it shows. The page now comes from the same capped aggregate path, stopped as soon as it is full, so the counters path does strictly less work than the scan and cannot lose."
+  ],
+
+  "prior_measurement_not_ours": {
+    "where": "bench/results/openobserve-query-fixes-proven.json, taken on an Azure VM against a 146,630,256-record OpenObserve corpus in 560 blocks",
+    "claimed": "severity: 560 blocks and 3,744,433,908 bytes in 14,641 ms becomes 0 blocks and 0 bytes in 4 ms. Histogram: 13,710 ms becomes under 10 ms, 2,445 buckets identical either way.",
+    "what_reproduced_here": "Both shapes, on smaller corpora. The Spark correctness claim reproduced exactly: 62 blocks, INFO 16,059,905 / ERROR 8,731 / WARN 6,481, and --min-severity 17 prunes 11 of 62 while returning 8,731.",
+    "what_did_not": "Its `after` block reports blocks_total 0 for the severity query, which the patch beside it cannot produce -- that patch adds the pruned blocks back into blocks_total, so it would report 560. One of the two is not what was run. This change leaves blocks_total meaning what it already meant: blocks the scan reached, bloom-pruned and severity-pruned blocks alike counted beside it rather than in it."
+  },
+
+  "gates": [
+    "crates/agent/tests/query.rs::a_block_with_nothing_severe_enough_is_never_read -- the ERROR lines byte for byte, and blocks_pruned_severity > 0. The count alone passed for as long as the prune was dead; removing `min_severity` from the BlockScan makes it report the right 167 rows out of 16 decoded blocks and 0 pruned, and the test goes red on the second assertion.",
+    "crates/agent/tests/query_histogram.rs::a_wide_histogram_comes_from_the_counters_and_reads_no_block -- 1m, 5m and 1h against the scan, plus histogram_from_counters and blocks_decoded 0.",
+    "crates/agent/tests/query_histogram.rs::the_counters_are_not_used_where_they_would_not_agree -- seven shapes that must fall back, each also checked against the scan.",
+    "crates/agent/tests/query_histogram.rs::the_page_beside_a_counted_histogram_is_the_page_without_one -- the rows, and that the scan stopped before reading every block.",
+    "crates/agent/src/store/mod.rs::a_block_the_counters_have_not_folded_is_visible_as_unfolded -- the watermark, in both directions, and that rollup_catch_up closes it."
+  ]
+}

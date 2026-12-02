@@ -1,0 +1,45 @@
+# Test binaries run in parallel here, unlike `cargo test`. Binaries that
+# start a real agent each run a writer thread doing group-commit fsyncs; too
+# many at once contend for one disk's fsync queue, and a test then times out
+# waiting on counters that are not being written. `agents` bounds that group
+# to four threads; everything else still runs one per core.
+[test-groups]
+agents = { max-threads = 4 }
+
+# `binary(x)` matches a binary name exactly, not as a substring, so every
+# binary in this group has to be named. `package(logpress-agent)` resolves a
+# name that collides across packages: `determinism` also exists, spawning
+# nothing, in logpress-codec. `probe` starts two agents and belongs here for
+# the same reason. `bin/logpress` is scoped to `query::api::tests::`, the 45
+# tests that spawn the shipped binary against a real store; its other 524
+# tests are pure arithmetic and stay out of the group.
+[[profile.default.overrides]]
+filter = '''
+  package(logpress-agent) and (
+       binary(capture)      or binary(compaction)     or binary(detect)
+    or binary(determinism)  or binary(e2e)            or binary(forward)
+    or binary(harness)      or binary(otlp)           or binary(otlp_grpc)
+    or binary(otlp_metrics) or binary(otlp_traces)    or binary(probe)
+    or binary(query)        or binary(query_cache)    or binary(query_histogram)
+    or binary(waterfall)
+    or (binary(logpress) and test(query::api::tests::))
+  )
+'''
+test-group = 'agents'
+
+[profile.default]
+# SLOW at 30s, killed at 4 x 30s = 120s. `common::HARNESS_KILL` carries that
+# 120s, and every wait in `crates/agent/tests/` is budgeted from it so a
+# killed test fails with its own message first, not a bare `TIMEOUT`.
+# `harness.rs` parses this file and fails if the two numbers disagree. 30s is
+# 5x the slowest healthy test (6.1s), so nothing working is ever marked SLOW.
+#
+# Left here, not in `ci`, which inherits it: two copies is how the kill time
+# and the budgets drift apart.
+slow-timeout = { period = "30s", terminate-after = 4 }
+failure-output = "immediate-final"
+
+# Retries only here, never locally: a green local run should mean green.
+[profile.ci]
+retries = 2
+fail-fast = false

@@ -1,0 +1,25 @@
+Their generator seeds at module scope, so "run several in parallel" emits one stream.
+
+`generator/k8s_gen.py` from github.com/openobserve/o2-vs-elasticsearch-benchmark
+calls `random.seed(42)` at import time, and their README recommends running
+copies in parallel for throughput. Every process therefore produces the
+byte-identical stream. The first 100 GiB run of `bench/openobserve/gen2.sh`
+produced six exact copies of one 24.4 M-record sequence and was discarded --
+verified by sampling at 1/6 offsets, identical records including the embedded
+wall-clock timestamp.
+
+This is a fix to their harness rather than a deviation from it: without it,
+"multiple parallel generators" does not do what the phrase says. Nothing else
+about their generator is changed, and the corpus it produces is still theirs.
+
+--- a/generator/k8s_gen.py
++++ b/generator/k8s_gen.py
+@@ -28,7 +28,7 @@
+ 
+ # Fixed seed for reproducibility
+ # Both ES and O2 receive identical data distribution across runs
+-random.seed(42)
++random.seed(int(__import__("os").environ.get("K8S_GEN_SEED", "42")))
+ 
+ # ── Field definitions ────────────────────────────────────────────────────────
+ # 20 namespaces, 30 containers, 200 hosts, 10 roles

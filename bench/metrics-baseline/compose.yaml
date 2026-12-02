@@ -1,0 +1,47 @@
+# Storage baselines for the metrics format comparison.
+#
+# Both stores are fed the identical corpus and measured over their whole data
+# directory, not their data files -- the same rule docs/BENCHMARKS.md sets for
+# logpress, where quoting only block files is called "dishonest by omission".
+
+name: logpress-metrics-baseline
+
+services:
+  victoria-metrics:
+    image: victoriametrics/victoria-metrics:${VM_VERSION}@${VM_DIGEST}
+    # -retentionPeriod well past the corpus so nothing is deleted mid-measurement.
+    # -dedup.minScrapeInterval is left at its default of 0 explicitly rather than
+    # by omission: any nonzero value silently drops points, which would make VM
+    # look better on a corpus it did not fully store.
+    command:
+      - '-storageDataPath=/vmdata'
+      - '-retentionPeriod=100y'
+      - '-dedup.minScrapeInterval=0'
+      - '-httpListenAddr=:8428'
+    volumes:
+      - vmdata:/vmdata
+    ports:
+      - "127.0.0.1:${VM_PORT}:8428"
+
+  prometheus:
+    image: prom/prometheus:${PROM_VERSION}@${PROM_DIGEST}
+    # No scrape targets: the corpus is backfilled with `promtool tsdb
+    # create-blocks-from`, which is the documented deterministic path. Retention
+    # is set past the corpus for the same reason as VM's.
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=100y'
+      - '--web.listen-address=:9090'
+    volumes:
+      # The image's own default path, which its Dockerfile creates owned by the
+      # `nobody` user it runs as. A volume mounted anywhere else arrives
+      # root-owned and Prometheus exits before it logs a reason.
+      - promdata:/prometheus
+      - ./config/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "127.0.0.1:${PROM_PORT}:9090"
+
+volumes:
+  vmdata:
+  promdata:

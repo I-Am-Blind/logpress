@@ -1,0 +1,61 @@
+{
+  "question": "Where does a filtered query actually spend its time, now that the phases are measured honestly?",
+  "answer": "The predicate is 17x the materialisation it exists to avoid -- 1,819 ms against 107 ms on a 3M-event substring scan. Splitting the timer made that visible; it had been hiding inside 'materialise' and reading as evidence that materialisation was the problem.",
+  "date": "2026-08-20",
+  "machine": "darwin 25.5.0, arm64",
+  "the_timer_was_wrong": "t_materialise started before the row loop (decode.rs:661) and the pushdown predicate runs inside it (:714), so materialise_ms measured both. substring_absent reported 2,966 ms of 'materialise' having materialised ZERO rows. A phase that can absorb another phase's cost is worse than no phase at all, because it reads as evidence. Now predicate_ns and materialise_ns are separate and sum to the loop.",
+  "phases_after_the_split": {
+    "note": "summed CPU across decode threads, 3,000,000 events, --contains with no match",
+    "decompress_ms": 30,
+    "columns_ms": 497,
+    "predicate_ms": 1819,
+    "materialise_ms": 107,
+    "reading": "decompression is 1.4%, and the predicate is 74% -- which is where the old 73.9% 'materialise' figure actually went. It was never materialisation."
+  },
+  "fixes": [
+    {
+      "what": "the join probe ran windows(n).any(..) at every piece boundary",
+      "detail": "~380 byte-comparisons per boundary for a 20-byte needle, ~11,000 per row, ~3.4e10 for the scan. A straddling match must START in the carried context, so the probe is now guarded by whether the needle's first byte is in the carry at all.",
+      "worth": "2,319 -> 1,993 ms"
+    },
+    {
+      "what": "for_each_piece took &mut dyn FnMut",
+      "detail": "~90M indirect calls per scan; now generic",
+      "worth": "folded into the above"
+    },
+    {
+      "what": "the template was walked per ROW",
+      "detail": "text.split(' ') plus ~30 str::contains calls, per row, for text that is identical across every row of the template. TemplateMatcher hoists it: literals extracted once, the 'is the needle in the template's own text' question answered once, and per row only the VALUES are tested.",
+      "worth": "1,993 -> 1,819 ms"
+    }
+  ],
+  "end_to_end": {
+    "method": "A/B in one binary via LOGPRESS_QUERY_PUSHDOWN, alternating arms, median of 5, twice",
+    "substring_rare": {
+      "off_ms": 739,
+      "on_ms": 473,
+      "gain": 1.56
+    },
+    "substring_absent": {
+      "off_ms": 1423,
+      "on_ms": 469,
+      "gain": 3.04
+    },
+    "severity_only": {
+      "off_ms": 684,
+      "on_ms": 147,
+      "gain": 4.65
+    },
+    "full_scan": {
+      "off_ms": 1300,
+      "on_ms": 1306,
+      "gain": 1.0
+    },
+    "vs_previous": "substring_absent 620 -> 469 ms wall; substring_rare 562 -> 473 ms"
+  },
+  "what_is_still_slow": [
+    "The predicate is still 74% of decode. The remaining cost is per-row str::contains on the VALUE columns plus the carry bookkeeping; the audit's dictionary insight -- evaluate the predicate once per dictionary entry, answer each row by bitmap[code] -- is the next 5-13x and needs no format change.",
+    "It did not reach the 5-20x the audit predicted. Recorded as a partial fix, not a solved problem."
+  ],
+  "and_the_bigger_point": "docs/workload_research.md, read after this work, ranks org-wide substring search at priority 6 and ~5% of value. The shape at ~50% of value -- filter + time-histogram + first page -- does not exist in this query surface at all. This file records a real fix to a real defect; it does not record work on the thing that matters most."
+}

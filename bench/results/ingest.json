@@ -1,0 +1,1483 @@
+{
+ "question": "What does ingest-file ingest per second, on how many cores, at what peak RSS, and where does the time go?",
+ "host": {
+  "os": "linux",
+  "release": "7.0.0-1017-azure",
+  "arch": "aarch64",
+  "cpu": "Neoverse-N1",
+  "cores": 8,
+  "memory_bytes": 67279081472,
+  "machine": "linux 7.0.0-1017-azure, aarch64, 8 cores"
+ },
+ "scratch": {
+  "path": "/mnt/work/measure/bench/out/scratch",
+  "fstype": "ext4",
+  "from_env": false
+ },
+ "harness": "bench/ingest/measure.py",
+ "binary": {
+  "path": "/mnt/work/measure/target/release/logpress",
+  "sha256": "10f95a56b18a8ba3284c9b932bcb01107a18c887e5a62c985e30a3359cd7c86e",
+  "version": "logpress 0.1.0 (93bff88b4bcf 2026-10-22)"
+ },
+ "time_wrapper": {
+  "path": "/usr/bin/time",
+  "flag": "-v",
+  "units": "peak_rss_bytes is BYTES on both GNU (-v, reports kB) and BSD (-l, reports bytes)"
+ },
+ "repetitions": 2,
+ "method": "One fresh store per corpus per configuration, wiped between repetitions, ingested with `ingest-file` and NO --service flag so the `corpus` default that produced the recorded digests applies. Wall time from the harness, CPU time from RUSAGE_CHILDREN deltas around the same run, peak RSS from /usr/bin/time around the same run -- all three of one run, never stitched from three. `cores_used` is cpu_seconds/wall_seconds and appears on every row: a rec/s figure without it is not comparable to any other rec/s figure in this repo, which is how a one-core number and an eight-core number came to sit side by side as a speedup. The phase split needs LOGPRESS_INGEST_PHASES=1, whose timers are two clock reads per line, so it is taken in a separate untimed run and `phase_timer_overhead_pct` says what it cost.",
+ "gate": {
+  "oracle": "bench/ingest-parallel/digest.py, SHA-256 over every block payload in day-file then block-id order",
+  "gated_configuration": "capture_off only",
+  "recorded_digests": {
+   "Spark": "8081e6618920d0d71076951ac01918f7721c450c6c1f6db1c8af52c9665925d1",
+   "Thunderbird": "f2472168d93aaaede131bb83de77ab9b459dbd68186037fa6e7e5e439cd0c6fb"
+  },
+  "enforced": true
+ },
+ "what_this_does_not_tell_you": [
+  "Not a Linux number unless `host.os` says linux. Peak RSS in particular differs between allocators and between platforms, and an arm64 macOS reading is not a bound for an x86_64 container.",
+  "Nothing about a shared machine. Wall time -- and therefore MB/s and cores_used -- moves with whatever else is running. Every repetition is reported unaveraged so the spread is visible; if the reps disagree by more than a few percent, the box was busy and the run should be retaken, not explained.",
+  "Nothing about steady-state RSS. This is the peak of one process over one whole file; an agent that ingests continuously has a different curve, and `bench/memory/measure.py` covers the other shapes.",
+  "Nothing about ingest through OTLP. This is the file path, which has no network, no decompression, and no batching in front of it.",
+  "The `[capture]` arm is one setting -- min_severity = warn -- on corpora whose severity mix is their own. It shows the cost of having the filter on, not what any particular deployment saves.",
+  "`records_per_second_stored` counts rows the writer kept, which with [capture] on is far fewer than the lines it read; only `records_per_second_read` and MB/s, keyed to the file rather than to the store, share a denominator across the two arms. Even then the arms are not doing the same work: a dropped line is read and parsed but never mined, never encoded and never sealed, which is visible in `leaf_scan.scans` and in the phase split. The filtered arm being faster is arithmetic, not a tuning result."
+ ],
+ "corpora": [
+  {
+   "corpus": "Spark",
+   "path": "bench/data/lh2_Spark/Spark/Spark_full.log",
+   "raw_bytes": 1629352119,
+   "configs": [
+    {
+     "config": "capture_off",
+     "capture_toml": null,
+     "runs": [
+      {
+       "wall_seconds": 78.408,
+       "cpu_seconds": 159.637,
+       "cores_used": 2.04,
+       "peak_rss_bytes": 240488448,
+       "phases_timers_on": false,
+       "records_read": 16075117,
+       "raw_bytes_read": 1629352119,
+       "blocks": 62,
+       "binary_reported_seconds": 78.4,
+       "templates": 416,
+       "overflow_sinks": 0,
+       "seal_seconds": 35.0,
+       "seal_pct_of_run": 44.6,
+       "seal_threads": 8,
+       "leaf_scan": {
+        "scans": 15681449,
+        "clusters": 262,
+        "templates": 416,
+        "per_line_offered": 11.1,
+        "per_line_reached": 11.1,
+        "per_line_compared": 1.1,
+        "per_line_tokens": 12.2
+       },
+       "leaf_scan_pruning": {
+        "ruled_out_on_parameter_count_pct": 27.1,
+        "ruled_out_on_word_fingerprint_pct": 63.4,
+        "reached_a_string_comparison_pct": 9.5,
+        "tokens_per_comparison": 11.5
+       },
+       "rep": 1,
+       "records_stored": 16075117,
+       "capture_counters": {},
+       "mb_per_second": 20.8,
+       "records_per_second_read": 205019,
+       "records_per_second_stored": 205019,
+       "payload_sha256": "8081e6618920d0d71076951ac01918f7721c450c6c1f6db1c8af52c9665925d1",
+       "stored_bytes": 25571328,
+       "payload_bytes": 24257056
+      },
+      {
+       "wall_seconds": 78.082,
+       "cpu_seconds": 158.123,
+       "cores_used": 2.03,
+       "peak_rss_bytes": 241369088,
+       "phases_timers_on": false,
+       "records_read": 16075117,
+       "raw_bytes_read": 1629352119,
+       "blocks": 62,
+       "binary_reported_seconds": 78.1,
+       "templates": 416,
+       "overflow_sinks": 0,
+       "seal_seconds": 34.7,
+       "seal_pct_of_run": 44.4,
+       "seal_threads": 8,
+       "leaf_scan": {
+        "scans": 15681449,
+        "clusters": 262,
+        "templates": 416,
+        "per_line_offered": 11.1,
+        "per_line_reached": 11.1,
+        "per_line_compared": 1.1,
+        "per_line_tokens": 12.2
+       },
+       "leaf_scan_pruning": {
+        "ruled_out_on_parameter_count_pct": 27.1,
+        "ruled_out_on_word_fingerprint_pct": 63.4,
+        "reached_a_string_comparison_pct": 9.5,
+        "tokens_per_comparison": 11.5
+       },
+       "rep": 2,
+       "records_stored": 16075117,
+       "capture_counters": {},
+       "mb_per_second": 20.9,
+       "records_per_second_read": 205875,
+       "records_per_second_stored": 205875,
+       "payload_sha256": "8081e6618920d0d71076951ac01918f7721c450c6c1f6db1c8af52c9665925d1",
+       "stored_bytes": 25571328,
+       "payload_bytes": 24257056
+      }
+     ],
+     "phases_run": {
+      "wall_seconds": 81.424,
+      "cpu_seconds": 160.888,
+      "cores_used": 1.98,
+      "peak_rss_bytes": 240635904,
+      "phases_timers_on": true,
+      "records_read": 16075117,
+      "raw_bytes_read": 1629352119,
+      "blocks": 62,
+      "binary_reported_seconds": 81.4,
+      "templates": 416,
+      "overflow_sinks": 0,
+      "seal_seconds": 34.7,
+      "seal_pct_of_run": 42.6,
+      "seal_threads": 8,
+      "leaf_scan": {
+       "scans": 15681449,
+       "clusters": 262,
+       "templates": 416,
+       "per_line_offered": 11.1,
+       "per_line_reached": 11.1,
+       "per_line_compared": 1.1,
+       "per_line_tokens": 12.2
+      },
+      "leaf_scan_pruning": {
+       "ruled_out_on_parameter_count_pct": 27.1,
+       "ruled_out_on_word_fingerprint_pct": 63.4,
+       "reached_a_string_comparison_pct": 9.5,
+       "tokens_per_comparison": 11.5
+      },
+      "phases_pct_of_wall": {
+       "read": 2.0,
+       "prepare": 17.9,
+       "mine": 20.0,
+       "columns": 11.2,
+       "promote": 2.9,
+       "seal": 42.6
+      },
+      "rep": null,
+      "payload_sha256": "8081e6618920d0d71076951ac01918f7721c450c6c1f6db1c8af52c9665925d1",
+      "phases_unaccounted_pct": 3.4
+     },
+     "phase_timer_overhead_pct": 4.3,
+     "digest_stable_across_runs": true,
+     "recorded_baseline_digest": "8081e6618920d0d71076951ac01918f7721c450c6c1f6db1c8af52c9665925d1",
+     "digest_matches_recorded_baseline": true
+    },
+    {
+     "config": "capture_on_warn",
+     "capture_toml": "[capture]\nmin_severity = \"warn\"\n",
+     "runs": [
+      {
+       "wall_seconds": 18.599,
+       "cpu_seconds": 99.08,
+       "cores_used": 5.33,
+       "peak_rss_bytes": 61526016,
+       "phases_timers_on": false,
+       "records_read": 16075117,
+       "raw_bytes_read": 1629352119,
+       "blocks": 1,
+       "binary_reported_seconds": 18.6,
+       "templates": 99,
+       "overflow_sinks": 0,
+       "seal_seconds": 0.0,
+       "seal_pct_of_run": 0.1,
+       "seal_threads": 8,
+       "leaf_scan": {
+        "scans": 12372,
+        "clusters": 70,
+        "templates": 99,
+        "per_line_offered": 2.4,
+        "per_line_reached": 2.4,
+        "per_line_compared": 1.0,
+        "per_line_tokens": 17.3
+       },
+       "leaf_scan_pruning": {
+        "ruled_out_on_parameter_count_pct": 24.7,
+        "ruled_out_on_word_fingerprint_pct": 33.0,
+        "reached_a_string_comparison_pct": 42.3,
+        "tokens_per_comparison": 16.7
+       },
+       "rep": 1,
+       "records_stored": 15212,
+       "capture_counters": {
+        "capture_dropped_info": 16059905
+       },
+       "mb_per_second": 87.6,
+       "records_per_second_read": 864300,
+       "records_per_second_stored": 818,
+       "payload_sha256": "f0c13c63fb8a4166bf963b5a3d431659ef8a18940ea1399485799cf89f5e16f5",
+       "stored_bytes": 303104,
+       "payload_bytes": 63977
+      },
+      {
+       "wall_seconds": 19.113,
+       "cpu_seconds": 102.299,
+       "cores_used": 5.35,
+       "peak_rss_bytes": 61468672,
+       "phases_timers_on": false,
+       "records_read": 16075117,
+       "raw_bytes_read": 1629352119,
+       "blocks": 1,
+       "binary_reported_seconds": 19.1,
+       "templates": 99,
+       "overflow_sinks": 0,
+       "seal_seconds": 0.0,
+       "seal_pct_of_run": 0.1,
+       "seal_threads": 8,
+       "leaf_scan": {
+        "scans": 12372,
+        "clusters": 70,
+        "templates": 99,
+        "per_line_offered": 2.4,
+        "per_line_reached": 2.4,
+        "per_line_compared": 1.0,
+        "per_line_tokens": 17.3
+       },
+       "leaf_scan_pruning": {
+        "ruled_out_on_parameter_count_pct": 24.7,
+        "ruled_out_on_word_fingerprint_pct": 33.0,
+        "reached_a_string_comparison_pct": 42.3,
+        "tokens_per_comparison": 16.7
+       },
+       "rep": 2,
+       "records_stored": 15212,
+       "capture_counters": {
+        "capture_dropped_info": 16059905
+       },
+       "mb_per_second": 85.2,
+       "records_per_second_read": 841057,
+       "records_per_second_stored": 796,
+       "payload_sha256": "f0c13c63fb8a4166bf963b5a3d431659ef8a18940ea1399485799cf89f5e16f5",
+       "stored_bytes": 303104,
+       "payload_bytes": 63977
+      }
+     ],
+     "phases_run": {
+      "wall_seconds": 18.471,
+      "cpu_seconds": 98.092,
+      "cores_used": 5.31,
+      "peak_rss_bytes": 61456384,
+      "phases_timers_on": true,
+      "records_read": 16075117,
+      "raw_bytes_read": 1629352119,
+      "blocks": 1,
+      "binary_reported_seconds": 18.5,
+      "templates": 99,
+      "overflow_sinks": 0,
+      "seal_seconds": 0.0,
+      "seal_pct_of_run": 0.1,
+      "seal_threads": 8,
+      "leaf_scan": {
+       "scans": 12372,
+       "clusters": 70,
+       "templates": 99,
+       "per_line_offered": 2.4,
+       "per_line_reached": 2.4,
+       "per_line_compared": 1.0,
+       "per_line_tokens": 17.3
+      },
+      "leaf_scan_pruning": {
+       "ruled_out_on_parameter_count_pct": 24.7,
+       "ruled_out_on_word_fingerprint_pct": 33.0,
+       "reached_a_string_comparison_pct": 42.3,
+       "tokens_per_comparison": 16.7
+      },
+      "phases_pct_of_wall": {
+       "read": 8.7,
+       "prepare": 76.9,
+       "mine": 0.1,
+       "columns": 0.1,
+       "promote": 0.0,
+       "seal": 0.1
+      },
+      "rep": null,
+      "payload_sha256": "f0c13c63fb8a4166bf963b5a3d431659ef8a18940ea1399485799cf89f5e16f5",
+      "phases_unaccounted_pct": 14.1
+     },
+     "phase_timer_overhead_pct": -0.7,
+     "digest_stable_across_runs": true,
+     "recorded_baseline_digest": "8081e6618920d0d71076951ac01918f7721c450c6c1f6db1c8af52c9665925d1",
+     "digest_matches_recorded_baseline": null,
+     "digest_note": "not gated: [capture] deletes rows at ingest, so this store is supposed to differ from the recorded one."
+    }
+   ]
+  },
+  {
+   "corpus": "Thunderbird",
+   "path": "bench/data/lh2_Thunderbird/Thunderbird/Thunderbird_full.log",
+   "raw_bytes": 2516177713,
+   "configs": [
+    {
+     "config": "capture_off",
+     "capture_toml": null,
+     "runs": [
+      {
+       "wall_seconds": 170.766,
+       "cpu_seconds": 354.06,
+       "cores_used": 2.07,
+       "peak_rss_bytes": 382492672,
+       "phases_timers_on": false,
+       "records_read": 16601745,
+       "raw_bytes_read": 2516177713,
+       "blocks": 64,
+       "binary_reported_seconds": 170.7,
+       "templates": 11800,
+       "overflow_sinks": 0,
+       "seal_seconds": 56.6,
+       "seal_pct_of_run": 33.2,
+       "seal_threads": 8,
+       "leaf_scan": {
+        "scans": 15395636,
+        "clusters": 9036,
+        "templates": 11800,
+        "per_line_offered": 642.4,
+        "per_line_reached": 642.4,
+        "per_line_compared": 4.1,
+        "per_line_tokens": 46.7
+       },
+       "leaf_scan_pruning": {
+        "ruled_out_on_parameter_count_pct": 30.3,
+        "ruled_out_on_word_fingerprint_pct": 69.0,
+        "reached_a_string_comparison_pct": 0.6,
+        "tokens_per_comparison": 11.5
+       },
+       "rep": 1,
+       "records_stored": 16601745,
+       "capture_counters": {},
+       "mb_per_second": 14.7,
+       "records_per_second_read": 97219,
+       "records_per_second_stored": 97219,
+       "payload_sha256": "f2472168d93aaaede131bb83de77ab9b459dbd68186037fa6e7e5e439cd0c6fb",
+       "stored_bytes": 73269248,
+       "payload_bytes": 69029003
+      },
+      {
+       "wall_seconds": 167.394,
+       "cpu_seconds": 350.586,
+       "cores_used": 2.09,
+       "peak_rss_bytes": 381534208,
+       "phases_timers_on": false,
+       "records_read": 16601745,
+       "raw_bytes_read": 2516177713,
+       "blocks": 64,
+       "binary_reported_seconds": 167.4,
+       "templates": 11800,
+       "overflow_sinks": 0,
+       "seal_seconds": 54.7,
+       "seal_pct_of_run": 32.7,
+       "seal_threads": 8,
+       "leaf_scan": {
+        "scans": 15395636,
+        "clusters": 9036,
+        "templates": 11800,
+        "per_line_offered": 642.4,
+        "per_line_reached": 642.4,
+        "per_line_compared": 4.1,
+        "per_line_tokens": 46.7
+       },
+       "leaf_scan_pruning": {
+        "ruled_out_on_parameter_count_pct": 30.3,
+        "ruled_out_on_word_fingerprint_pct": 69.0,
+        "reached_a_string_comparison_pct": 0.6,
+        "tokens_per_comparison": 11.5
+       },
+       "rep": 2,
+       "records_stored": 16601745,
+       "capture_counters": {},
+       "mb_per_second": 15.0,
+       "records_per_second_read": 99178,
+       "records_per_second_stored": 99178,
+       "payload_sha256": "f2472168d93aaaede131bb83de77ab9b459dbd68186037fa6e7e5e439cd0c6fb",
+       "stored_bytes": 73269248,
+       "payload_bytes": 69029003
+      }
+     ],
+     "phases_run": {
+      "wall_seconds": 172.282,
+      "cpu_seconds": 355.353,
+      "cores_used": 2.06,
+      "peak_rss_bytes": 377909248,
+      "phases_timers_on": true,
+      "records_read": 16601745,
+      "raw_bytes_read": 2516177713,
+      "blocks": 64,
+      "binary_reported_seconds": 172.3,
+      "templates": 11800,
+      "overflow_sinks": 0,
+      "seal_seconds": 55.2,
+      "seal_pct_of_run": 32.0,
+      "seal_threads": 8,
+      "leaf_scan": {
+       "scans": 15395636,
+       "clusters": 9036,
+       "templates": 11800,
+       "per_line_offered": 642.4,
+       "per_line_reached": 642.4,
+       "per_line_compared": 4.1,
+       "per_line_tokens": 46.7
+      },
+      "leaf_scan_pruning": {
+       "ruled_out_on_parameter_count_pct": 30.3,
+       "ruled_out_on_word_fingerprint_pct": 69.0,
+       "reached_a_string_comparison_pct": 0.6,
+       "tokens_per_comparison": 11.5
+      },
+      "phases_pct_of_wall": {
+       "read": 1.1,
+       "prepare": 17.9,
+       "mine": 37.1,
+       "columns": 7.7,
+       "promote": 1.7,
+       "seal": 32.0
+      },
+      "rep": null,
+      "payload_sha256": "f2472168d93aaaede131bb83de77ab9b459dbd68186037fa6e7e5e439cd0c6fb",
+      "phases_unaccounted_pct": 2.5
+     },
+     "phase_timer_overhead_pct": 2.9,
+     "digest_stable_across_runs": true,
+     "recorded_baseline_digest": "f2472168d93aaaede131bb83de77ab9b459dbd68186037fa6e7e5e439cd0c6fb",
+     "digest_matches_recorded_baseline": true
+    },
+    {
+     "config": "capture_on_warn",
+     "capture_toml": "[capture]\nmin_severity = \"warn\"\n",
+     "runs": [
+      {
+       "wall_seconds": 37.21,
+       "cpu_seconds": 219.529,
+       "cores_used": 5.9,
+       "peak_rss_bytes": 71434240,
+       "phases_timers_on": false,
+       "records_read": 16601745,
+       "raw_bytes_read": 2516177713,
+       "blocks": 1,
+       "binary_reported_seconds": 37.2,
+       "templates": 16,
+       "overflow_sinks": 0,
+       "seal_seconds": 0.0,
+       "seal_pct_of_run": 0.0,
+       "seal_threads": 8,
+       "leaf_scan": {
+        "scans": 1525,
+        "clusters": 18,
+        "templates": 16,
+        "per_line_offered": 1.9,
+        "per_line_reached": 1.9,
+        "per_line_compared": 1.0,
+        "per_line_tokens": 16.9
+       },
+       "leaf_scan_pruning": {
+        "ruled_out_on_parameter_count_pct": 0.7,
+        "ruled_out_on_word_fingerprint_pct": 46.1,
+        "reached_a_string_comparison_pct": 53.2,
+        "tokens_per_comparison": 16.8
+       },
+       "rep": 1,
+       "records_stored": 2010,
+       "capture_counters": {
+        "capture_dropped_info": 16599735
+       },
+       "mb_per_second": 67.6,
+       "records_per_second_read": 446164,
+       "records_per_second_stored": 54,
+       "payload_sha256": "9c2057633a9ce69f889e85856b87870a0a57d161616ef94aa88d97b89dda72a0",
+       "stored_bytes": 233472,
+       "payload_bytes": 8522
+      },
+      {
+       "wall_seconds": 37.311,
+       "cpu_seconds": 219.51,
+       "cores_used": 5.88,
+       "peak_rss_bytes": 71143424,
+       "phases_timers_on": false,
+       "records_read": 16601745,
+       "raw_bytes_read": 2516177713,
+       "blocks": 1,
+       "binary_reported_seconds": 37.3,
+       "templates": 16,
+       "overflow_sinks": 0,
+       "seal_seconds": 0.0,
+       "seal_pct_of_run": 0.0,
+       "seal_threads": 8,
+       "leaf_scan": {
+        "scans": 1525,
+        "clusters": 18,
+        "templates": 16,
+        "per_line_offered": 1.9,
+        "per_line_reached": 1.9,
+        "per_line_compared": 1.0,
+        "per_line_tokens": 16.9
+       },
+       "leaf_scan_pruning": {
+        "ruled_out_on_parameter_count_pct": 0.7,
+        "ruled_out_on_word_fingerprint_pct": 46.1,
+        "reached_a_string_comparison_pct": 53.2,
+        "tokens_per_comparison": 16.8
+       },
+       "rep": 2,
+       "records_stored": 2010,
+       "capture_counters": {
+        "capture_dropped_info": 16599735
+       },
+       "mb_per_second": 67.4,
+       "records_per_second_read": 444956,
+       "records_per_second_stored": 54,
+       "payload_sha256": "9c2057633a9ce69f889e85856b87870a0a57d161616ef94aa88d97b89dda72a0",
+       "stored_bytes": 233472,
+       "payload_bytes": 8522
+      }
+     ],
+     "phases_run": {
+      "wall_seconds": 37.531,
+      "cpu_seconds": 220.582,
+      "cores_used": 5.88,
+      "peak_rss_bytes": 71512064,
+      "phases_timers_on": true,
+      "records_read": 16601745,
+      "raw_bytes_read": 2516177713,
+      "blocks": 1,
+      "binary_reported_seconds": 37.5,
+      "templates": 16,
+      "overflow_sinks": 0,
+      "seal_seconds": 0.0,
+      "seal_pct_of_run": 0.0,
+      "seal_threads": 8,
+      "leaf_scan": {
+       "scans": 1525,
+       "clusters": 18,
+       "templates": 16,
+       "per_line_offered": 1.9,
+       "per_line_reached": 1.9,
+       "per_line_compared": 1.0,
+       "per_line_tokens": 16.9
+      },
+      "leaf_scan_pruning": {
+       "ruled_out_on_parameter_count_pct": 0.7,
+       "ruled_out_on_word_fingerprint_pct": 46.1,
+       "reached_a_string_comparison_pct": 53.2,
+       "tokens_per_comparison": 16.8
+      },
+      "phases_pct_of_wall": {
+       "read": 6.1,
+       "prepare": 81.7,
+       "mine": 0.0,
+       "columns": 0.0,
+       "promote": 0.0,
+       "seal": 0.0
+      },
+      "rep": null,
+      "payload_sha256": "9c2057633a9ce69f889e85856b87870a0a57d161616ef94aa88d97b89dda72a0",
+      "phases_unaccounted_pct": 12.2
+     },
+     "phase_timer_overhead_pct": 0.9,
+     "digest_stable_across_runs": true,
+     "recorded_baseline_digest": "f2472168d93aaaede131bb83de77ab9b459dbd68186037fa6e7e5e439cd0c6fb",
+     "digest_matches_recorded_baseline": null,
+     "digest_note": "not gated: [capture] deletes rows at ingest, so this store is supposed to differ from the recorded one."
+    }
+   ]
+  },
+  {
+   "corpus": "HDFS",
+   "path": "bench/data/lh2_HDFS/HDFS/HDFS_full.log",
+   "raw_bytes": 1565682217,
+   "configs": [
+    {
+     "config": "capture_off",
+     "capture_toml": null,
+     "runs": [
+      {
+       "wall_seconds": 77.313,
+       "cpu_seconds": 171.166,
+       "cores_used": 2.21,
+       "peak_rss_bytes": 354951168,
+       "phases_timers_on": false,
+       "records_read": 11167740,
+       "raw_bytes_read": 1565682217,
+       "blocks": 43,
+       "binary_reported_seconds": 77.3,
+       "templates": 65,
+       "overflow_sinks": 0,
+       "seal_seconds": 33.4,
+       "seal_pct_of_run": 43.2,
+       "seal_threads": 8,
+       "leaf_scan": {
+        "scans": 11165635,
+        "clusters": 44,
+        "templates": 65,
+        "per_line_offered": 3.1,
+        "per_line_reached": 3.1,
+        "per_line_compared": 1.1,
+        "per_line_tokens": 12.7
+       },
+       "leaf_scan_pruning": {
+        "ruled_out_on_parameter_count_pct": 26.4,
+        "ruled_out_on_word_fingerprint_pct": 37.8,
+        "reached_a_string_comparison_pct": 35.8,
+        "tokens_per_comparison": 11.2
+       },
+       "rep": 1,
+       "records_stored": 11167740,
+       "capture_counters": {},
+       "mb_per_second": 20.3,
+       "records_per_second_read": 144448,
+       "records_per_second_stored": 144448,
+       "payload_sha256": "a05847fb82e8d8e4007c0628774769feff7430f4b9b255cc943bf9567897cfe6",
+       "stored_bytes": 72896512,
+       "payload_bytes": 66813944
+      },
+      {
+       "wall_seconds": 79.292,
+       "cpu_seconds": 175.5,
+       "cores_used": 2.21,
+       "peak_rss_bytes": 355020800,
+       "phases_timers_on": false,
+       "records_read": 11167740,
+       "raw_bytes_read": 1565682217,
+       "blocks": 43,
+       "binary_reported_seconds": 79.3,
+       "templates": 65,
+       "overflow_sinks": 0,
+       "seal_seconds": 34.4,
+       "seal_pct_of_run": 43.4,
+       "seal_threads": 8,
+       "leaf_scan": {
+        "scans": 11165635,
+        "clusters": 44,
+        "templates": 65,
+        "per_line_offered": 3.1,
+        "per_line_reached": 3.1,
+        "per_line_compared": 1.1,
+        "per_line_tokens": 12.7
+       },
+       "leaf_scan_pruning": {
+        "ruled_out_on_parameter_count_pct": 26.4,
+        "ruled_out_on_word_fingerprint_pct": 37.8,
+        "reached_a_string_comparison_pct": 35.8,
+        "tokens_per_comparison": 11.2
+       },
+       "rep": 2,
+       "records_stored": 11167740,
+       "capture_counters": {},
+       "mb_per_second": 19.7,
+       "records_per_second_read": 140843,
+       "records_per_second_stored": 140843,
+       "payload_sha256": "a05847fb82e8d8e4007c0628774769feff7430f4b9b255cc943bf9567897cfe6",
+       "stored_bytes": 72896512,
+       "payload_bytes": 66813944
+      }
+     ],
+     "phases_run": {
+      "wall_seconds": 80.454,
+      "cpu_seconds": 174.268,
+      "cores_used": 2.17,
+      "peak_rss_bytes": 355442688,
+      "phases_timers_on": true,
+      "records_read": 11167740,
+      "raw_bytes_read": 1565682217,
+      "blocks": 43,
+      "binary_reported_seconds": 80.4,
+      "templates": 65,
+      "overflow_sinks": 0,
+      "seal_seconds": 33.9,
+      "seal_pct_of_run": 42.2,
+      "seal_threads": 8,
+      "leaf_scan": {
+       "scans": 11165635,
+       "clusters": 44,
+       "templates": 65,
+       "per_line_offered": 3.1,
+       "per_line_reached": 3.1,
+       "per_line_compared": 1.1,
+       "per_line_tokens": 12.7
+      },
+      "leaf_scan_pruning": {
+       "ruled_out_on_parameter_count_pct": 26.4,
+       "ruled_out_on_word_fingerprint_pct": 37.8,
+       "reached_a_string_comparison_pct": 35.8,
+       "tokens_per_comparison": 11.2
+      },
+      "phases_pct_of_wall": {
+       "read": 1.8,
+       "prepare": 19.3,
+       "mine": 16.8,
+       "columns": 11.0,
+       "promote": 5.2,
+       "seal": 42.2
+      },
+      "rep": null,
+      "payload_sha256": "a05847fb82e8d8e4007c0628774769feff7430f4b9b255cc943bf9567897cfe6",
+      "phases_unaccounted_pct": 3.7
+     },
+     "phase_timer_overhead_pct": 4.1,
+     "digest_stable_across_runs": true
+    },
+    {
+     "config": "capture_on_warn",
+     "capture_toml": "[capture]\nmin_severity = \"warn\"\n",
+     "runs": [
+      {
+       "wall_seconds": 21.665,
+       "cpu_seconds": 116.453,
+       "cores_used": 5.38,
+       "peak_rss_bytes": 229859328,
+       "phases_timers_on": false,
+       "records_read": 11167740,
+       "raw_bytes_read": 1565682217,
+       "blocks": 2,
+       "binary_reported_seconds": 21.7,
+       "templates": 7,
+       "overflow_sinks": 0,
+       "seal_seconds": 1.3,
+       "seal_pct_of_run": 6.1,
+       "seal_threads": 8,
+       "leaf_scan": {
+        "scans": 361818,
+        "clusters": 5,
+        "templates": 7,
+        "per_line_offered": 1.0,
+        "per_line_reached": 1.0,
+        "per_line_compared": 1.0,
+        "per_line_tokens": 11.1
+       },
+       "leaf_scan_pruning": {
+        "ruled_out_on_parameter_count_pct": 0.0,
+        "ruled_out_on_word_fingerprint_pct": 1.5,
+        "reached_a_string_comparison_pct": 98.5,
+        "tokens_per_comparison": 11.1
+       },
+       "rep": 1,
+       "records_stored": 361818,
+       "capture_counters": {
+        "capture_dropped_info": 10805922
+       },
+       "mb_per_second": 72.3,
+       "records_per_second_read": 515474,
+       "records_per_second_stored": 16701,
+       "payload_sha256": "e8a7616ac062167b5a919d11c2ba5ce0125f24907b244117603c0fee1cf589c8",
+       "stored_bytes": 3567616,
+       "payload_bytes": 3302420
+      },
+      {
+       "wall_seconds": 21.619,
+       "cpu_seconds": 117.146,
+       "cores_used": 5.42,
+       "peak_rss_bytes": 229965824,
+       "phases_timers_on": false,
+       "records_read": 11167740,
+       "raw_bytes_read": 1565682217,
+       "blocks": 2,
+       "binary_reported_seconds": 21.6,
+       "templates": 7,
+       "overflow_sinks": 0,
+       "seal_seconds": 1.3,
+       "seal_pct_of_run": 6.0,
+       "seal_threads": 8,
+       "leaf_scan": {
+        "scans": 361818,
+        "clusters": 5,
+        "templates": 7,
+        "per_line_offered": 1.0,
+        "per_line_reached": 1.0,
+        "per_line_compared": 1.0,
+        "per_line_tokens": 11.1
+       },
+       "leaf_scan_pruning": {
+        "ruled_out_on_parameter_count_pct": 0.0,
+        "ruled_out_on_word_fingerprint_pct": 1.5,
+        "reached_a_string_comparison_pct": 98.5,
+        "tokens_per_comparison": 11.1
+       },
+       "rep": 2,
+       "records_stored": 361818,
+       "capture_counters": {
+        "capture_dropped_info": 10805922
+       },
+       "mb_per_second": 72.4,
+       "records_per_second_read": 516571,
+       "records_per_second_stored": 16736,
+       "payload_sha256": "e8a7616ac062167b5a919d11c2ba5ce0125f24907b244117603c0fee1cf589c8",
+       "stored_bytes": 3567616,
+       "payload_bytes": 3302420
+      }
+     ],
+     "phases_run": {
+      "wall_seconds": 21.45,
+      "cpu_seconds": 115.548,
+      "cores_used": 5.39,
+      "peak_rss_bytes": 229400576,
+      "phases_timers_on": true,
+      "records_read": 11167740,
+      "raw_bytes_read": 1565682217,
+      "blocks": 2,
+      "binary_reported_seconds": 21.4,
+      "templates": 7,
+      "overflow_sinks": 0,
+      "seal_seconds": 1.3,
+      "seal_pct_of_run": 6.2,
+      "seal_threads": 8,
+      "leaf_scan": {
+       "scans": 361818,
+       "clusters": 5,
+       "templates": 7,
+       "per_line_offered": 1.0,
+       "per_line_reached": 1.0,
+       "per_line_compared": 1.0,
+       "per_line_tokens": 11.1
+      },
+      "leaf_scan_pruning": {
+       "ruled_out_on_parameter_count_pct": 0.0,
+       "ruled_out_on_word_fingerprint_pct": 1.5,
+       "reached_a_string_comparison_pct": 98.5,
+       "tokens_per_comparison": 11.1
+      },
+      "phases_pct_of_wall": {
+       "read": 6.8,
+       "prepare": 71.5,
+       "mine": 2.1,
+       "columns": 1.7,
+       "promote": 0.5,
+       "seal": 6.2
+      },
+      "rep": null,
+      "payload_sha256": "e8a7616ac062167b5a919d11c2ba5ce0125f24907b244117603c0fee1cf589c8",
+      "phases_unaccounted_pct": 11.2
+     },
+     "phase_timer_overhead_pct": -0.8,
+     "digest_stable_across_runs": true
+    }
+   ]
+  },
+  {
+   "corpus": "OpenStack",
+   "path": "bench/data/lh2_OpenStack/OpenStack/OpenStack_full.log",
+   "raw_bytes": 61407564,
+   "configs": [
+    {
+     "config": "capture_off",
+     "capture_toml": null,
+     "runs": [
+      {
+       "wall_seconds": 2.804,
+       "cpu_seconds": 7.017,
+       "cores_used": 2.5,
+       "peak_rss_bytes": 265109504,
+       "phases_timers_on": false,
+       "records_read": 207632,
+       "raw_bytes_read": 61407564,
+       "blocks": 1,
+       "binary_reported_seconds": 2.8,
+       "templates": 74,
+       "overflow_sinks": 0,
+       "seal_seconds": 1.2,
+       "seal_pct_of_run": 43.7,
+       "seal_threads": 8,
+       "leaf_scan": {
+        "scans": 207654,
+        "clusters": 41,
+        "templates": 74,
+        "per_line_offered": 3.6,
+        "per_line_reached": 3.6,
+        "per_line_compared": 1.5,
+        "per_line_tokens": 29.3
+       },
+       "leaf_scan_pruning": {
+        "ruled_out_on_parameter_count_pct": 12.7,
+        "ruled_out_on_word_fingerprint_pct": 45.4,
+        "reached_a_string_comparison_pct": 41.9,
+        "tokens_per_comparison": 19.6
+       },
+       "rep": 1,
+       "records_stored": 207632,
+       "capture_counters": {},
+       "mb_per_second": 21.9,
+       "records_per_second_read": 74049,
+       "records_per_second_stored": 74049,
+       "payload_sha256": "e0f31d7028cf123f74a83daedd95d6b945f70af0621748482acc563f8cfa4fce",
+       "stored_bytes": 3125248,
+       "payload_bytes": 2773179
+      },
+      {
+       "wall_seconds": 2.764,
+       "cpu_seconds": 6.997,
+       "cores_used": 2.53,
+       "peak_rss_bytes": 266387456,
+       "phases_timers_on": false,
+       "records_read": 207632,
+       "raw_bytes_read": 61407564,
+       "blocks": 1,
+       "binary_reported_seconds": 2.8,
+       "templates": 74,
+       "overflow_sinks": 0,
+       "seal_seconds": 1.2,
+       "seal_pct_of_run": 42.8,
+       "seal_threads": 8,
+       "leaf_scan": {
+        "scans": 207654,
+        "clusters": 41,
+        "templates": 74,
+        "per_line_offered": 3.6,
+        "per_line_reached": 3.6,
+        "per_line_compared": 1.5,
+        "per_line_tokens": 29.3
+       },
+       "leaf_scan_pruning": {
+        "ruled_out_on_parameter_count_pct": 12.7,
+        "ruled_out_on_word_fingerprint_pct": 45.4,
+        "reached_a_string_comparison_pct": 41.9,
+        "tokens_per_comparison": 19.6
+       },
+       "rep": 2,
+       "records_stored": 207632,
+       "capture_counters": {},
+       "mb_per_second": 22.2,
+       "records_per_second_read": 75120,
+       "records_per_second_stored": 75120,
+       "payload_sha256": "e0f31d7028cf123f74a83daedd95d6b945f70af0621748482acc563f8cfa4fce",
+       "stored_bytes": 3125248,
+       "payload_bytes": 2773179
+      }
+     ],
+     "phases_run": {
+      "wall_seconds": 2.818,
+      "cpu_seconds": 7.071,
+      "cores_used": 2.51,
+      "peak_rss_bytes": 267436032,
+      "phases_timers_on": true,
+      "records_read": 207632,
+      "raw_bytes_read": 61407564,
+      "blocks": 1,
+      "binary_reported_seconds": 2.8,
+      "templates": 74,
+      "overflow_sinks": 0,
+      "seal_seconds": 1.2,
+      "seal_pct_of_run": 42.2,
+      "seal_threads": 8,
+      "leaf_scan": {
+       "scans": 207654,
+       "clusters": 41,
+       "templates": 74,
+       "per_line_offered": 3.6,
+       "per_line_reached": 3.6,
+       "per_line_compared": 1.5,
+       "per_line_tokens": 29.3
+      },
+      "leaf_scan_pruning": {
+       "ruled_out_on_parameter_count_pct": 12.7,
+       "ruled_out_on_word_fingerprint_pct": 45.4,
+       "reached_a_string_comparison_pct": 41.9,
+       "tokens_per_comparison": 19.6
+      },
+      "phases_pct_of_wall": {
+       "read": 1.7,
+       "prepare": 23.6,
+       "mine": 15.6,
+       "columns": 11.0,
+       "promote": 3.4,
+       "seal": 42.2
+      },
+      "rep": null,
+      "payload_sha256": "e0f31d7028cf123f74a83daedd95d6b945f70af0621748482acc563f8cfa4fce",
+      "phases_unaccounted_pct": 2.5
+     },
+     "phase_timer_overhead_pct": 2.0,
+     "digest_stable_across_runs": true
+    },
+    {
+     "config": "capture_on_warn",
+     "capture_toml": "[capture]\nmin_severity = \"warn\"\n",
+     "runs": [
+      {
+       "wall_seconds": 0.834,
+       "cpu_seconds": 5.008,
+       "cores_used": 6.0,
+       "peak_rss_bytes": 62849024,
+       "phases_timers_on": false,
+       "records_read": 207632,
+       "raw_bytes_read": 61407564,
+       "blocks": 1,
+       "binary_reported_seconds": 0.8,
+       "templates": 8,
+       "overflow_sinks": 0,
+       "seal_seconds": 0.0,
+       "seal_pct_of_run": 0.8,
+       "seal_threads": 8,
+       "leaf_scan": {
+        "scans": 3128,
+        "clusters": 6,
+        "templates": 8,
+        "per_line_offered": 1.0,
+        "per_line_reached": 1.0,
+        "per_line_compared": 1.0,
+        "per_line_tokens": 15.3
+       },
+       "leaf_scan_pruning": {
+        "ruled_out_on_parameter_count_pct": 0.0,
+        "ruled_out_on_word_fingerprint_pct": 0.0,
+        "reached_a_string_comparison_pct": 100.0,
+        "tokens_per_comparison": 15.3
+       },
+       "rep": 1,
+       "records_stored": 3128,
+       "capture_counters": {
+        "capture_dropped_info": 204504
+       },
+       "mb_per_second": 73.6,
+       "records_per_second_read": 248959,
+       "records_per_second_stored": 3751,
+       "payload_sha256": "8f7b6362546365d9546d654371377e03fd3e2a975501f8adb1b6371e07f20c08",
+       "stored_bytes": 233472,
+       "payload_bytes": 11240
+      },
+      {
+       "wall_seconds": 0.822,
+       "cpu_seconds": 4.96,
+       "cores_used": 6.03,
+       "peak_rss_bytes": 62644224,
+       "phases_timers_on": false,
+       "records_read": 207632,
+       "raw_bytes_read": 61407564,
+       "blocks": 1,
+       "binary_reported_seconds": 0.8,
+       "templates": 8,
+       "overflow_sinks": 0,
+       "seal_seconds": 0.0,
+       "seal_pct_of_run": 0.8,
+       "seal_threads": 8,
+       "leaf_scan": {
+        "scans": 3128,
+        "clusters": 6,
+        "templates": 8,
+        "per_line_offered": 1.0,
+        "per_line_reached": 1.0,
+        "per_line_compared": 1.0,
+        "per_line_tokens": 15.3
+       },
+       "leaf_scan_pruning": {
+        "ruled_out_on_parameter_count_pct": 0.0,
+        "ruled_out_on_word_fingerprint_pct": 0.0,
+        "reached_a_string_comparison_pct": 100.0,
+        "tokens_per_comparison": 15.3
+       },
+       "rep": 2,
+       "records_stored": 3128,
+       "capture_counters": {
+        "capture_dropped_info": 204504
+       },
+       "mb_per_second": 74.7,
+       "records_per_second_read": 252594,
+       "records_per_second_stored": 3805,
+       "payload_sha256": "8f7b6362546365d9546d654371377e03fd3e2a975501f8adb1b6371e07f20c08",
+       "stored_bytes": 233472,
+       "payload_bytes": 11240
+      }
+     ],
+     "phases_run": {
+      "wall_seconds": 0.832,
+      "cpu_seconds": 5.002,
+      "cores_used": 6.01,
+      "peak_rss_bytes": 62824448,
+      "phases_timers_on": true,
+      "records_read": 207632,
+      "raw_bytes_read": 61407564,
+      "blocks": 1,
+      "binary_reported_seconds": 0.8,
+      "templates": 8,
+      "overflow_sinks": 0,
+      "seal_seconds": 0.0,
+      "seal_pct_of_run": 0.8,
+      "seal_threads": 8,
+      "leaf_scan": {
+       "scans": 3128,
+       "clusters": 6,
+       "templates": 8,
+       "per_line_offered": 1.0,
+       "per_line_reached": 1.0,
+       "per_line_compared": 1.0,
+       "per_line_tokens": 15.3
+      },
+      "leaf_scan_pruning": {
+       "ruled_out_on_parameter_count_pct": 0.0,
+       "ruled_out_on_word_fingerprint_pct": 0.0,
+       "reached_a_string_comparison_pct": 100.0,
+       "tokens_per_comparison": 15.3
+      },
+      "phases_pct_of_wall": {
+       "read": 6.4,
+       "prepare": 79.1,
+       "mine": 0.9,
+       "columns": 0.9,
+       "promote": 0.1,
+       "seal": 0.8
+      },
+      "rep": null,
+      "payload_sha256": "8f7b6362546365d9546d654371377e03fd3e2a975501f8adb1b6371e07f20c08",
+      "phases_unaccounted_pct": 11.8
+     },
+     "phase_timer_overhead_pct": 1.2,
+     "digest_stable_across_runs": true
+    }
+   ]
+  },
+  {
+   "corpus": "Hadoop",
+   "path": "bench/data/lh2_Hadoop/Hadoop/Hadoop_full.log",
+   "raw_bytes": 31887283,
+   "configs": [
+    {
+     "config": "capture_off",
+     "capture_toml": null,
+     "runs": [
+      {
+       "wall_seconds": 1.203,
+       "cpu_seconds": 2.353,
+       "cores_used": 1.96,
+       "peak_rss_bytes": 162385920,
+       "phases_timers_on": false,
+       "records_read": 179993,
+       "raw_bytes_read": 31887283,
+       "blocks": 1,
+       "binary_reported_seconds": 1.2,
+       "templates": 275,
+       "overflow_sinks": 0,
+       "seal_seconds": 0.5,
+       "seal_pct_of_run": 38.7,
+       "seal_threads": 8,
+       "leaf_scan": {
+        "scans": 180039,
+        "clusters": 239,
+        "templates": 275,
+        "per_line_offered": 12.2,
+        "per_line_reached": 12.2,
+        "per_line_compared": 1.2,
+        "per_line_tokens": 15.6
+       },
+       "leaf_scan_pruning": {
+        "ruled_out_on_parameter_count_pct": 31.1,
+        "ruled_out_on_word_fingerprint_pct": 58.7,
+        "reached_a_string_comparison_pct": 10.2,
+        "tokens_per_comparison": 12.5
+       },
+       "rep": 1,
+       "records_stored": 179993,
+       "capture_counters": {},
+       "mb_per_second": 26.5,
+       "records_per_second_read": 149620,
+       "records_per_second_stored": 149620,
+       "payload_sha256": "73bebe9a53b0440e822232926b139b192e89d647920aef957a9b0fa95d27dcf2",
+       "stored_bytes": 1163264,
+       "payload_bytes": 876952
+      },
+      {
+       "wall_seconds": 1.209,
+       "cpu_seconds": 2.354,
+       "cores_used": 1.95,
+       "peak_rss_bytes": 162615296,
+       "phases_timers_on": false,
+       "records_read": 179993,
+       "raw_bytes_read": 31887283,
+       "blocks": 1,
+       "binary_reported_seconds": 1.2,
+       "templates": 275,
+       "overflow_sinks": 0,
+       "seal_seconds": 0.5,
+       "seal_pct_of_run": 39.4,
+       "seal_threads": 8,
+       "leaf_scan": {
+        "scans": 180039,
+        "clusters": 239,
+        "templates": 275,
+        "per_line_offered": 12.2,
+        "per_line_reached": 12.2,
+        "per_line_compared": 1.2,
+        "per_line_tokens": 15.6
+       },
+       "leaf_scan_pruning": {
+        "ruled_out_on_parameter_count_pct": 31.1,
+        "ruled_out_on_word_fingerprint_pct": 58.7,
+        "reached_a_string_comparison_pct": 10.2,
+        "tokens_per_comparison": 12.5
+       },
+       "rep": 2,
+       "records_stored": 179993,
+       "capture_counters": {},
+       "mb_per_second": 26.4,
+       "records_per_second_read": 148878,
+       "records_per_second_stored": 148878,
+       "payload_sha256": "73bebe9a53b0440e822232926b139b192e89d647920aef957a9b0fa95d27dcf2",
+       "stored_bytes": 1163264,
+       "payload_bytes": 876952
+      }
+     ],
+     "phases_run": {
+      "wall_seconds": 1.244,
+      "cpu_seconds": 2.388,
+      "cores_used": 1.92,
+      "peak_rss_bytes": 161513472,
+      "phases_timers_on": true,
+      "records_read": 179993,
+      "raw_bytes_read": 31887283,
+      "blocks": 1,
+      "binary_reported_seconds": 1.2,
+      "templates": 275,
+      "overflow_sinks": 0,
+      "seal_seconds": 0.5,
+      "seal_pct_of_run": 37.5,
+      "seal_threads": 8,
+      "leaf_scan": {
+       "scans": 180039,
+       "clusters": 239,
+       "templates": 275,
+       "per_line_offered": 12.2,
+       "per_line_reached": 12.2,
+       "per_line_compared": 1.2,
+       "per_line_tokens": 15.6
+      },
+      "leaf_scan_pruning": {
+       "ruled_out_on_parameter_count_pct": 31.1,
+       "ruled_out_on_word_fingerprint_pct": 58.7,
+       "reached_a_string_comparison_pct": 10.2,
+       "tokens_per_comparison": 12.5
+      },
+      "phases_pct_of_wall": {
+       "read": 2.4,
+       "prepare": 18.3,
+       "mine": 20.0,
+       "columns": 14.3,
+       "promote": 3.0,
+       "seal": 37.5
+      },
+      "rep": null,
+      "payload_sha256": "73bebe9a53b0440e822232926b139b192e89d647920aef957a9b0fa95d27dcf2",
+      "phases_unaccounted_pct": 4.5
+     },
+     "phase_timer_overhead_pct": 3.4,
+     "digest_stable_across_runs": true
+    },
+    {
+     "config": "capture_on_warn",
+     "capture_toml": "[capture]\nmin_severity = \"warn\"\n",
+     "runs": [
+      {
+       "wall_seconds": 0.352,
+       "cpu_seconds": 1.437,
+       "cores_used": 4.09,
+       "peak_rss_bytes": 54140928,
+       "phases_timers_on": false,
+       "records_read": 179993,
+       "raw_bytes_read": 31887283,
+       "blocks": 1,
+       "binary_reported_seconds": 0.3,
+       "templates": 41,
+       "overflow_sinks": 0,
+       "seal_seconds": 0.0,
+       "seal_pct_of_run": 6.1,
+       "seal_threads": 8,
+       "leaf_scan": {
+        "scans": 11956,
+        "clusters": 43,
+        "templates": 41,
+        "per_line_offered": 1.6,
+        "per_line_reached": 1.6,
+        "per_line_compared": 1.0,
+        "per_line_tokens": 14.1
+       },
+       "leaf_scan_pruning": {
+        "ruled_out_on_parameter_count_pct": 30.2,
+        "ruled_out_on_word_fingerprint_pct": 8.6,
+        "reached_a_string_comparison_pct": 61.2,
+        "tokens_per_comparison": 14.2
+       },
+       "rep": 1,
+       "records_stored": 11950,
+       "capture_counters": {
+        "capture_dropped_info": 168043
+       },
+       "mb_per_second": 90.6,
+       "records_per_second_read": 511344,
+       "records_per_second_stored": 33949,
+       "payload_sha256": "b223c76f63e12abfe1c0cc98c4bbc31ec2095dc9a522e8959569b6e2842b587f",
+       "stored_bytes": 258048,
+       "payload_bytes": 27747
+      },
+      {
+       "wall_seconds": 0.354,
+       "cpu_seconds": 1.437,
+       "cores_used": 4.06,
+       "peak_rss_bytes": 54046720,
+       "phases_timers_on": false,
+       "records_read": 179993,
+       "raw_bytes_read": 31887283,
+       "blocks": 1,
+       "binary_reported_seconds": 0.3,
+       "templates": 41,
+       "overflow_sinks": 0,
+       "seal_seconds": 0.0,
+       "seal_pct_of_run": 5.9,
+       "seal_threads": 8,
+       "leaf_scan": {
+        "scans": 11956,
+        "clusters": 43,
+        "templates": 41,
+        "per_line_offered": 1.6,
+        "per_line_reached": 1.6,
+        "per_line_compared": 1.0,
+        "per_line_tokens": 14.1
+       },
+       "leaf_scan_pruning": {
+        "ruled_out_on_parameter_count_pct": 30.2,
+        "ruled_out_on_word_fingerprint_pct": 8.6,
+        "reached_a_string_comparison_pct": 61.2,
+        "tokens_per_comparison": 14.2
+       },
+       "rep": 2,
+       "records_stored": 11950,
+       "capture_counters": {
+        "capture_dropped_info": 168043
+       },
+       "mb_per_second": 90.1,
+       "records_per_second_read": 508455,
+       "records_per_second_stored": 33757,
+       "payload_sha256": "b223c76f63e12abfe1c0cc98c4bbc31ec2095dc9a522e8959569b6e2842b587f",
+       "stored_bytes": 258048,
+       "payload_bytes": 27747
+      }
+     ],
+     "phases_run": {
+      "wall_seconds": 0.351,
+      "cpu_seconds": 1.433,
+      "cores_used": 4.09,
+      "peak_rss_bytes": 53829632,
+      "phases_timers_on": true,
+      "records_read": 179993,
+      "raw_bytes_read": 31887283,
+      "blocks": 1,
+      "binary_reported_seconds": 0.3,
+      "templates": 41,
+      "overflow_sinks": 0,
+      "seal_seconds": 0.0,
+      "seal_pct_of_run": 5.9,
+      "seal_threads": 8,
+      "leaf_scan": {
+       "scans": 11956,
+       "clusters": 43,
+       "templates": 41,
+       "per_line_offered": 1.6,
+       "per_line_reached": 1.6,
+       "per_line_compared": 1.0,
+       "per_line_tokens": 14.1
+      },
+      "leaf_scan_pruning": {
+       "ruled_out_on_parameter_count_pct": 30.2,
+       "ruled_out_on_word_fingerprint_pct": 8.6,
+       "reached_a_string_comparison_pct": 61.2,
+       "tokens_per_comparison": 14.2
+      },
+      "phases_pct_of_wall": {
+       "read": 8.2,
+       "prepare": 64.5,
+       "mine": 4.9,
+       "columns": 3.9,
+       "promote": 0.6,
+       "seal": 5.9
+      },
+      "rep": null,
+      "payload_sha256": "b223c76f63e12abfe1c0cc98c4bbc31ec2095dc9a522e8959569b6e2842b587f",
+      "phases_unaccounted_pct": 12.0
+     },
+     "phase_timer_overhead_pct": -0.3,
+     "digest_stable_across_runs": true
+    }
+   ]
+  }
+ ],
+ "run_context": {
+  "taken_on": "2026-10-22T21:41:22Z",
+  "host": {
+   "os": "linux",
+   "release": "7.0.0-1017-azure",
+   "arch": "aarch64",
+   "cpu": "Neoverse-N1",
+   "cores": 8,
+   "memory_bytes": 67279081472,
+   "machine": "linux 7.0.0-1017-azure, aarch64, 8 cores"
+  },
+  "cpu_state": {
+   "page_size": 4096,
+   "governor": null,
+   "mhz": null,
+   "smt": false,
+   "why": {
+    "governor": "/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor: No such file or directory",
+    "mhz": "/proc/cpuinfo has no 'cpu MHz' line (normal on aarch64) and /sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_cur_freq: No such file or directory. On an Azure VM the hypervisor owns the frequency and exposes no cpufreq at all."
+   }
+  },
+  "azure": {
+   "vm_size": "Standard_E8pds_v5",
+   "location": "westus2",
+   "name": "lp-bench-store",
+   "resource_group": "rg-logpress-bench"
+  },
+  "toolchain": {
+   "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+   "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)"
+  },
+  "scratch": {
+   "path": "/mnt/work/measure/bench/out/scratch",
+   "fstype": "ext4",
+   "from_env": false
+  },
+  "warmth": {
+   "verdict": "warm",
+   "first_over_best": 1.0,
+   "probe_secs": [
+    0.5948,
+    0.5947,
+    0.5952
+   ],
+   "probe_iterations": 8000000,
+   "how": "a fixed single-threaded loop, run 3 times; the first divided by the fastest. A parked CPU makes the first several times slower and the load average does not show it."
+  },
+  "warmup_discarded": 1,
+  "sampled": {
+   "one_minute_load": {
+    "n": 620,
+    "every_secs": 2.0,
+    "min": 1.74,
+    "median": 2.77,
+    "max": 6.17
+   },
+   "process_cores_used": {
+    "n": 619,
+    "every_secs": 2.0,
+    "min": 0.0,
+    "median": 0.0,
+    "max": 177.65
+   }
+  },
+  "elapsed_secs": 1237.19,
+  "load_per_core_median": 0.346,
+  "provisional": false
+ },
+ "date": "2026-10-22"
+}

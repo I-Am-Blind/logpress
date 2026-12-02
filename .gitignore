@@ -1,0 +1,47 @@
+/target
+*.db
+*.db-wal
+*.db-shm
+bench/data/
+# `bench/out/*`, not `bench/out/`: git won't descend into an excluded
+# directory, so the negations below would never be reached.
+bench/out/*
+# Except the navigability baseline: without it the script has nothing to
+# compare against, so `make ci` would never catch a regression.
+!bench/out/navigability.json
+# And the module-cycle baseline, for the same reason.
+!bench/out/module-cycles.json
+__pycache__/
+*.pyc
+node_modules/
+*.vsix
+.DS_Store
+
+# Local environment overrides. `.env.example` files stay tracked: they carry
+# pinned image versions and ports the scripts read directly. Copy to `.env`
+# to override locally; that copy stays out of git.
+.env
+.env.*
+!.env.example
+
+# An operator's own settings. logpress.toml.example is the tracked template.
+/logpress.toml
+
+# OpenObserve's own data directory: metadata SQLite, parquet files, and the
+# GeoLite2 databases it downloads on first boot. Not reproducible from the
+# repo; the scripts and compose.yaml beside it stay tracked.
+bench/openobserve/data/
+
+# The metrics PoC is a detached cargo project, so its build output is not
+# covered by the root target/ entry.
+bench/metrics-poc/target/
+
+# Private product/strategy docs, not for the public repo.
+docs/private/
+
+# Tauri client build output. No trailing slash on target: in CI it is a link.
+client/node_modules/
+client/src-tauri/target
+client/src-tauri/gen/
+# The engine sidecar, staged by client/scripts/stage-engine.sh
+client/src-tauri/binaries/

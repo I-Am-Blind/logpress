@@ -1,0 +1,356 @@
+{
+  "question": "ROLE_OBS is the largest column in a span store, it is the duration of every span, and it is the one value column offered no choice of encoding. What would the choices be worth?",
+  "answer": "Frame-of-reference is worth 9.15% of the column and 3.33% of the store: 3.7149 bytes a span becomes 3.3751. Nothing else in the encoder helps -- successive differences are 1.9% worse, a dictionary is 60% worse, and run-length is not offered at all. The unit divisor the column beside it uses is worth nothing here and the reason is arithmetic: not one duration in 262,144 divides by 1,000, so the rule choose_ts_unit follows returns the same nanoseconds it was given. It is worth a great deal on a coarser clock, and that is the part of this that generalises.",
+  "verdict": "Worth changing, and not changed here: the read side is another agent's file this week. What it needs is in `what_decode_needs`, and the two costs a reader should weigh before agreeing are in `what_it_costs`.",
+  "date": "2026-08-21",
+  "machine": "darwin 25.5.0, arm64, with two other agents building on it",
+  "method": "Every figure comes from crates/codec/examples/obs_column.rs, which builds each candidate with the codec's own writers -- write_svarint, BitWriter, the sizing rule inside choose_for -- and compresses it exactly the way compress_column does: zstd at DEFAULT_ZSTD_LEVEL, the plain bytes when that does not help, and no compression at all below 64 bytes. The span column is rebuilt from the corpus in bench/span-form/measure.py, in receiver order, and checked against the 973,828 bytes that file published before anything else is measured. It reproduces exactly, so the table below is priced on the column that ships and not on a model of it.",
+  "the_column": {
+    "what_it_holds": "obs - ts for every row. The span receiver stores a span's start time as the row timestamp and its end time as the observed time, so on a trace store this is the duration of every span in the system.",
+    "why_it_is_large": "It is written by crates/codec/src/block/build.rs at the ROLE_OBS push: a signed varint per row, straight into the column, with no tag byte and no call to choose_candidate. zstd is the only thing that ever looks at it, and it finds 7%.",
+    "distribution": {
+      "rows": 262144,
+      "min": 1200059,
+      "max": 92399897,
+      "mean": 23273352,
+      "median": 15733485,
+      "distinct": 261013,
+      "distinct_share": 0.995686,
+      "appearing_once": 259890,
+      "longest_run_of_one_value": 3,
+      "greatest_common_divisor": 1,
+      "divisible_by": {
+        "1e3": 249,
+        "1e6": 0,
+        "1e9": 0
+      },
+      "bit_widths": {
+        "21": 18395,
+        "22": 44969,
+        "23": 21793,
+        "24": 50432,
+        "25": 66229,
+        "26": 39131,
+        "27": 21195
+      },
+      "svarint_byte_widths": {
+        "4": 262144
+      }
+    },
+    "reading": "Every value is exactly four signed-varint bytes and the widths in bits run 21 to 27, so the varint framing spends 32 bits to carry at most 27. The values are 99.57% distinct and no value appears more than three times, which is what leaves the dictionary and run-length with nothing to hold on to. The greatest common divisor is 1.",
+    "floor": {
+      "bits_per_duration": 23.9445,
+      "bytes_per_duration": 2.9931
+    },
+    "floor_note": "A duration in this corpus is uniform over an interval 1.6 times its span's nominal length, so a coder that knew which of the eight spans a row was would still spend 2.9931 bytes on it. Today's 3.7149 is 0.72 bytes above that floor; frame-of-reference takes 47% of the gap and byte planes 68%. The rest is only reachable by conditioning on which span a row is, which a column encoder cannot see."
+  },
+  "candidates_on_the_span_column": {
+    "note": "Summed over the four blocks. `not offered` means the encoder's own condition for that candidate is not met on this column, not that it was left out of the measurement.",
+    "rows": 262144,
+    "blocks": 4,
+    "unit_exponent": 0,
+    "table": {
+      "shipped: bare svarint": {
+        "raw": 1048576,
+        "stored": 973828,
+        "bytes_per_row": 3.7149
+      },
+      "VT_INT": {
+        "raw": 1048580,
+        "stored": 973839,
+        "bytes_per_row": 3.7149
+      },
+      "VT_INT_FOR": {
+        "raw": 884760,
+        "stored": 884760,
+        "bytes_per_row": 3.3751
+      },
+      "VT_INT_DELTA": {
+        "raw": 1044949,
+        "stored": 992175,
+        "bytes_per_row": 3.7848
+      },
+      "VT_RLE": "not offered",
+      "VT_DICT": {
+        "raw": 1767640,
+        "stored": 1559992,
+        "bytes_per_row": 5.9509
+      },
+      "byte planes": {
+        "raw": 1048596,
+        "stored": 844882,
+        "bytes_per_row": 3.223
+      }
+    },
+    "what_the_shipped_selector_picks": "int_for",
+    "selector_note": "The same values handed to encode_str_column_no_dict as text, which is how every other value column reaches the selector, come back as int_for at 221,190 bytes a block. No new selection logic is needed to find this: the machinery already reaches the right answer, it is simply never asked."
+  },
+  "clock_shapes": {
+    "note": "Synthetic, one block each, and here to answer what one corpus cannot: whether the change is safe somewhere else.",
+    "measured": {
+      "logs and metrics: observed time equals the timestamp": {
+        "rows": 65536,
+        "blocks": 1,
+        "rows_per_block": 65536,
+        "distinct_values": 1,
+        "unit_exponent": 9,
+        "selector_pick_on_block_0": "const",
+        "selector_bytes_on_block_0": 3,
+        "candidates": {
+          "shipped: bare svarint": {
+            "raw": 65536,
+            "stored": 19,
+            "bytes_per_row": 0.0003
+          },
+          "VT_INT": {
+            "raw": 65537,
+            "stored": 20,
+            "bytes_per_row": 0.0003
+          },
+          "VT_INT_FOR": {
+            "raw": 3,
+            "stored": 3,
+            "bytes_per_row": 0.0
+          },
+          "VT_INT_DELTA": {
+            "raw": 65537,
+            "stored": 20,
+            "bytes_per_row": 0.0003
+          },
+          "VT_RLE": {
+            "raw": 7,
+            "stored": 7,
+            "bytes_per_row": 0.0001
+          },
+          "VT_DICT": {
+            "raw": 65538,
+            "stored": 21,
+            "bytes_per_row": 0.0003
+          },
+          "byte planes": {
+            "raw": 65538,
+            "stored": 21,
+            "bytes_per_row": 0.0003
+          },
+          "1e9 divisor, then VT_INT": {
+            "raw": 65537,
+            "stored": 20,
+            "bytes_per_row": 0.0003
+          },
+          "1e9 divisor, then VT_INT_FOR": {
+            "raw": 3,
+            "stored": 3,
+            "bytes_per_row": 0.0
+          },
+          "1e9 divisor, then VT_INT_DELTA": {
+            "raw": 65537,
+            "stored": 20,
+            "bytes_per_row": 0.0003
+          }
+        }
+      },
+      "millisecond clock, 1-100ms": {
+        "rows": 65536,
+        "blocks": 1,
+        "rows_per_block": 65536,
+        "distinct_values": 100,
+        "unit_exponent": 6,
+        "selector_pick_on_block_0": "int_for",
+        "selector_bytes_on_block_0": 115250,
+        "candidates": {
+          "shipped: bare svarint": {
+            "raw": 261469,
+            "stored": 78594,
+            "bytes_per_row": 1.1992
+          },
+          "VT_INT": {
+            "raw": 261470,
+            "stored": 78599,
+            "bytes_per_row": 1.1993
+          },
+          "VT_INT_FOR": {
+            "raw": 221189,
+            "stored": 115250,
+            "bytes_per_row": 1.7586
+          },
+          "VT_INT_DELTA": {
+            "raw": 258906,
+            "stored": 101802,
+            "bytes_per_row": 1.5534
+          },
+          "VT_RLE": "not offered",
+          "VT_DICT": {
+            "raw": 65936,
+            "stored": 55390,
+            "bytes_per_row": 0.8452
+          },
+          "byte planes": {
+            "raw": 262148,
+            "stored": 156481,
+            "bytes_per_row": 2.3877
+          },
+          "1e6 divisor, then VT_INT": {
+            "raw": 89662,
+            "stored": 64881,
+            "bytes_per_row": 0.99
+          },
+          "1e6 divisor, then VT_INT_FOR": {
+            "raw": 57347,
+            "stored": 57347,
+            "bytes_per_row": 0.875
+          },
+          "1e6 divisor, then VT_INT_DELTA": {
+            "raw": 74082,
+            "stored": 64928,
+            "bytes_per_row": 0.9907
+          }
+        }
+      },
+      "microsecond clock, 1-100ms": {
+        "rows": 65536,
+        "blocks": 1,
+        "rows_per_block": 65536,
+        "distinct_values": 47900,
+        "unit_exponent": 3,
+        "selector_pick_on_block_0": "int_for",
+        "selector_bytes_on_block_0": 221189,
+        "candidates": {
+          "shipped: bare svarint": {
+            "raw": 262114,
+            "stored": 229551,
+            "bytes_per_row": 3.5027
+          },
+          "VT_INT": {
+            "raw": 262115,
+            "stored": 233106,
+            "bytes_per_row": 3.5569
+          },
+          "VT_INT_FOR": {
+            "raw": 221189,
+            "stored": 221189,
+            "bytes_per_row": 3.3751
+          },
+          "VT_INT_DELTA": {
+            "raw": 260737,
+            "stored": 238338,
+            "bytes_per_row": 3.6367
+          },
+          "VT_RLE": "not offered",
+          "VT_DICT": {
+            "raw": 362192,
+            "stored": 321445,
+            "bytes_per_row": 4.9049
+          },
+          "byte planes": {
+            "raw": 262148,
+            "stored": 211914,
+            "bytes_per_row": 3.2336
+          },
+          "1e3 divisor, then VT_INT": {
+            "raw": 191792,
+            "stored": 164451,
+            "bytes_per_row": 2.5093
+          },
+          "1e3 divisor, then VT_INT_FOR": {
+            "raw": 139268,
+            "stored": 139268,
+            "bytes_per_row": 2.1251
+          },
+          "1e3 divisor, then VT_INT_DELTA": {
+            "raw": 186038,
+            "stored": 164075,
+            "bytes_per_row": 2.5036
+          }
+        }
+      },
+      "wide latencies, lognormal 1us-30s": {
+        "rows": 65536,
+        "blocks": 1,
+        "rows_per_block": 65536,
+        "distinct_values": 65508,
+        "unit_exponent": 0,
+        "selector_pick_on_block_0": "int",
+        "selector_bytes_on_block_0": 250386,
+        "candidates": {
+          "shipped: bare svarint": {
+            "raw": 267511,
+            "stored": 250385,
+            "bytes_per_row": 3.8206
+          },
+          "VT_INT": {
+            "raw": 267512,
+            "stored": 250386,
+            "bytes_per_row": 3.8206
+          },
+          "VT_INT_FOR": "not offered",
+          "VT_INT_DELTA": {
+            "raw": 271598,
+            "stored": 258921,
+            "bytes_per_row": 3.9508
+          },
+          "VT_RLE": "not offered",
+          "VT_DICT": {
+            "raw": 447489,
+            "stored": 397093,
+            "bytes_per_row": 6.0592
+          },
+          "byte planes": {
+            "raw": 327684,
+            "stored": 226136,
+            "bytes_per_row": 3.4506
+          }
+        }
+      }
+    },
+    "the_trap": {
+      "what": "Routing ROLE_OBS through choose_candidate without a divisor first regresses a millisecond clock by 46.6%.",
+      "why": "choose_candidate compares candidates on uncompressed size by default, and its own doc comment says why that is biased: bit-packed encodings straddle byte boundaries and destroy the redundancy zstd feeds on. A millisecond clock is exactly that case. Frame-of-reference is the smallest uncompressed and the selector duly picks it.",
+      "shipped_today": 78594,
+      "picked_without_a_divisor": 115250,
+      "regression": 0.4664,
+      "with_a_1e6_divisor_first": 57347,
+      "improvement": -0.2703,
+      "so": "The divisor is not an optional extra that happens to buy nothing on this corpus. It is the thing that makes candidate selection safe, and with it in front the uncompressed comparison picks the best-stored candidate on every shape measured here."
+    },
+    "what_generalises": "The divisor. It is worth nothing on this corpus and 27% on a millisecond clock, 39% on a microsecond clock. Frame-of-reference is the opposite: worth 9.15% here, worth nothing on wide latencies, where the encoder's own sizing rule declines to offer it and the column is left exactly as it is today but for one tag byte a block.",
+    "the_honest_caveat": "The 9.15% belongs to a corpus whose spans all last between 1.2 and 92 milliseconds. A production trace store holding a 10-microsecond cache read and a 30-second timeout in the same block has a range of 35 bits, and on that shape -- `wide latencies` above -- frame-of-reference is not offered and buys nothing. This is a trace-workload win on a corpus with a narrow duration spread, and it should not be quoted as more."
+  },
+  "if_it_were_changed": {
+    "span_store_today": {
+      "block_bytes": 2677167,
+      "block_bytes_per_span": 10.2126,
+      "change": 0.0
+    },
+    "with_frame_of_reference": {
+      "block_bytes": 2588099,
+      "block_bytes_per_span": 9.8728,
+      "change": -0.033269
+    },
+    "with_byte_planes": {
+      "block_bytes": 2548221,
+      "block_bytes_per_span": 9.7207,
+      "change": -0.048165
+    },
+    "log_corpora": "Unchanged, and for a reason no measurement can move: the mined path sets observed_time_unix_nano to the timestamp (crates/agent/src/ingest/writer.rs), so obs - ts is 0 on every row of every Loghub corpus. bench/results/constant-columns.json censused real blocks and found obs constant and all zero in every block of both stores it read. A column of zeros stores 25 bytes at the shipped block size and would store 3: frame-of-reference with a bit width of zero, which is the same three bytes the selector reaches as a constant when the values come to it as text. So Spark, HDFS, Hadoop and OpenStack in bench/results/real-datasets.json cannot move by more than 22 bytes a block, on stores of 24 to 72 megabytes.",
+    "a_second_benefit_not_in_bytes": "On every log and metric store this column is one raw byte per row -- 262,144 bytes a block at the shipped block size -- that decompresses to all zeros. As a constant it is three bytes, and the decompression and the 2 MiB of u64 it fills both go away. bench/results/constant-columns.json has just made the decoder fast at reading that stream; this would stop it being written."
+  },
+  "what_it_costs": {
+    "a_format_version_bump": "Any change to what ROLE_OBS holds makes blocks that older binaries cannot read. decode.rs rejects a block whose version is not FORMAT_VERSION, and Store::stamp_versions refuses a store whose block_format_version differs in either direction, with no migration in the tree. So this orphans every existing store. That is a bigger decision than 3.33% of a trace store and it belongs to whoever owns the release, not to this measurement.",
+    "ingest_work": "One pass to test divisibility and one to find the minimum and maximum, over a column that is already being walked. Frame-of-reference then writes bits instead of bytes. Nothing here compresses a candidate twice: measure_above_bytes stays off, which the trap above shows is safe once the divisor runs first."
+  },
+  "what_decode_needs": {
+    "owner": "crates/codec/src/block/decode.rs, held by another agent while this was measured. Nothing in that file was touched.",
+    "today": "read_svarint_rows(get(ROLE_OBS, 0, 0), n) at decode.rs:947, which reads n signed varints from a bare stream.",
+    "needed": [
+      "A tag byte at the head of the ROLE_OBS column, read before anything else: VT_INT, VT_INT_FOR and VT_INT_DELTA are the three the encoder would produce, and the bodies are exactly the ones decode_str_column already knows how to read for those tags.",
+      "A unit exponent for the observed-time column, alongside the timestamp's own in the block header. It cannot share the timestamp's: a store can have whole-millisecond durations and nanosecond timestamps, or the reverse. Reject an exponent above 9, the way the timestamp's is rejected at decode.rs:635, and multiply each value by 10^exponent after decoding.",
+      "The result stays a per-event stream of length n, not n_live. RES, SCOPE, DROPPED and FLAGS beside it are per-live and a shared helper that got that wrong would be caught by crates/codec/tests/block_counts.rs, which is where it should be caught and not in a store.",
+      "The constant case is the common one and is worth keeping cheap. An all-zero column becomes VT_INT_FOR with a bit width of zero: three bytes, and every row is the minimum. That is exactly RowColumn::Const, which read_svarint_rows already returns and which commit 0e1b7a1 added for this same stream, so it should feed that path and materialise nothing."
+    ],
+    "losslessness": "The divisor may only be applied when every value in the column divides exactly, which is the rule choose_ts_unit already follows, so the multiply on the way out is exact. obs - ts is written through wrapping_sub and can be negative or enormous when a producer leaves the observed time unset; frame-of-reference declines itself in that case, because choose_for returns None as soon as packing is not smaller than varints."
+  },
+  "reproduce": [
+    "python3 bench/obs-column/measure.py",
+    "cargo run --release -p logpress-codec --example obs_column -- <durations.txt>"
+  ]
+}

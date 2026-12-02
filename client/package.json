@@ -1,0 +1,17 @@
+{
+  "name": "logpress-client",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "stage-engine": "scripts/stage-engine.sh",
+    "test": "node --test \"test/*.test.js\"",
+    "preview": "python3 -m http.server 4173 --bind 127.0.0.1 --directory ui"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

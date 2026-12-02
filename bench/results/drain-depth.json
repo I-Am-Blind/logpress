@@ -1,0 +1,209 @@
+{
+  "question": "Does a deeper Drain tree make ingest faster, and what does it do to stored bytes?",
+  "answer": "No, and on Thunderbird the only depth that changes anything at all costs 13.5% more bytes for 3.9% more speed. Depth 5 is a bit-for-bit no-op on both corpora; depth 6 is a bit-for-bit no-op on Thunderbird. The reason is mechanical and is the real finding: the tokens the depth layers key on are the leading tokens, and on real logs the leading tokens are the ones that mask.",
+  "recommendation": "Keep depth = 4. Nothing was changed; both corpus digests are unmoved.",
+  "date": "2026-08-24",
+  "machine": "darwin 25.5.0, arm64, Apple M4 Pro, 12 cores, 24 GB, quiet",
+  "build": "cargo build --release -p logpress-agent at cc0b543, binary sha256 88a60e90a3e846abb1f5",
+  "NOT_A_PUBLISHED_NUMBER": "macOS. What is durable here is the candidate counts, the template counts and the payload digests -- all machine-independent by construction. The wall clocks are this machine on this afternoon.",
+
+  "method": {
+    "command": "./target/release/logpress --config <depth.toml> --data <fresh dir> ingest-file <corpus>",
+    "config": "A TOML holding nothing but `[mining] depth = N`, so every other knob is the shipped default.",
+    "service": "No --service flag. The `corpus` default is what the recorded digests used, and the service name is in every block's resource blob, so a name of a different length would move the digest for reasons unrelated to depth.",
+    "schedule": "Mirrored, per corpus: 4,5,6,7 then 7,6,5,4. This machine drifts ~12% over an afternoon (ab-harness-bias.json) and a straight sweep would measure the drift rather than the change. Fresh data directory per run, deleted after its digest was taken.",
+    "digest": "bench/ingest-parallel/digest.py, SHA-256 over every block payload in day-file then block-id order.",
+    "phases_off": "LOGPRESS_INGEST_PHASES was NOT set. Its per-line timers would have shown where the run goes but would also have been inside the number being measured."
+  },
+
+  "baseline_reproduced": {
+    "spark": "8081e6618920d0d71076951ac01918f7721c450c6c1f6db1c8af52c9665925d1, 24,257,056 payload bytes, 416 templates, 11.1 candidates offered per line. Matches bench/results/ingest-parallel.json and drain-fingerprint.json exactly.",
+    "thunderbird": "f2472168d93aaaede131bb83de77ab9b459dbd68186037fa6e7e5e439cd0c6fb, 69,029,003 payload bytes, 11,800 templates, 642.4 candidates offered per line. Matches exactly."
+  },
+
+  "why_the_knob_is_mostly_dead": {
+    "mechanism": "`token_layers()` is `depth - 3`, and the layers key on tokens 0, 1, 2, ... of the *masked* line. `descend_key` sends any token still holding a mask marker to the node's single wildcard child, so a masked leading token adds a layer that every line descends identically. The tree gets taller and not one leaf gets smaller.",
+    "spark_prefix": "Template texts start `<*> INFO spark.SecurityManager: ...`. Token 0 is the masked date-time -- dead. Token 1 is the severity word -- and the parse tree is already rooted per (service, severity), so within a scope every line has the same token 1. Dead for a second, independent reason. Token 2 is the logger name, which is what actually fans out. So depth 4 and depth 5 are the same tree, and depth 6 is the first depth that does anything.",
+    "thunderbird_prefix": "Template texts start `- <*> <*>.<*> tbird-admin1 ...`. Token 0 is a literal `-` on every line of the corpus -- one child, no discrimination. Tokens 1 and 2 are the masked epoch and the masked date. Token 3 is the hostname, the first token that fans out. So depths 4, 5 and 6 are the same tree and only depth 7 moves.",
+    "evidence": "Not inferred from the template text alone: the identical payload digests, cluster counts and per-line candidate counts across those depths are what prove the tree did not change."
+  },
+
+  "spark": {
+    "corpus": "bench/data/lh2_Spark/Spark/Spark_full.log",
+    "records": 16075117,
+    "rows": [
+      {
+        "depth": 4,
+        "wall_s": [33.5, 33.2],
+        "rec_s": [480444, 483738],
+        "offered_per_line": 11.1,
+        "reached_per_line": 11.1,
+        "compared_per_line": 1.1,
+        "words_compared_per_line": 12.2,
+        "clusters": 262,
+        "templates": 416,
+        "payload_sha256": "8081e6618920d0d71076951ac01918f7721c450c6c1f6db1c8af52c9665925d1",
+        "payload_bytes": 24257056,
+        "store_bytes": 24981504,
+        "blocks": 62,
+        "bytes_per_record": 1.5089
+      },
+      {
+        "depth": 5,
+        "wall_s": [33.5, 33.2],
+        "rec_s": [479472, 484356],
+        "offered_per_line": 11.1,
+        "reached_per_line": 11.1,
+        "compared_per_line": 1.1,
+        "words_compared_per_line": 12.2,
+        "clusters": 262,
+        "templates": 416,
+        "payload_sha256": "8081e6618920d0d71076951ac01918f7721c450c6c1f6db1c8af52c9665925d1",
+        "payload_bytes": 24257056,
+        "store_bytes": 24981504,
+        "blocks": 62,
+        "bytes_per_record": 1.5089,
+        "note": "Bit-for-bit identical to depth 4. The layer it adds keys on the severity word, which the scope already keys on."
+      },
+      {
+        "depth": 6,
+        "wall_s": [33.4, 33.5],
+        "rec_s": [481966, 480135],
+        "offered_per_line": 1.6,
+        "reached_per_line": 1.6,
+        "compared_per_line": 1.0,
+        "words_compared_per_line": 11.8,
+        "clusters": 369,
+        "templates": 419,
+        "payload_sha256": "0a722bb751ac1b315074b103add41883f337cfb144460c80cf836501b5a74421",
+        "payload_bytes": 24203967,
+        "store_bytes": 24920064,
+        "blocks": 62,
+        "bytes_per_record": 1.5056,
+        "note": "The one interesting cell in the whole sweep: 6.9x fewer candidates per line, 3 more templates, and 53,089 FEWER payload bytes (-0.22%). Deeper is smaller here, exactly as the hypothesis allowed -- a word baked into a template is a word not stored as a variable on every row. It is not, however, faster: the wall clock does not move."
+      },
+      {
+        "depth": 7,
+        "wall_s": [33.8, 34.1],
+        "rec_s": [475350, 471599],
+        "offered_per_line": 1.0,
+        "reached_per_line": 1.0,
+        "compared_per_line": 1.0,
+        "words_compared_per_line": 11.8,
+        "clusters": 474,
+        "templates": 428,
+        "payload_sha256": "a0af50facf6d1362c020b00ad5511f69b0440c84e1b245e91e00f2a6fd908838",
+        "payload_bytes": 24205044,
+        "store_bytes": 24920064,
+        "blocks": 62,
+        "bytes_per_record": 1.5057,
+        "note": "The leaf is down to a single candidate -- the tree has done all the work the scan used to. Still not faster, and 1,077 bytes larger than depth 6, so depth 6 is the byte optimum on this corpus."
+      }
+    ],
+    "reading": "Wall clock across all four depths spans 33.2s to 34.1s, 2.6%, and the deepest tree is the slowest of the four. Spark spends ~15% of ingest mining and the fingerprint already reduced its leaf scan to 1.1 string comparisons per line; there was no leaf-scan cost left for the tree to take."
+  },
+
+  "thunderbird": {
+    "corpus": "bench/data/lh2_Thunderbird/Thunderbird/Thunderbird_full.log",
+    "records": 16601745,
+    "rows": [
+      {
+        "depth": 4,
+        "wall_s": [67.8, 67.8],
+        "rec_s": [244985, 244832],
+        "offered_per_line": 642.4,
+        "reached_per_line": 642.4,
+        "compared_per_line": 4.1,
+        "words_compared_per_line": 46.7,
+        "clusters": 9036,
+        "templates": 11800,
+        "payload_sha256": "f2472168d93aaaede131bb83de77ab9b459dbd68186037fa6e7e5e439cd0c6fb",
+        "payload_bytes": 69029003,
+        "store_bytes": 72536064,
+        "blocks": 64,
+        "bytes_per_record": 4.1579
+      },
+      {
+        "depth": 5,
+        "wall_s": [68.3, 67.8],
+        "rec_s": [243239, 244712],
+        "offered_per_line": 642.4,
+        "reached_per_line": 642.4,
+        "compared_per_line": 4.1,
+        "words_compared_per_line": 46.7,
+        "clusters": 9036,
+        "templates": 11800,
+        "payload_sha256": "f2472168d93aaaede131bb83de77ab9b459dbd68186037fa6e7e5e439cd0c6fb",
+        "payload_bytes": 69029003,
+        "store_bytes": 72536064,
+        "blocks": 64,
+        "bytes_per_record": 4.1579,
+        "note": "Bit-for-bit identical to depth 4. The added layer keys on the masked epoch."
+      },
+      {
+        "depth": 6,
+        "wall_s": [67.8, 68.3],
+        "rec_s": [244810, 243107],
+        "offered_per_line": 642.4,
+        "reached_per_line": 642.4,
+        "compared_per_line": 4.1,
+        "words_compared_per_line": 46.7,
+        "clusters": 9036,
+        "templates": 11800,
+        "payload_sha256": "f2472168d93aaaede131bb83de77ab9b459dbd68186037fa6e7e5e439cd0c6fb",
+        "payload_bytes": 69029003,
+        "store_bytes": 72536064,
+        "blocks": 64,
+        "bytes_per_record": 4.1579,
+        "note": "Bit-for-bit identical to depth 4 as well. The added layer keys on the masked date."
+      },
+      {
+        "depth": 7,
+        "wall_s": [65.3, 65.0],
+        "rec_s": [254348, 255321],
+        "offered_per_line": 471.7,
+        "reached_per_line": 471.7,
+        "compared_per_line": 3.4,
+        "words_compared_per_line": 39.1,
+        "clusters": 37407,
+        "templates": 30160,
+        "payload_sha256": "9728f524ab6f85d78a5d8cb48e3cc78800c4d575e2238d2545af28eab4f28cc7",
+        "payload_bytes": 78314025,
+        "store_bytes": 86310912,
+        "blocks": 64,
+        "bytes_per_record": 4.7172,
+        "note": "The template table explodes: 11,800 -> 30,160, 2.56x. Payload grows 9,285,022 bytes, +13.5%. The candidate count falls only 27%, because the hostname layer splits a leaf that was already dominated by one busy host."
+      }
+    ],
+    "reading": "Depths 4, 5 and 6 are the same run three times over -- same digest, same cluster count, same candidate count. Depth 7 is 3.9% faster (67.8s -> 65.2s, against a 0.4% within-arm spread, so the speedup is real) and costs 13.5% more stored bytes and 2.56x the templates. That is the whole trade, and it is a bad one."
+  },
+
+  "the_trade_in_one_line": {
+    "thunderbird_depth_7_vs_4": {
+      "speed": "+4.1% rec/s, -3.9% wall (244,909 -> 254,835 rec/s; 67.8s -> 65.2s). Within-arm spread 0.0% and 0.5%, so it is resolved.",
+      "payload_bytes": "+9,285,022 (+13.5%)",
+      "bytes_per_record": "4.158 -> 4.717",
+      "templates": "11,800 -> 30,160 (2.56x)",
+      "verdict": "3.9% of ingest wall clock for 13.5% of every stored byte, forever."
+    },
+    "spark_depth_6_vs_4": {
+      "speed": "-0.2%, i.e. nothing (482,091 -> 481,051 rec/s across the mirrored pairs, against a 0.5% within-arm spread)",
+      "payload_bytes": "-53,089 (-0.22%)",
+      "bytes_per_record": "1.5089 -> 1.5056",
+      "templates": "416 -> 419",
+      "verdict": "A free 0.22%, but only on this corpus -- Thunderbird gets literally nothing at depth 6."
+    }
+  },
+
+  "why_it_does_not_speed_ingest_up": "The leaf scan is no longer where the time is. bench/results/drain-fingerprint.json took Thunderbird's string walks from 447.6 per line to 4.1; what remains of the scan is a `u32` parameter-count read per candidate, and 642 of those are cheap. Halving the count halves something that was already small. The depth knob was designed against the pre-fingerprint scan and arrived a change too late.",
+
+  "what_this_does_not_tell_you": [
+    "Nothing about depths above 7. Thunderbird's trend at 7 is already the wrong direction on bytes and there was no reason to keep going.",
+    "Nothing about corpora whose leading tokens are literal and discriminating. Both of these corpora bury their first real token behind a timestamp; a corpus that leads with a component name would behave completely differently, and depth would be a live knob for it.",
+    "Nothing about the live OTLP writer. Both corpora went through `ingest-file`.",
+    "Nothing about query cost at 30,160 templates. The Thunderbird depth-7 template table is 2.56x larger and nothing here measured what that does to a read.",
+    "Nothing on Linux or x86_64."
+  ],
+
+  "if_someone_wants_the_leaf_smaller": "The layers are wasted because they key on position, and position 0 of a real log line is a timestamp. A tree that keyed on the first *unmasked* token -- or on the first token that is not shared by every line in the scope -- would get Thunderbird's fan-out at depth 4 instead of depth 7. That is a different change and this file does not measure it."
+}

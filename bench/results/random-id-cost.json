@@ -1,0 +1,205 @@
+{
+  "question": "What share of stored bytes does a high-entropy, near-unique-per-row request id actually cost? Four ways to attack it exist -- truncate, derive from a secret, replace with a filter plus a short remnant, drop on compaction -- and none should be built until the prize is priced.",
+  "answer": "It is the largest single thing in the worst real corpus. On Loghub-2.0 OpenStack the req-<uuid> column is 1,646,592 of 2,912,256 stored bytes -- 56.5%. Synthesise true one-id-per-row cardinality on the same corpus and it is 3,080,192 of 4,345,856 -- 70.9%. This is nowhere near the 'under ~10%, not worth it' bar. The prize is real.",
+  "measured": "2026-08-23",
+  "commit": "664e40a05a7da41aa70dce13bdcb21c2639fae31",
+  "machine": "darwin 25.5.0, aarch64",
+
+  "method": {
+    "tool": "logpress advise, used as intended -- its per-column table is the encoding evidence. crates/agent/src/advise.rs.",
+    "why_an_ablation_was_also_needed": "advise reports a column as role/group/index and never prints the template text or a sample value, so nothing in its output says WHICH column is the request id. It also reports ROLE_DICT as one per-block total, so it cannot attribute dictionary entries to the column that caused them. Both gaps were closed by changing exactly that column and re-running: the diff names the column and splits its cost. See 'what_advise_could_not_answer'.",
+    "ablation": "bench/random-id-cost/make_variants.py rewrites only the req-<uuid> token and leaves every other byte of every line alone, including the other UUIDs on the same line (instance ids, tenant ids -- 2,069 distinct, low cardinality, not what is being priced).",
+    "variants": {
+      "orig": "Loghub-2.0 OpenStack_full.log as shipped",
+      "const": "every request id becomes one fixed UUID, so the column collapses to VT_CONST and costs a handful of bytes per group. The delta against orig is the column's whole cost. Same file size as orig, so the raw side is held constant.",
+      "trunc8": "the id keeps its first 8 hex digits, 32 bits of entropy. The truncation option, priced.",
+      "unique": "every occurrence gets a fresh random UUID, 192,174 distinct. This is the maximal-cardinality case the question is really about."
+    },
+    "commands": [
+      "python3 bench/random-id-cost/make_variants.py <outdir>",
+      "./target/release/logpress advise <log> --json --top 0 --analyse-blocks 2 --block-sizes 262144 --zstd-levels 7",
+      "./target/release/logpress --data <dir> ingest-file <log>   # whole-directory bytes"
+    ],
+    "sweeps_restricted": "--block-sizes and --zstd-levels were pinned to the shipped defaults (262144 / 7) so advise ran one sweep step instead of nine. This does not touch the encoding analysis, which always runs at the defaults.",
+    "basis": "Two bases are reported and they are not interchangeable. 'block bytes' is advise's sum of sealed block payloads. 'whole directory' is blocks plus meta.db, measured by a real ingest-file, which is the basis docs/BENCHMARKS.md requires for a published number. The share is quoted from the whole-directory figures.",
+    "single_block": "OpenStack is 207,632 records and DEFAULT_BLOCK_EVENTS is 262,144 (crates/codec/src/block/build.rs:51), so the whole corpus is ONE block. The advise per-column table therefore covers 100% of the data, not a 2-block sample. --analyse-blocks is not a limitation here.",
+    "sha256": {
+      "bench/data/lh2_OpenStack/OpenStack/OpenStack_full.log": "220f1395a35138263eeda81ba8729f1e37e7be365339cfca9a28ccd94e04310d",
+      "bench/data/lh2_Hadoop/Hadoop/Hadoop_full.log": "55b0395991c5c9a3f2a261436cdb156c634cb065feca9e088b28e37431a368d5",
+      "const.log": "7c8161f85c63deb58c2f73a21f862859adb45e20c5bfebef69535d75a90aa53a",
+      "trunc8.log": "a3a447011ed9e09d8f831c8074b01a1ac2c46174dfaf0001819923db6c6fe596",
+      "unique.log": "ac139d7aa6060fd5073802d14cd071030b7181416614a9f73eabe1c26778b42b"
+    }
+  },
+
+  "corpus_facts": {
+    "records": 207632,
+    "raw_bytes": 61407564,
+    "lines_carrying_a_req_id": 192174,
+    "distinct_req_ids": 90406,
+    "rows_per_req_id": 2.13,
+    "note": "The brief called this a 'unique-per-row random request ID'. It is not. Real OpenStack request ids repeat 2.13 times on average and 15,458 lines carry none. The corpus as shipped is a HIGH-cardinality case, not the MAXIMAL one, which is why the 'unique' variant exists.",
+    "other_uuids_on_the_same_lines": {
+      "instance_uuid_occurrences": 51549,
+      "distinct_instance_uuids": 2069,
+      "comment": "Low cardinality, dictionary-encoded, cheap. Left untouched by every variant."
+    }
+  },
+
+  "headline": {
+    "whole_directory_bytes": {
+      "orig": 2912256,
+      "const": 1265664,
+      "trunc8": 1724416,
+      "unique": 4345856
+    },
+    "real_request_id_cost_bytes": 1646592,
+    "real_request_id_share_pct": 56.54,
+    "unique_cardinality_cost_bytes": 3080192,
+    "unique_cardinality_share_pct": 70.88,
+    "truncation_to_32_bits_saves_bytes": 1187840,
+    "truncation_to_32_bits_saves_pct": 40.79
+  },
+
+  "block_bytes": {
+    "note": "advise baseline, max_events=262144, zstd_level=7, one block each. Prefer bytes/event to ratios per house rules; ratios are omitted for trunc8 because it shrinks the raw side.",
+    "orig":   { "raw": 61407564, "stored": 2773179, "bytes_per_event": 13.36, "templates": 74 },
+    "const":  { "raw": 61407564, "stored": 1129058, "bytes_per_event": 5.44,  "templates": 74 },
+    "trunc8": { "raw": 56026692, "stored": 1587033, "bytes_per_event": 7.64,  "templates": 74 },
+    "unique": { "raw": 61407564, "stored": 4201658, "bytes_per_event": 20.24, "templates": 74 },
+    "real_cost_bytes": 1644121,
+    "real_cost_pct": 59.29,
+    "unique_cost_bytes": 3072600,
+    "unique_cost_pct": 73.13,
+    "bytes_per_event_attributable_to_the_id": { "real": 7.92, "unique": 14.80 },
+    "bytes_per_row_that_carries_an_id": { "real": 8.56, "unique": 15.99 }
+  },
+
+  "the_split_that_decides_which_option_to_build": {
+    "question_as_posed": "Split the id's cost into (1) the dictionary entries -- the ID strings -- and (2) the reference stream, one index per row. Truncation attacks only the first; dropping attacks both. If the reference stream dominates, 16 bytes to 8 saves far less than arithmetic promises.",
+    "answer": "The premise does not hold for this codec. At unique cardinality the selector does not dictionary-encode the column at all. It picks VT_UUID -- a raw fixed-width column of 16 binary bytes per row with no dictionary and no reference stream -- because dict is measurably WORSE. There is no reference stream to dominate. Truncation and dropping attack the same 100%.",
+    "real_corpus_orig_minus_const_block_bytes": {
+      "VT_UUID raw value bytes": 1512540,
+      "ROLE_DICT entries (the id strings)": 79390,
+      "VT_DICT reference streams": 35367,
+      "VT_RLE run streams": 18078,
+      "extra VT_CONST columns (negative)": -1330,
+      "residual, headers and directory": 76,
+      "total": 1644121,
+      "value_bytes_total": 1591930,
+      "value_bytes_pct": 96.83,
+      "reference_streams_total": 53445,
+      "reference_streams_pct": 3.25
+    },
+    "unique_cardinality_unique_minus_const_block_bytes": {
+      "VT_UUID raw value bytes": 3074916,
+      "ROLE_DICT entries": -12,
+      "VT_DICT reference streams": 15,
+      "VT_RLE run streams": 19,
+      "extra VT_CONST columns (negative)": -2508,
+      "residual": 170,
+      "total": 3072600,
+      "value_bytes_pct": 99.999,
+      "reference_streams_pct": 0.001,
+      "comment": "The reference-stream delta is +34 bytes on a 3,072,600-byte change. It is not a rounding argument; it is zero."
+    },
+    "implication": "Truncation gets essentially the full arithmetic saving. Measured: keeping 32 of 128 bits saved 1,187,840 whole-directory bytes, 72.1% of the id's cost, against the 75% the arithmetic promises. The 3-point gap is the surviving `req-` prefix and the column directory, not a reference stream."
+  },
+
+  "encoding": {
+    "chosen": "VT_UUID",
+    "vtype_value": 5,
+    "defined_at": "crates/codec/src/column.rs:28",
+    "achieved": "Exactly 16.00 stored bytes per row, 1.00x against its own uncompressed form. On the original corpus var/uuid is 16 columns holding 96,597 rows, 1,545,584 uncompressed and 1,545,584 stored -- zstd removes literally nothing.",
+    "was_it_the_right_choice": "Yes, and advise confirms it by really compressing every alternative. On the largest group (70,718 rows) VT_UUID cost 1,131,490 against dict 1,290,874, raw 1,428,721 and front 1,450,897. dict loses by 14% because it pays for the entries AND the indices. Every one of the 68 uuid columns in the unique variant is the same story.",
+    "the_win_it_already_delivered": "VT_UUID is not doing nothing. It canonicalises 36 text characters to 16 binary bytes, a 2.25x win over the text, and that is the entire win available. There is no encoding left to try. This is the one column class where the codec has genuinely run out of moves, which is exactly why the remaining options are all product decisions rather than codec work.",
+    "advise_verdict": "advise flagged no conservative miss on any uuid column. On the largest it named rle as the best alternative at 1,131,518 bytes -- 28 bytes worse than the choice."
+  },
+
+  "how_it_compares_to_the_other_large_columns": {
+    "note": "OpenStack, original, one block. B/row is stored bytes divided by rows of that kind.",
+    "rows": [
+      { "kind": "var/uuid",    "columns": 16,  "rows": 96597,   "uncompressed": 1545584, "stored": 1545584, "ratio": 1.00, "bytes_per_row": 16.00 },
+      { "kind": "var/front",   "columns": 78,  "rows": 207692,  "uncompressed": 1503164, "stored": 539231,  "ratio": 2.79, "bytes_per_row": 2.60 },
+      { "kind": "var/dec",     "columns": 14,  "rows": 106994,  "uncompressed": 391403,  "stored": 304378,  "ratio": 1.29, "bytes_per_row": 2.84 },
+      { "kind": "ROLE_DICT",   "columns": 1,   "rows": null,    "uncompressed": 448879,  "stored": 144579,  "ratio": 3.10, "bytes_per_row": null },
+      { "kind": "var/dict",    "columns": 77,  "rows": 148376,  "uncompressed": 276426,  "stored": 91597,   "ratio": null, "bytes_per_row": 0.62, "comment": "references only; its entries are in ROLE_DICT" },
+      { "kind": "var/rle",     "columns": 134, "rows": 1126882, "uncompressed": 406772,  "stored": 76992,   "ratio": 5.28, "bytes_per_row": 0.068 },
+      { "kind": "var/int_for", "columns": 17,  "rows": 50161,   "uncompressed": 40364,   "stored": 23067,   "ratio": 1.75, "bytes_per_row": 0.46 },
+      { "kind": "var/const",   "columns": 282, "rows": 641905,  "uncompressed": 4977,    "stored": 4977,    "ratio": 1.00, "bytes_per_row": 0.008 }
+    ],
+    "finding": "var/uuid is 5.6x the bytes-per-row of the next worst column class (var/dec at 2.84) and 235x var/rle. It is 55.7% of block bytes while holding 4.1% of the rows. Nothing else in the corpus is close."
+  },
+
+  "control_hadoop": {
+    "file": "bench/data/lh2_Hadoop/Hadoop/Hadoop_full.log",
+    "raw_bytes": 31887283,
+    "records": 179993,
+    "block_stored_bytes": 876940,
+    "bytes_per_event": 4.87,
+    "templates": 275,
+    "uuid_columns": 0,
+    "largest_kinds": "var/front 429628, var/dict 205660 plus 125962 of ROLE_DICT entries, var/int_for 50807",
+    "finding": "Hadoop has no high-entropy id column at all, and stores 4.87 bytes/event. OpenStack stores 13.36. Neutralise OpenStack's request id and it stores 5.44 -- back in Hadoop's range. The gap between the best and worst real corpora is very largely this one column."
+  },
+
+  "template_shredding_regression_check": {
+    "background": "real-datasets.json records a bug where the signed-number pattern matched '-5' inside 'req-5a2050e7-...' and shredded UUIDs into template literals, minting a template per request id: 5,345 templates on 207,632 records, ratio 9.99x. Fixed in 7b9edcf by requiring \\B before the sign.",
+    "still_fixed": true,
+    "templates_now": 74,
+    "templates_recorded_after_the_fix": 88,
+    "strongest_control": "const.log has ONE distinct request id and unique.log has 192,174. Both mine to exactly 74 templates, as do orig and trunc8. If the sign pattern were still shredding UUIDs, unique.log would mint tens of thousands more templates than const.log. The counts are identical, so request-id content has no effect on template mining whatsoever.",
+    "drift_note": "88 -> 74 templates since real-datasets.json was written on 2026-08-19. That is unrelated later work, not this bug. OpenStack whole-directory bytes have likewise drifted 2,867,200 -> 2,912,256; the 2,912,256 figure already appears in the OpenObserve table in docs/BENCHMARKS.md, so the two agree at current HEAD."
+  },
+
+  "corrections_to_the_framing_this_was_asked_under": [
+    {
+      "claim": "levers.json concludes 'once a value is dictionary-encoded its internal entropy stops mattering; only its CARDINALITY does' -- verify this reading and correct me if it is wrong.",
+      "verdict": "The sentence is in the file, but the file had ALREADY corrected it before this work started. levers.json carries a CORRECTION field and a corrected_finding that say exactly what is measured here: 'For values stored in a raw fixed-width column -- trace ids, UUIDs, IPv4 addresses -- entropy is what costs, and it costs a great deal ... OpenStack's var:uuid column compresses at exactly 1.00x and is 55% of that corpus.' Nothing needed overturning. This run confirms the existing correction and puts an end-to-end number on it: 55.7% of block bytes, and the corrected_finding's 55% was right."
+    },
+    {
+      "claim": "levers.json is misleading because it was measured on corpus30, generated with --id-pool 40000, so the ids repeat and dictionary-encode.",
+      "verdict": "Wrong on the mechanism and on the corpus. identifier_levers was measured with the Rust loadgen on 10,000,000 events, not corpus30. levers.json's own CORRECTION gives the real reason: the runs used loadgen defaults, where trace_attr is 'none' (crates/agent/examples/loadgen.rs:296) and trace_id_field is false (crates/agent/examples/loadgen.rs:298), so they stored NO trace ids at all. They measured the order/customer/session pool. The ids did not merely repeat -- the random-id column was absent."
+    },
+    {
+      "claim": "OpenStack has a unique-per-row random request id.",
+      "verdict": "No. 90,406 distinct ids over 192,174 occurrences, 2.13 rows per id, and 15,458 lines carry none. High cardinality, not maximal. The maximal case had to be synthesised, and it is worse: 70.9% instead of 56.5%."
+    },
+    {
+      "claim": "Truncation attacks only the dictionary entries; dropping the column attacks both entries and reference stream. If the reference stream dominates, 16 bytes to 8 saves far less than arithmetic promises.",
+      "verdict": "Wrong for this codec, and the concern is void. At unique cardinality the column is VT_UUID, raw 16 bytes per row, with no dictionary and no reference stream -- the reference-stream delta is +34 bytes on a 3,072,600-byte change. Truncation and dropping attack the same 100%, and truncation was measured to deliver 72.1% of the id's cost against the 75% the arithmetic promises."
+    },
+    {
+      "claim": "If it is under ~10% of stored bytes on the worst real corpus, the honest answer is 'not worth it'.",
+      "verdict": "It is 56.5%, and 70.9% at the cardinality the question is actually about. The gate is cleared by more than five times over."
+    },
+    {
+      "claim": "advise --analyse-blocks defaults to 2, implying the per-column table is a sample.",
+      "verdict": "Not a limitation on this corpus. 207,632 records against DEFAULT_BLOCK_EVENTS 262,144 means one block, so the table covers 100% of the data. Worth knowing before anyone discounts the numbers as a 2-block sample."
+    },
+    {
+      "claim": "A release binary exists at target/release/logpress; make bench-build rebuilds it.",
+      "verdict": "The binary was stale -- built 15 minutes before the most recent commit touching crates/. And `make bench-build` fails in this environment: cargo is not on PATH and the Makefile's `export PATH := $(HOME)/.cargo/bin:$(PATH)` does not take effect, so it must be run as `PATH=\"$HOME/.cargo/bin:$PATH\" cargo build --release`. All numbers here are from a binary rebuilt at 664e40a with a clean crates/ tree."
+    }
+  ],
+
+  "what_advise_could_not_answer": [
+    "It never names a column. Output is role/group/index with no template text and no sample value, so nothing in it identifies which column holds the request id. On OpenStack that column is spread across 16 template groups (68 in the unique variant) and there is no way to pick them out of 626 analysed columns from the report alone. The ablation did the identifying.",
+    "It cannot attribute dictionary bytes to a column. ROLE_DICT is reported as one per-block fixed-role total. chosen_selfcontained_bytes is a documented upper bound per column that double-counts entries shared with other columns, so summing it does not give the split. The 79,390 bytes of request-id dictionary entries came from the ablation diff, not the tool.",
+    "It reports block payload bytes only, never meta.db, so the whole-directory basis docs/BENCHMARKS.md requires needed a separate ingest-file run.",
+    "Neither gap is a defect for the job advise was built for -- second-guessing the selector's encoding choice -- and for that job it answered cleanly and decisively. But a per-column question about a NAMED field needs either the template text in the report or an ablation."
+  ],
+
+  "what_this_does_not_tell_you": [
+    "One corpus. OpenStack is the extreme case and Hadoop is the control; Spark, HDFS and Thunderbird were not measured for this. Spark stores 1.55 bytes/event and almost certainly has no column like this, so the fleet-wide prize is much smaller than 56.5%. Nothing here estimates it.",
+    "One block. The whole corpus fits in a single block, so nothing measured here says how the cost behaves across many blocks, where the database-wide dictionary and cross-block promotion apply. At unique cardinality nothing reaches the dictionary, so the effect is probably small -- but 'probably' is not measured.",
+    "'const' is a proxy for dropping the column, not a real drop. A real drop also removes the template variable slot; measured, that would save slightly more, since the const variant pays 1,330 bytes for the extra VT_CONST columns it creates.",
+    "No query numbers at all. Truncating or dropping a request id damages the one thing it exists for -- fetching every line of one request. No latency, recall or correctness figure was taken. The bytes say the prize is large; they say nothing about what it costs to collect.",
+    "Truncation was priced for bytes only. 32 bits over 90,406 ids is about one expected collision, which is harmless here and is NOT representative: a deployment with billions of requests is a different regime, and no collision-rate or query-precision number was measured.",
+    "'unique' is synthetic. Real random UUIDs substituted into a real corpus -- line structure and every other field are genuine, but the id distribution is not any real deployment's.",
+    "Of the four options, only truncation was measured. Derive-from-a-secret was not: on this evidence a derived id is still one distinct value per row and would still store 16 bytes per row unless it is recomputable at read time from something already stored, which is a design question this run cannot settle. Filter-plus-remnant was not measured. Drop-on-compaction was not modelled -- it saves the same bytes but only past the retention boundary, so its value depends on the age mix of the data, which is not measured here.",
+    "No ingest or query time was recorded for any variant. Bytes only."
+  ],
+
+  "verdict": "Build something. On the worst real corpus a high-entropy request id is 56.5% of everything stored, and 70.9% at true one-id-per-row cardinality. The codec has no move left: VT_UUID already takes the only win available, canonicalising 36 text characters to 16 binary bytes, and compresses at exactly 1.00x on top of that. The reference-stream worry that would have blunted truncation does not exist here -- there is no reference stream, so truncation collects essentially the full arithmetic saving, measured at 40.8% of stored bytes for keeping 32 of 128 bits. Which of the four options to build is a product decision about what a request id is for, not a storage one, and this file deliberately does not make it: the bytes are the same for truncate and for drop, and the difference between them is entirely about query."
+}

@@ -1,0 +1,33 @@
+# A stock OpenTelemetry Collector pointed at logpress: the ordinary otlphttp
+# exporter with only its endpoint changed.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+processors:
+  batch:
+    timeout: 1s
+
+exporters:
+  otlphttp/logpress:
+    # host.docker.internal reaches the agent running on the host.
+    endpoint: http://host.docker.internal:14318
+    # Left at the default: the otlphttp exporter sends gzip unless told
+    # otherwise, and the receiver must handle it.
+    # compression: gzip
+    tls:
+      insecure: true
+
+service:
+  pipelines:
+    logs:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlphttp/logpress]
+  telemetry:
+    logs:
+      level: info

@@ -1,0 +1,484 @@
+{
+ "question": "How many blocks do the byte-pair map and the column probe rule out for --contains, and what does each cost?",
+ "harness": "bench/contains-probe/measure.py",
+ "shape": "query --since ALL --contains NEEDLE --limit 100",
+ "statistic": "median elapsed_ms of 5 interleaved rounds, result cache removed before every run, 1.5s idle after each; counts from the last round",
+ "arms": {
+  "default": "defaults",
+  "probe_on": {
+   "LOGPRESS_QUERY_PROBE": "1"
+  },
+  "no_filters": {
+   "LOGPRESS_QUERY_BIGRAM": "0"
+  }
+ },
+ "stores": {
+  "q0": {
+   "rare": {
+    "needle": "/api/v1/shipments/426f2d31-7fb6-fbd9-4b0a-1fedccb65234",
+    "default": {
+     "blocks_total": 44,
+     "blocks_decoded": 44,
+     "blocks_pruned_bigram": 0,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.02,
+     "events_matched": 1,
+     "elapsed_ms": 887.97,
+     "speedup_vs_no_filters": 1.0
+    },
+    "probe_on": {
+     "blocks_total": 44,
+     "blocks_decoded": 10,
+     "blocks_pruned_bigram": 0,
+     "blocks_pruned_contains": 34,
+     "probe_ms": 764.399,
+     "events_matched": 1,
+     "elapsed_ms": 1402.61,
+     "speedup_vs_no_filters": 0.64
+    },
+    "no_filters": {
+     "blocks_total": 44,
+     "blocks_decoded": 44,
+     "blocks_pruned_bigram": 0,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.034,
+     "events_matched": 1,
+     "elapsed_ms": 891.36
+    }
+   },
+   "common": {
+    "needle": "/api/v1/search",
+    "default": {
+     "blocks_total": 1,
+     "blocks_decoded": 1,
+     "blocks_pruned_bigram": 0,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.003,
+     "events_matched": 100,
+     "elapsed_ms": 112.59,
+     "speedup_vs_no_filters": 0.94
+    },
+    "probe_on": {
+     "blocks_total": 1,
+     "blocks_decoded": 1,
+     "blocks_pruned_bigram": 0,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 19.956,
+     "events_matched": 100,
+     "elapsed_ms": 127.12,
+     "speedup_vs_no_filters": 0.83
+    },
+    "no_filters": {
+     "blocks_total": 1,
+     "blocks_decoded": 1,
+     "blocks_pruned_bigram": 0,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.002,
+     "events_matched": 100,
+     "elapsed_ms": 105.66
+    }
+   },
+   "absent": {
+    "needle": "zzzz-no-such-string-zzzz",
+    "default": {
+     "blocks_total": 0,
+     "blocks_decoded": 0,
+     "blocks_pruned_bigram": 44,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.0,
+     "events_matched": 0,
+     "elapsed_ms": 16.59,
+     "speedup_vs_no_filters": 67.52
+    },
+    "probe_on": {
+     "blocks_total": 0,
+     "blocks_decoded": 0,
+     "blocks_pruned_bigram": 44,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.0,
+     "events_matched": 0,
+     "elapsed_ms": 18.37,
+     "speedup_vs_no_filters": 60.98
+    },
+    "no_filters": {
+     "blocks_total": 44,
+     "blocks_decoded": 44,
+     "blocks_pruned_bigram": 0,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.022,
+     "events_matched": 0,
+     "elapsed_ms": 1120.15
+    }
+   }
+  },
+  "corpus30": {
+   "rare": {
+    "needle": "/api/v1/shipments/426f2d31-7fb6-fbd9-4b0a-1fedccb65234",
+    "default": {
+     "blocks_total": 44,
+     "blocks_decoded": 44,
+     "blocks_pruned_bigram": 0,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.033,
+     "events_matched": 1,
+     "elapsed_ms": 920.98,
+     "speedup_vs_no_filters": 1.0
+    },
+    "probe_on": {
+     "blocks_total": 44,
+     "blocks_decoded": 10,
+     "blocks_pruned_bigram": 0,
+     "blocks_pruned_contains": 34,
+     "probe_ms": 773.659,
+     "events_matched": 1,
+     "elapsed_ms": 1413.33,
+     "speedup_vs_no_filters": 0.65
+    },
+    "no_filters": {
+     "blocks_total": 44,
+     "blocks_decoded": 44,
+     "blocks_pruned_bigram": 0,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.023,
+     "events_matched": 1,
+     "elapsed_ms": 921.13
+    }
+   },
+   "common": {
+    "needle": "/api/v1/search",
+    "default": {
+     "blocks_total": 1,
+     "blocks_decoded": 1,
+     "blocks_pruned_bigram": 0,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.003,
+     "events_matched": 100,
+     "elapsed_ms": 111.37,
+     "speedup_vs_no_filters": 1.01
+    },
+    "probe_on": {
+     "blocks_total": 1,
+     "blocks_decoded": 1,
+     "blocks_pruned_bigram": 0,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 22.283,
+     "events_matched": 100,
+     "elapsed_ms": 130.84,
+     "speedup_vs_no_filters": 0.86
+    },
+    "no_filters": {
+     "blocks_total": 1,
+     "blocks_decoded": 1,
+     "blocks_pruned_bigram": 0,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.003,
+     "events_matched": 100,
+     "elapsed_ms": 112.4
+    }
+   },
+   "absent": {
+    "needle": "zzzz-no-such-string-zzzz",
+    "default": {
+     "blocks_total": 0,
+     "blocks_decoded": 0,
+     "blocks_pruned_bigram": 44,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.0,
+     "events_matched": 0,
+     "elapsed_ms": 17.74,
+     "speedup_vs_no_filters": 65.52
+    },
+    "probe_on": {
+     "blocks_total": 0,
+     "blocks_decoded": 0,
+     "blocks_pruned_bigram": 44,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.0,
+     "events_matched": 0,
+     "elapsed_ms": 18.7,
+     "speedup_vs_no_filters": 62.16
+    },
+    "no_filters": {
+     "blocks_total": 44,
+     "blocks_decoded": 44,
+     "blocks_pruned_bigram": 0,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.025,
+     "events_matched": 0,
+     "elapsed_ms": 1162.32
+    }
+   }
+  },
+  "spark3m": {
+   "rare": {
+    "needle": "OutOfMemoryError",
+    "default": {
+     "blocks_total": 1,
+     "blocks_decoded": 1,
+     "blocks_pruned_bigram": 11,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.003,
+     "events_matched": 2,
+     "elapsed_ms": 50.68,
+     "speedup_vs_no_filters": 2.09
+    },
+    "probe_on": {
+     "blocks_total": 1,
+     "blocks_decoded": 1,
+     "blocks_pruned_bigram": 11,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 2.296,
+     "events_matched": 2,
+     "elapsed_ms": 50.52,
+     "speedup_vs_no_filters": 2.09
+    },
+    "no_filters": {
+     "blocks_total": 12,
+     "blocks_decoded": 12,
+     "blocks_pruned_bigram": 0,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.004,
+     "events_matched": 2,
+     "elapsed_ms": 105.69
+    }
+   },
+   "common": {
+    "needle": "BlockManager",
+    "default": {
+     "blocks_total": 1,
+     "blocks_decoded": 1,
+     "blocks_pruned_bigram": 0,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.005,
+     "events_matched": 100,
+     "elapsed_ms": 56.64,
+     "speedup_vs_no_filters": 1.01
+    },
+    "probe_on": {
+     "blocks_total": 1,
+     "blocks_decoded": 1,
+     "blocks_pruned_bigram": 0,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.053,
+     "events_matched": 100,
+     "elapsed_ms": 57.59,
+     "speedup_vs_no_filters": 0.99
+    },
+    "no_filters": {
+     "blocks_total": 1,
+     "blocks_decoded": 1,
+     "blocks_pruned_bigram": 0,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.005,
+     "events_matched": 100,
+     "elapsed_ms": 57.26
+    }
+   },
+   "absent": {
+    "needle": "zzzz-no-such-string-zzzz",
+    "default": {
+     "blocks_total": 0,
+     "blocks_decoded": 0,
+     "blocks_pruned_bigram": 12,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.0,
+     "events_matched": 0,
+     "elapsed_ms": 2.9,
+     "speedup_vs_no_filters": 37.74
+    },
+    "probe_on": {
+     "blocks_total": 0,
+     "blocks_decoded": 0,
+     "blocks_pruned_bigram": 12,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.0,
+     "events_matched": 0,
+     "elapsed_ms": 4.13,
+     "speedup_vs_no_filters": 26.5
+    },
+    "no_filters": {
+     "blocks_total": 12,
+     "blocks_decoded": 12,
+     "blocks_pruned_bigram": 0,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.007,
+     "events_matched": 0,
+     "elapsed_ms": 109.45
+    }
+   }
+  },
+  "spark16m": {
+   "rare": {
+    "needle": "OutOfMemoryError",
+    "default": {
+     "blocks_total": 3,
+     "blocks_decoded": 3,
+     "blocks_pruned_bigram": 59,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.004,
+     "events_matched": 4,
+     "elapsed_ms": 91.5,
+     "speedup_vs_no_filters": 3.54
+    },
+    "probe_on": {
+     "blocks_total": 3,
+     "blocks_decoded": 3,
+     "blocks_pruned_bigram": 59,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 3.289,
+     "events_matched": 4,
+     "elapsed_ms": 93.06,
+     "speedup_vs_no_filters": 3.48
+    },
+    "no_filters": {
+     "blocks_total": 62,
+     "blocks_decoded": 62,
+     "blocks_pruned_bigram": 0,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.022,
+     "events_matched": 4,
+     "elapsed_ms": 323.87
+    }
+   },
+   "common": {
+    "needle": "BlockManager",
+    "default": {
+     "blocks_total": 1,
+     "blocks_decoded": 1,
+     "blocks_pruned_bigram": 0,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.002,
+     "events_matched": 100,
+     "elapsed_ms": 57.12,
+     "speedup_vs_no_filters": 1.05
+    },
+    "probe_on": {
+     "blocks_total": 1,
+     "blocks_decoded": 1,
+     "blocks_pruned_bigram": 0,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.051,
+     "events_matched": 100,
+     "elapsed_ms": 57.44,
+     "speedup_vs_no_filters": 1.04
+    },
+    "no_filters": {
+     "blocks_total": 1,
+     "blocks_decoded": 1,
+     "blocks_pruned_bigram": 0,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.002,
+     "events_matched": 100,
+     "elapsed_ms": 59.91
+    }
+   },
+   "absent": {
+    "needle": "zzzz-no-such-string-zzzz",
+    "default": {
+     "blocks_total": 0,
+     "blocks_decoded": 0,
+     "blocks_pruned_bigram": 62,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.0,
+     "events_matched": 0,
+     "elapsed_ms": 5.37,
+     "speedup_vs_no_filters": 68.45
+    },
+    "probe_on": {
+     "blocks_total": 0,
+     "blocks_decoded": 0,
+     "blocks_pruned_bigram": 62,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.0,
+     "events_matched": 0,
+     "elapsed_ms": 4.63,
+     "speedup_vs_no_filters": 79.38
+    },
+    "no_filters": {
+     "blocks_total": 62,
+     "blocks_decoded": 62,
+     "blocks_pruned_bigram": 0,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.015,
+     "events_matched": 0,
+     "elapsed_ms": 367.55
+    }
+   }
+  }
+ },
+ "run_context": {
+  "taken_on": "2026-10-15T18:09:22Z",
+  "host": {
+   "os": "darwin",
+   "release": "25.6.0",
+   "arch": "arm64",
+   "cpu": "Apple M4 Pro",
+   "cores": 12,
+   "memory_bytes": 25769803776,
+   "machine": "darwin 25.6.0, arm64, 12 cores"
+  },
+  "cpu_state": {
+   "page_size": 16384,
+   "governor": null,
+   "mhz": null,
+   "smt": null,
+   "why": {
+    "mhz": "sysctl hw.cpufrequency is absent on Apple silicon; the SoC does not expose it",
+    "governor": "darwin has no cpufreq governor; the kernel owns DVFS and exposes no policy to read",
+    "smt": "darwin exposes no SMT flag; compare hw.physicalcpu against hw.logicalcpu instead"
+   },
+   "physical_cores": 12
+  },
+  "azure": {
+   "available": false,
+   "why": "no Azure instance metadata service; not running on an Azure VM"
+  },
+  "toolchain": {
+   "rustc": "rustc 1.95.0 (59807616e 2026-04-14)",
+   "cargo": "cargo 1.95.0 (f2d3ce0bd 2026-03-21)"
+  },
+  "scratch": {
+   "path": "/Users/amjadali/Desktop/logpress/bench/out/scratch",
+   "fstype": null,
+   "from_env": false,
+   "why": "could not determine the filesystem type; on darwin there is no /proc/mounts to parse. The tmpfs guard cannot fire here, so a Linux host is the one that can prove this."
+  },
+  "warmth": {
+   "verdict": "warm",
+   "first_over_best": 1.01,
+   "probe_secs": [
+    0.1762,
+    0.1746,
+    0.1745
+   ],
+   "probe_iterations": 8000000,
+   "how": "a fixed single-threaded loop, run 3 times; the first divided by the fastest. A parked CPU makes the first several times slower and the load average does not show it."
+  },
+  "warmup_discarded": 10,
+  "sampled": {
+   "one_minute_load": {
+    "n": 171,
+    "every_secs": 2.0,
+    "min": 1.69,
+    "median": 2.45,
+    "max": 4.0
+   },
+   "process_cores_used": {
+    "n": 170,
+    "every_secs": 2.0,
+    "min": 0.0,
+    "median": 0.07,
+    "max": 5.4
+   }
+  },
+  "elapsed_secs": 341.17,
+  "load_per_core_median": 0.204,
+  "provisional": false
+ },
+ "date": "2026-10-15",
+ "binary": {
+  "path": "/Users/amjadali/Desktop/logpress/target/release/logpress",
+  "sha256": "e3f375947d62896b6ce81a178f144231e1f4b5965ba18fb6d2ca094972cf1218",
+  "version": "logpress 0.1.0 (12be8b70a52d 2026-10-15)"
+ }
+}

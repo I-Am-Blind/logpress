@@ -1,0 +1,94 @@
+{
+  "note": "Levers tested on 10,000,000 events. Ratio is reported but bytes/event is the honest metric: several of these change the raw side too, and ratio rewards logging more or punishes logging less regardless of what is actually stored.",
+  "identifier_levers": {
+    "correlated_baseline": {
+      "raw": 1164836785,
+      "stored": 44425216,
+      "bytes_per_event": 4.44,
+      "ratio": 26.22
+    },
+    "zipf_id_access": {
+      "raw": 1160033178,
+      "stored": 43245568,
+      "bytes_per_event": 4.32,
+      "ratio": 26.82
+    },
+    "sdk_sequential_ids": {
+      "raw": 1017047916,
+      "stored": 43925504,
+      "bytes_per_event": 4.39,
+      "ratio": 23.15
+    },
+    "both": {
+      "raw": 1017047916,
+      "stored": 42471424,
+      "bytes_per_event": 4.25,
+      "ratio": 23.95
+    },
+    "finding": "Making identifiers structured (a per-process counter instead of 128 random bits) barely moved storage: 4.44 -> 4.39 bytes/event. Once a value is dictionary-encoded its internal entropy stops mattering; only its CARDINALITY does, because the cost is the reference stream, not the stored string. The lever for identifiers is therefore fewer distinct values referenced per block, not shorter values. Skewed access helps for a related reason: hot values get the dictionary's smallest reference ids.",
+    "metric_trap": "Sequential ids store LESS (4.44 -> 4.39 B/event) while the ratio DROPS 26.22x -> 23.15x, because shorter identifiers shrink the denominator. Any claim quoted as a ratio must state whether the raw side was held constant.",
+    "CORRECTION": "These runs used the loadgen defaults, where trace_attr is \"none\" and trace_id_field is false, so they stored NO trace ids at all. They therefore measured only the order/customer/session pool, which is dictionary-encoded. The finding below is correct FOR DICTIONARY-ENCODED VALUES and was over-generalised to identifiers as a class.",
+    "corrected_finding": "Cardinality is what costs for values that reach a dictionary, because the price is the reference stream. For values stored in a raw fixed-width column -- trace ids, UUIDs, IPv4 addresses -- entropy is what costs, and it costs a great deal: a random trace id is 2.090 bytes/event where an SDK-generated counter is 0.027, a 77x difference. OpenStack's var:uuid column compresses at exactly 1.00x and is 55% of that corpus, which is the same effect in real data."
+  },
+  "log_more_for_less": {
+    "hypothesis": "Log more context, chosen so it compresses away, and the ceiling rises by adding data rather than removing it.",
+    "measured": [
+      {
+        "extra_attributes_per_event": 0,
+        "raw": 1160033178,
+        "stored": 43245568,
+        "bytes_per_event": 4.325,
+        "ratio": 26.82
+      },
+      {
+        "extra_attributes_per_event": 2,
+        "raw": 1730033178,
+        "stored": 43782144,
+        "bytes_per_event": 4.378,
+        "ratio": 39.51
+      },
+      {
+        "extra_attributes_per_event": 4,
+        "raw": 2190033178,
+        "stored": 43782144,
+        "bytes_per_event": 4.378,
+        "ratio": 50.02
+      },
+      {
+        "extra_attributes_per_event": 8,
+        "raw": 3330033178,
+        "stored": 43782144,
+        "bytes_per_event": 4.378,
+        "ratio": 76.06
+      }
+    ],
+    "verdict": "Confirmed. 2.9x more logged context for +1.2% storage, and fields 3 through 8 cost exactly zero additional bytes.",
+    "mechanism": "Attributes are transposed into per-key columns inside a template group. A column whose rows all carry the same value encodes as VT_CONST: stored once per block, independent of how many events reference it.",
+    "honesty_caveats": [
+      "The 76x figure must NOT be quoted as a compression ratio. It is the arithmetic consequence of adding constant data to the numerator. The honest statement is 'a constant attribute costs about zero', or the bytes/event column.",
+      "Six of the eight attributes used (deployment.environment, service.version, host.name, cloud.region, k8s.namespace.name, k8s.pod.name) genuinely are constant per process, so the result is realistic for those. http.route is low-cardinality and would be near-free. client.address is NOT: a per-event client IP is high-cardinality and costs real bytes -- var:ipv4 is already 4.9 MB in this workload.",
+      "Constant per-process attributes belong in the resource table, which stores them once by construction. This experiment shows the codec degrades gracefully when an SDK sends them per event anyway; it is not an argument for doing so."
+    ],
+    "product_implication": "The affordable-observability argument is stronger than the compression-ratio argument: retaining substantially more context per event costs almost nothing, provided the added fields are low-cardinality."
+  },
+  "block_size_on_realistic_workload": {
+    "262144": {
+      "stored": 44425216,
+      "ratio": 26.22
+    },
+    "524288": {
+      "stored": 43114496,
+      "ratio": 27.02
+    },
+    "1048576": {
+      "stored": 43110400,
+      "ratio": 27.02
+    },
+    "verdict": "524k is the knee; 1M buys nothing."
+  },
+  "timestamps_and_grouping": {
+    "question": "Does making the stream periodic hurt delta-of-delta timestamps?",
+    "answer": "No. TS, REPEAT and OBS are per-event streams kept in arrival order; only the variable columns are transposed per template. The ts column costs 780-969 bytes per 10,000,000 events either way. This is precisely the failure that was measured on the ClickHouse side, where adding template_id to ORDER BY reordered rows and made the timestamp columns 4x larger (2.31 -> 9.24 MiB) by breaking DoubleDelta.",
+    "citation_2026_08_19": "When this was written the ClickHouse figure came from a run whose results were never checked in. It has since been re-run and committed as signoz-sort-variants.json. The 4x holds: a fresh end-to-end rebuild of the same synthetic corpus gives 2,426,161 -> 9,677,141 bytes (2.31 -> 9.23 MiB, 3.99x), against the original 9,690,998 bytes -- a 0.14% difference that is part-merge jitter. Two things the original sentence did not say, both now measured: the control isolates it, since carrying template_id as a column WITHOUT putting it in the sort key leaves the timestamp columns byte-identical to stock; and 4x is the mild case, not a constant. On Loghub-2.0 Hadoop the same change moves the same column 7,349 -> 301,031 bytes, 40.96x. Quote it as corpus-specific."
+  }
+}

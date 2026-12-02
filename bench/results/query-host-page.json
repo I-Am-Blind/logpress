@@ -1,0 +1,239 @@
+{
+  "question": "`--host` counted 80 rows and showed none. The window fix taught the decoder which of the matching rows to build; does the host need the same treatment on another axis?",
+  "answer": "No -- it needs less. The host is not a second window, it is a predicate the decoder was never given: a REPEAT is only written for an event that matches its predecessor under `Event::same_except_time`, which compares the resource index, so a run of repeats names one resource throughout and a resource verdict is inherited exactly the way a severity verdict is. `RowFilter` gains `resources`, one bit per entry of the block's resource table, resolved per block from the header the scan already reads. A row another host wrote is then never built, never counted and never on the page, and the cap chooses among rows that actually match. All 54 aggregate shapes on the multi-host fixture were wrong or right exactly as reported -- 36 of 54 empty grouped, 48 of 54 wrong interleaved -- and none of them is wrong now, in either order, with every `_summary` field but `emitted` unchanged across 1,596 shapes on six corpora. It was a performance bug too, and in the opposite direction from the window's: `--host` used to build and describe every host's rows and throw away nine tenths of them. On a ten-host store one host's histogram went 3.6 ms -> 3.0 ms and its row query 12.6 ms -> 6.1 ms.",
+  "date": "2026-08-22",
+  "machine": "darwin 25.5.0, arm64, shared with several other agents throughout",
+  "status": "COMPLETE. Fixed, six tests added, 670 tests green, fmt and clippy clean, cleanup-check all clear.",
+  "scope": "crates/codec/src/block/decode.rs, crates/agent/src/query/scan.rs, crates/codec/tests/block_mask.rs and crates/agent/tests/query.rs. No other file changed, and no existing test was edited except the repair described in `the_vacuous_assertion`.",
+
+  "what_the_brief_got_wrong": {
+    "the_host_cannot_be_a_predicate_is_false_and_it_is_the_whole_fix": "The brief said the host 'cannot be a predicate for the same reason time cannot: a repeat inherits a match verdict, and the resource is per-row'. The second half does not hold. `BlockBuilder::push` only emits a REPEAT when `Event::same_except_time` holds, and that comparison includes `self.resource == other.resource` -- so a run cannot span a change of host however identical the bodies, and the row a REPEAT reconstructs names the same resource it does. That is precisely the test the decoder's own doctrine applies to severity, which is a predicate today and lives in the same per-live-row column. Time fails that test; the resource passes it. Treating it as a predicate is simpler than extending the window's page selection, it needs no second walk, and it is faster rather than slower -- see `measured`.",
+    "the_decoder_does_not_emit_a_per_stored_row_resource_index": "The brief said one exists 'behind a flag on RowFilter so the compaction repack path does not pay for it'. What `row_details` produces is `matched_unmaterialised`: one `MatchedRow` per row that matched AND WAS NOT BUILT. It carries a resource, but only for counted rows, and only after the page has already been chosen -- which is the bug, not the cure. Nothing per stored row leaves the decoder. It did not need to: the caller already holds the block's resource table before the decode, from `decode_refs`, whose own doc says it is 'in the order `DecodedBlock::resources` uses'. That is what makes a mask possible, and it is why the fix costs no new decoder output at all.",
+    "extending_the_window_solution_was_the_wrong_shape": "`RowFilter::window` is untouched. It answers 'of the rows that matched, which will the caller keep?', and it exists because time can never decide what matched. The host can, so it went in beside `min_severity` as a predicate and `Plan::chosen` never learned about it. Routing it through the page selection instead would have worked and would have been worse: it forces the two-walk path on every `--host` aggregate, and it still builds and describes every other host's rows.",
+    "not_capping_at_all_when_--host_is_set_would_have_been_much_worse": "bench/results/test-harness.json offered this as the cheap alternative. It makes every `--host` aggregate build every matching row of every host -- on the ten-host store here that is 100,000 `Event`s to show ten -- and it would have traded the window fix's gain away on the one flag the collector exists for.",
+    "the_pruned_host_counter_is_write_only": "`QueryStats::events_pruned_host` is incremented in three places in crates/agent/src/query/scan.rs and read in none, anywhere in the workspace. It is not in `--explain`, not in `_summary`, and not in a test. This change makes it always zero with the pushdown on, which is now documented on the field; it was invisible before and it is invisible now.",
+    "the_baseline_was_exactly_as_stated": "664 tests, 663 passing, the one failure being `a_host_filter_returns_the_rows_it_counted`, reproduced before anything was touched."
+  },
+
+  "the_bug": {
+    "reproduced": {
+      "fixture": "crates/agent/tests/common/mod.rs `multi_host_store`, rebuilt here as a standalone store: one agent with an OTLP listener, one export per block, three hosts, 40 rows each, two blocks, 240 events.",
+      "query": "--since ... --host web-01 --order desc --histogram 10s --limit 1",
+      "matched": 80,
+      "emitted": 0
+    },
+    "why": "An aggregate builds only its share of the page and counts the rest, and the cap that chose which rows to build could see the content predicates and the window but not the resource. A row's host is not on the row -- it is an entry in the block's resource table -- so the cap kept the block's first (or last) matching rows by content alone, the query layer dropped the ones another host wrote, and nothing refilled the page from the rows that did match.",
+    "measured_on_the_base_binary": {
+      "shapes": "3 hosts x 2 orders x 3 page sizes x 3 aggregates = 54, each page compared with the page the same host, order and page size gives with no aggregate",
+      "hosts_grouped_in_the_block": {"wrong_pages": 36, "of_which_empty": 36, "of_which_short": 0, "wrong_counts": 0},
+      "hosts_interleaved_in_the_block": {"wrong_pages": 48, "of_which_empty": 12, "of_which_short": 36, "wrong_counts": 0, "example": "--limit 5 returned 3 rows; --limit 40 returned 23"},
+      "note": "Both readings reproduce bench/results/test-harness.json exactly, down to the 5-of-3 and 40-of-23 examples."
+    }
+  },
+
+  "the_fix": {
+    "shape": "`RowFilter` gains `resources: Option<&Bitmask>`: one bit per entry of the block's resource table, set for an entry the caller keeps. Unlike `window`, it IS a predicate -- it decides what matched -- and it is tested in the row loop beside the severity, on the same stored column.",
+    "why_a_repeat_can_inherit_it": "`Event::same_except_time` compares the resource index, so the builder starts a fresh description at every change of host and a run of REPEATs names one resource from end to end. `a_repeat_names_the_resource_of_the_row_it_repeats` pins this with bodies that are byte for byte identical on every host: if a run could span two hosts that block would be one run and the filter would keep all of it.",
+    "how_the_caller_knows_the_answer_before_the_decode": "The scan already reads each block's resource table out of its header with `decode_refs`, and interns the names, before any decode thread starts -- that is how `--group-by host` gets keys that add up across blocks. `BlockResources::matching` turns those ids into the mask. So the host costs one pass over a table with a handful of entries per block, and an integer compare per entry.",
+    "why_the_filter_is_per_block": "A block's resource table is block-local: index 0 is one host here and another in the next block. Every other field of a `RowFilter` means the same thing in every block, so `DecodeInputs::decode` now takes the block's index in the batch and sets `resources` on a copy of the shared filter on the way in. `a_host_filter_reads_each_blocks_own_resource_table` is the guard: four blocks listing the same two hosts in alternating order, three decode threads so a batch really holds several, and reusing one block's mask for the batch reports 60 of 80 rows.",
+    "the_fast_path": "A set that holds every resource the block names cannot reject one of its rows, so it is dropped per block before the row loop -- a store one agent wrote names one host in every block, which is the overwhelmingly common case and is exactly this one. `a_resource_set_around_every_resource_changes_nothing` requires the page, the mask and the descriptions to be identical to a decode with no set at all.",
+    "an_empty_table_is_not_every_resource": "A block naming no resources has rows pointing at entries it does not hold. Dropping the set there would build rows the caller then prunes, so the set stays on and rejects them -- and a bit past the end of the mask rejects too, which `a_resource_set_that_holds_nothing_matches_nothing` pins with a mask longer than the table."
+  },
+
+  "a_hazard_of_the_fix_found_by_measuring": {
+    "what": "The first version put the resource test inside `keep_meta` and added `resources` to `RowFilter::is_noop`. That is one bitmask lookup, but `is_noop` guards the two `Instant::now()` calls that attribute `predicate_ns`, so a `--host` query with no other predicate went from the untimed path to the timed one and paid two clock reads on every row.",
+    "measured": "The ten-host histogram was 3.7 ms against the base's 3.6 ms, slower in 15 of 15 pairs -- a real regression on the one flag being fixed.",
+    "the_fix": "The resource is asked before `is_noop` and outside the timing. It is not what `predicate_ns` exists to attribute, and the same comment in the row loop that explains why a no-predicate filter is not timed now explains why this is not either. The same query is 3.0 ms after, faster in 15 of 15 pairs.",
+    "why_it_is_worth_recording": "The instrument distorted the thing it measures, for the second time in this file's history, and only a paired A/B on the affected query showed it. The correctness tests were green throughout."
+  },
+
+  "the_vacuous_assertion": {
+    "what_it_was": "`query.rs::a_window_inside_a_block_returns_the_rows_it_counted` checked `counts.iter().all(|c| *c == 101)` where `counts` came from `totals(stderr)`. `totals` reads the `N matched across ...` line the bar charts print, and `main.rs` prints those only WITHOUT `--json`; the test passes `--json`, so stderr held no such line, `counts` was always `[]`, and the assertion always held.",
+    "the_repair": "A `summary_totals` reader beside `totals`, taking the same numbers off the `_summary` object on stdout: `matched`, plus the sum under `histogram` and under `groups` where each is non-empty. The assertion now requires at least two totals -- what the query matched, and the total under the aggregate itself -- so an aggregate reporting neither a bucket nor a group fails instead of passing quietly.",
+    "does_it_bite": "Yes. Changing the expected 101 to 102 fails on today's code; the old form passed whatever the number was.",
+    "what_it_was_hiding": "Nothing, and that was worth measuring rather than assuming. The same thirty shapes were run against the pre-window-fix binary (dbc353b, the commit before the window fix) on both corpora: 30 of 30 wrong pages and 0 of 60 wrong totals. The window bug never moved a count, which is exactly what made it quiet -- the page half of that test always did the work and the count half never could have caught it.",
+    "what_it_pins_now": "`matched` on a windowed aggregate, which nothing else in the suite checked against a known number, and the histogram and group sums against it. `an_aggregate_counts_the_same_with_the_pushdown_off` compares two runs to each other and never to the truth; `a_descending_aggregate_shows_the_newest_rows` does check absolute totals but reads stderr, so it runs without `--json` and over no window at all."
+  },
+
+  "correctness": {
+    "method_1_against_the_row_query": "A row query caps nothing: it builds every matching row, applies the host to each and stops when the page is full. That page is the answer. Every aggregate shape is compared with it, and every total with the rows the host really wrote.",
+    "against_the_row_query": [
+      {"store": "grouped, 3 hosts, 240 events, 2 blocks", "shapes": 54, "base_wrong_pages": 36, "new_wrong_pages": 0, "base_wrong_counts": 0, "new_wrong_counts": 0},
+      {"store": "interleaved, 3 hosts, 240 events, 2 blocks", "shapes": 54, "base_wrong_pages": 48, "new_wrong_pages": 0, "base_wrong_counts": 0, "new_wrong_counts": 0},
+      {"store": "hosts10, 10 hosts grouped, 100,000 events, 5 blocks", "shapes": 180, "new_wrong_pages": 0, "new_wrong_counts": 0, "note": "every one of the ten hosts, so no host is only ever the first or the last rows of a block"}
+    ],
+    "method_2_two_binaries_diffed": "Both binaries over one store with --json; the rows and every field of the `_summary` object -- matched, emitted, scanned, blocks_decoded, blocks_pruned, bucket_ns, every bucket and every group -- compared exactly. Only `elapsed_ms` and `first_result_ms` were stripped. 7 aggregates (including none) x 2 orders x 3 page sizes per filter.",
+    "two_binaries_diffed": [
+      {"store": "spark, 3,000,000 events, 12 blocks", "window": "unbounded", "shapes": 168, "pages_differ": 0, "summaries_differ": 0},
+      {"store": "spark", "window": "16 minutes, cutting the first and last of four blocks", "shapes": 84, "pages_differ": 0, "summaries_differ": 0},
+      {"store": "varied, 4,000 unique lines, 16 blocks", "window": "unbounded", "shapes": 168, "pages_differ": 0, "summaries_differ": 0},
+      {"store": "repeats, 10,000 events in runs of five, 40 blocks", "window": "unbounded", "shapes": 168, "pages_differ": 0, "summaries_differ": 0},
+      {"store": "grouped", "filters": "no --host", "shapes": 126, "pages_differ": 0, "summaries_differ": 0},
+      {"store": "grouped", "filters": "--host, five of them including one no row carries", "shapes": 210, "pages_differ": 96, "summaries_differ": 96, "only_field_that_moved": "emitted"},
+      {"store": "interleaved", "filters": "no --host", "shapes": 126, "pages_differ": 0, "summaries_differ": 0},
+      {"store": "interleaved", "filters": "--host", "shapes": 210, "pages_differ": 120, "summaries_differ": 120, "only_field_that_moved": "emitted"},
+      {"store": "hosts10", "filters": "no --host", "shapes": 84, "pages_differ": 0, "summaries_differ": 0},
+      {"store": "hosts10", "filters": "--host", "shapes": 126, "pages_differ": 72, "summaries_differ": 72, "only_field_that_moved": "emitted"}
+    ],
+    "counts_unchanged_everywhere": "1,596 shapes over six stores. `emitted` is the only field that ever moved, on 288 shapes, and only where `--host` was given. `matched` never moved anywhere -- the counts were never the problem, which is what made the bug quiet.",
+    "method_3_the_escape_hatch_against_itself": "`LOGPRESS_QUERY_PUSHDOWN=0` builds every row and judges it in the query layer, which is the reference path `the_pushdown_never_changes_an_answer` pins. Because it caps nothing it never had this bug, so over a multi-host store the escape hatch and the fast path returned different answers -- which is worse than either being wrong alone.",
+    "pushdown_on_against_off": {
+      "shapes": "54 per store: 3 hosts x 3 aggregates x 2 orders x 3 page sizes",
+      "grouped": {"base_disagreed_on": 36, "new_disagreed_on": 0},
+      "interleaved": {"base_disagreed_on": 48, "new_disagreed_on": 0}
+    },
+    "contract_tests": "the_pushdown_never_changes_an_answer, a_histogram_counts_everything_it_matched_not_everything_it_built and every_group_by_axis_counts_the_whole_range all pass UNEDITED, as does a_host_filter_returns_the_rows_it_counted, which is the specification."
+  },
+
+  "harness": {
+    "method": "Two release binaries over one store, alternating run by run, one unmeasured warm pair first, medians of 15 pairs. Both the median of each side and the median of the per-pair difference are reported: the machine drifts under other agents, and the two statistics disagreeing is the signal that a difference is under the noise floor.",
+    "base": "commit a5f0d7a, clean, in its own worktree.",
+    "new": "a5f0d7a plus this change and nothing else, in a second worktree, re-applied from the working tree's diff of exactly three files and checked with `git status` before each build.",
+    "why_not_scripts_ab_build_sh": "It takes the changed side from the working tree, and several other agents were editing that tree throughout -- ingest.rs, main.rs, mined.rs, store.rs and two docs all moved during this work.",
+    "binaries_differ": "shasum -a 256: base 13e839df..., new differs on every rebuild.",
+    "elapsed": "`_summary.elapsed_ms`, which is the query's own clock. A plain row query prints no summary, so its number is the wall clock with process start included, identically on both sides.",
+    "peak_rss": "/usr/bin/time -l."
+  },
+
+  "measured": {
+    "note": "Milliseconds. `paired_delta_ms` is the median of the per-pair difference, new minus base.",
+    "hosts10": {
+      "store": "10 hosts, 10,000 rows each, 100,000 events in 5 blocks, hosts grouped inside a block",
+      "one_host_histogram_1s": {
+        "query": "--since 2000-01-01T00:00:00Z --host h05 --histogram 1s --limit 10",
+        "pairs": 15,
+        "elapsed_ms": {"base": 3.6, "new": 3.0, "gain": 1.2},
+        "paired_delta_ms": {"median": -0.6, "min": -3.2, "max": -0.3, "new_slower_in": "0/15 pairs"},
+        "events_matched": {"base": 10000, "new": 10000},
+        "rows_shown": {"base": 0, "new": 10},
+        "why_it_is_faster": "Nine of every ten rows are rejected before anything is built, so they cost neither an `Event` nor a 24-byte description. The base built ten rows per block, dropped all ten, and described the other 99,990."
+      },
+      "one_host_desc_histogram_1s": {
+        "query": "--since 2000-01-01T00:00:00Z --host h05 --histogram 1s --order desc --limit 20",
+        "pairs": 15,
+        "elapsed_ms": {"base": 4.3, "new": 3.4, "gain": 1.26},
+        "paired_delta_ms": {"median": -1.0, "new_slower_in": "0/15 pairs"},
+        "rows_shown": {"base": 0, "new": 20}
+      },
+      "one_host_group_by_template": {
+        "query": "--since 2000-01-01T00:00:00Z --host h05 --group-by template --limit 10",
+        "pairs": 15,
+        "elapsed_ms": {"base": 3.6, "new": 3.1, "gain": 1.16},
+        "paired_delta_ms": {"median": -0.6, "new_slower_in": "0/15 pairs"},
+        "rows_shown": {"base": 0, "new": 10}
+      },
+      "one_host_row_query": {
+        "query": "--since 2000-01-01T00:00:00Z --host h05 --limit 20",
+        "pairs": 15,
+        "elapsed_ms": {"base": 12.61, "new": 6.14, "gain": 2.06},
+        "paired_delta_ms": {"median": -6.36, "min": -10.07, "max": -5.64, "new_slower_in": "0/15 pairs"},
+        "rows_shown": {"base": 20, "new": 20},
+        "note": "The shape that was never WRONG, because a row query caps nothing -- and the one the pushdown helps most, because capping nothing is exactly what made it build every host's rows to show one host's twenty."
+      },
+      "no_host_histogram_1s": {
+        "query": "--since 2000-01-01T00:00:00Z --histogram 1s --limit 10",
+        "pairs": 15,
+        "elapsed_ms": {"base": 3.0, "new": 3.0, "ratio": 1.0},
+        "paired_delta_ms": {"median": 0.0, "new_slower_in": "5/15 pairs"},
+        "note": "The control on the same store: no host filter, no mask, no change."
+      }
+    },
+    "spark": {
+      "store": "bench/data/lh2_Spark/Spark/Spark_full.log, first 3,000,000 lines: 3,000,000 events, 12 blocks, 327 templates. No resource carries host.name, so nothing here reaches the new code at all -- which is the point of measuring it.",
+      "all_events_histogram_1m": {
+        "query": "--since 2000-01-01T00:00:00Z --histogram 1m --limit 10",
+        "pairs": 15,
+        "elapsed_ms": {"base": 30.6, "new": 30.2, "ratio": 0.987},
+        "paired_delta_ms": {"median": -0.7, "min": -5.1, "max": 1.6, "new_slower_in": "6/15 pairs"},
+        "first_result_ms": {"base": 12.1, "new": 12.2},
+        "events_matched": {"base": 3000000, "new": 3000000},
+        "gate": "MET. bench/results/query-correctness.json set 31.2 ms and both sides are under it here."
+      },
+      "window_over_four_blocks_histogram_1m": {
+        "query": "--since 2023-11-14T22:19:00.000Z --until 2023-11-14T22:35:00.000Z --histogram 1m --limit 10",
+        "pairs": 15,
+        "elapsed_ms": {"base": 32.0, "new": 31.8, "ratio": 0.994},
+        "paired_delta_ms": {"median": -0.1, "min": -1.2, "max": 0.8, "new_slower_in": "4/15 pairs"},
+        "events_matched": {"base": 960001, "new": 960001},
+        "gate": "MET. bench/results/query-window-page.json set 32.3 ms; both sides are at or under it and the paired difference is flat."
+      },
+      "window_in_one_block_histogram_1s": {
+        "query": "--since 2023-11-14T22:19:00.000Z --until 2023-11-14T22:19:00.100Z --histogram 1s --limit 5",
+        "pairs": 15,
+        "elapsed_ms": {"base": 21.7, "new": 21.5, "ratio": 0.991},
+        "rows_shown": {"base": 5, "new": 5}
+      },
+      "errors_desc_histogram_1m": {
+        "query": "--since 2000-01-01T00:00:00Z --min-severity 17 --histogram 1m --order desc --limit 20",
+        "pairs": 21,
+        "elapsed_ms": {"base": 40.2, "new": 40.0, "ratio": 0.995},
+        "paired_delta_ms": {"median": 0.1, "min": -9.1, "max": 12.2, "new_slower_in": "11/21 pairs"},
+        "note": "Run at 15 pairs first, where it read 1.8% slower. At 21 pairs the medians and the paired median disagree in sign and the spread is +-10 ms on a 40 ms query, which is what a difference under the noise floor looks like. This is the shape that pays the one branch the fix adds to a query with no host filter: a `None` test per row."
+      },
+      "errors_histogram_5m": {
+        "query": "--since 2000-01-01T00:00:00Z --min-severity 17 --histogram 5m --limit 1000000",
+        "pairs": 21,
+        "elapsed_ms": {"base": 48.7, "new": 48.3, "ratio": 0.992},
+        "paired_delta_ms": {"median": -0.7, "new_slower_in": "10/21 pairs"}
+      },
+      "substring_histogram_1m": {
+        "query": "--since 2000-01-01T00:00:00Z --contains 'Finished task' --histogram 1m --limit 10",
+        "pairs": 15,
+        "elapsed_ms": {"base": 414.0, "new": 410.0, "ratio": 0.99},
+        "paired_delta_ms": {"median": -6.8, "new_slower_in": "6/15 pairs"},
+        "events_matched": {"base": 391637, "new": 391637},
+        "note": "The control. Its cost is the substring predicate decoding the variable columns it tests, which nothing here touches."
+      }
+    }
+  },
+
+  "peak_rss": {
+    "note": "/usr/bin/time -l, MB.",
+    "hosts10_one_host_histogram_1s": {"base": 19, "new": 17},
+    "hosts10_one_host_row_query": {"base": 16, "new": 9, "why": "A row query builds every matching row, and nine tenths of them belonged to another host."},
+    "spark_all_events_histogram_1m": {"base": 226, "new": 230, "pairs": 11, "paired_delta_mb": {"median": 2, "min": -26, "max": 18}, "note": "No host filter, so the code path is untouched; the spread is +-25 MB on 226 and the two sides overlap completely."},
+    "spark_window_over_four_blocks": {"base": 76, "new": 76}
+  },
+
+  "tests_added": {
+    "note": "Both test files are pure addition apart from the assertion repair described above.",
+    "crates/codec/tests/block_mask.rs": [
+      "a_resource_set_pages_from_the_rows_it_holds -- three hosts grouped inside one block, the page taken from both ends at six sizes. The page must be that host's first or last k rows, built plus counted must account for that host's rows and no others, and no other host's row may be described.",
+      "a_repeat_names_the_resource_of_the_row_it_repeats -- the premise the whole pushdown rests on, pinned with bodies that are identical on every host and hosts round-robin between runs of five. If a run could span a change of host this block would be one run and the filter would keep all of it.",
+      "a_window_and_a_resource_set_choose_the_page_together -- both axes at once, because `--host` arrives with a `--since` on every query the CLI sends. The window still decides nothing about what matched, so this host's rows outside it are still counted.",
+      "a_resource_set_around_every_resource_changes_nothing -- the page, the mask and the descriptions must be identical to the same decode with no set, which is what the single-host fast path rests on.",
+      "a_resource_set_that_holds_nothing_matches_nothing -- a mask longer than the table, holding only entries the block does not have. Nothing built, nothing counted, nothing described."
+    ],
+    "crates/agent/tests/query.rs": [
+      "a_host_filter_reads_each_blocks_own_resource_table -- four blocks listing the same two hosts in alternating order, three decode threads so a batch holds several blocks with different tables. This is the one failure the multi-host fixture cannot see, because it writes every block from one export shape."
+    ],
+    "do_they_bite": "Checked by neutering the fix and leaving the tests. With the resource test made unconditional, four of the five codec tests fail and `a_resource_set_around_every_resource_changes_nothing` correctly still passes, because it pins the case the fix does not change. With one block's mask reused for the whole batch, the agent test fails at 60 rows of 80. Every pre-existing test still passes in both."
+  },
+
+  "suite": {
+    "before": "664 tests, 663 passing. The one failure was a_host_filter_returns_the_rows_it_counted.",
+    "after": "670 tests, 670 passing.",
+    "fmt": "clean",
+    "clippy": "clean, warnings as errors",
+    "cleanup_check": "all clear",
+    "the_tree_moved_under_this_work": "Other agents were editing crates/agent/src/{ingest,main,mined,store}.rs, crates/agent/tests/capture.rs and two docs throughout. Test counts here are readings, not a stable baseline."
+  },
+
+  "still_open": {
+    "the_--host_help_text_is_wrong_and_was_not_edited": {
+      "where": "crates/agent/src/main.rs, the `--host` argument.",
+      "says": "'Show only events forwarded from this host. Collector-side: locally ingested events carry no origin and never match.'",
+      "truth": "`--host` compares `host.name` in the event's resource and never asks where the resource came from. Any OTLP exporter with a host detector sets it, which is how every fixture in this file was built -- one local agent, no collector. bench/results/test-harness.json reported the same sentence and it is still there.",
+      "why_not_fixed_here": "main.rs belongs to another agent this session."
+    },
+    "--host_no_longer_needs_a_description_per_counted_row": {
+      "what": "`row_filter` sets `row_details` for `--group-by` OR `--host`. The host needed it because the query layer had to re-test each counted row's resource. It does not any more: every counted row already belongs to the host. A plain `--host --histogram` could use the bitmask instead, which is 32 KiB a block against 6 MiB of descriptions.",
+      "why_not_done_here": "It would move `--explain`'s `bucketing: N blocks counted by popcount, N row by row` off zero for `--host`, and the comment in crates/agent/src/main.rs that explains why those are printed when both are zero names `--host` as one of the two reasons. Making that comment wrong in a file this agent may not edit is worse than the memory it would save. The re-test is kept meanwhile: one integer compare against the very table the mask was built from, and what stops the two drifting into a count nothing checks."
+    },
+    "events_pruned_host_is_read_by_nothing": {
+      "what": "Incremented in three places in crates/agent/src/query/scan.rs, read nowhere in the workspace -- not `--explain`, not `_summary`, not a test. It is now also always zero whenever the pushdown is on.",
+      "what_to_do": "Either report it beside the other `--explain` counters, where it would say how much of a `--host` query the decoder answered, or delete it. Documented on the field for now."
+    },
+    "a_host_a_block_does_not_hold_still_costs_a_walk": "A block whose resource table names no host the filter keeps rejects every row one at a time. The verdict is knowable from the table alone -- the same handful of comparisons the fast path already makes -- and the block could be skipped entirely, payload and all. Not done, because skipping a block changes what `--explain` reports as scanned and decoded, which is a separate decision about what those numbers mean."
+  }
+}

@@ -1,0 +1,104 @@
+{
+  "note": "Loghub-2.0 full corpora, real production logs, ingested through the mined path (raw lines, the same bytes any other store would receive). Measured 2026-08-19.",
+  "source": "https://zenodo.org/records/8275861",
+  "datasets": [
+    {
+      "name": "OpenStack",
+      "raw_bytes": 61407564,
+      "lines": 207632,
+      "logpress_bytes": 2867200,
+      "ratio": 21.42,
+      "templates": 88,
+      "gzip6_bytes": 5345423,
+      "zstd3_bytes": 5019802,
+      "zstd3_ratio": 12.23,
+      "before_bytes": 2871296,
+      "before_ratio": 21.39,
+      "delta_change_pct": -0.14
+    },
+    {
+      "name": "Hadoop",
+      "raw_bytes": 31887283,
+      "lines": 179993,
+      "logpress_bytes": 1024000,
+      "ratio": 31.14,
+      "templates": 382,
+      "gzip6_bytes": 2314034,
+      "zstd3_bytes": 1817999,
+      "zstd3_ratio": 17.54,
+      "before_bytes": 1028096,
+      "before_ratio": 31.02,
+      "delta_change_pct": -0.4
+    },
+    {
+      "name": "HDFS",
+      "raw_bytes": 1565682217,
+      "lines": 11167740,
+      "logpress_bytes": 72204288,
+      "ratio": 21.68,
+      "templates": 91,
+      "gzip6_bytes": 155395291,
+      "zstd3_bytes": 151665407,
+      "zstd3_ratio": 10.32,
+      "before_bytes": 75796480,
+      "before_ratio": 20.66,
+      "delta_change_pct": -4.74
+    },
+    {
+      "name": "Spark",
+      "raw_bytes": 1629352119,
+      "lines": 16075117,
+      "logpress_bytes": 24629248,
+      "ratio": 66.16,
+      "templates": 491,
+      "gzip6_bytes": 94302581,
+      "zstd3_bytes": 99202824,
+      "zstd3_ratio": 16.42,
+      "before_bytes": 38690816,
+      "before_ratio": 42.11,
+      "delta_change_pct": -36.34
+    },
+    {
+      "name": "Thunderbird",
+      "raw_bytes": 2516177713,
+      "lines": 16601745,
+      "logpress_bytes": 72159232,
+      "ratio": 34.87,
+      "templates": 18754,
+      "gzip6_bytes": 166840446,
+      "zstd3_bytes": 141598153,
+      "zstd3_ratio": 17.77,
+      "before_bytes": 86372352,
+      "before_ratio": 29.13,
+      "delta_change_pct": -16.46
+    }
+  ],
+  "headline": "21.4x to 66.2x across five real corpora. Successive differences moved the aggregate from 28.35x to 33.57x, -15.6% of stored bytes, concentrated where the logs count: -36.3% on Spark and -16.5% on Thunderbird, against -0.1% on OpenStack, whose bytes are UUIDs that compress at 1.00x and cannot be helped by any integer encoding.",
+  "bug_found_by_this_data": {
+    "dataset": "OpenStack",
+    "before": {
+      "ratio": 9.99,
+      "templates": 5345,
+      "bytes": 6148096,
+      "note": "lost to plain zstd -3 at 12.23x"
+    },
+    "after": {
+      "ratio": 21.15,
+      "templates": 88,
+      "bytes": 2904064
+    },
+    "cause": "The signed-number pattern matched '-5' inside 'req-5a2050e7-b381-4ae9-92d2-8b08e9f9f4c0', one character before the UUID begins. Leftmost-first gave the match to the number, so the UUID was shredded into fragments that became TEMPLATE LITERALS -- minting a fresh template for every request id. A regression introduced when the number pattern was split to stop '/api/v1/' being masked.",
+    "fix": "Require \\B before the sign, so a sign only binds where the preceding character is not a word character. 'delta -42' still signs; 'req-5a20...' and 'host-7' do not.",
+    "cost": "HDFS block ids of the form blk_-1608... now keep the minus in the template literal, giving one extra template variant in the 2k snapshot (14 -> 17). Full HDFS is unchanged at 91 templates and 20.40x."
+  },
+  "basis": "Bytes are the whole data directory: sealed block files plus meta.db, which holds the templates and the database-wide dictionary. Earlier revisions of this file recorded figures a few SQLite pages different, measured at an earlier commit; the before/after pair below was measured minutes apart with one method, so the comparison is internally consistent.",
+  "change": "VT_INT_DELTA, successive differences as an integer column candidate, added 2026-08-19. before_bytes is the commit immediately preceding it.",
+  "aggregate": {
+    "raw_bytes": 5804506896,
+    "before_bytes": 204759040,
+    "logpress_bytes": 172883968,
+    "before_ratio": 28.35,
+    "ratio": 33.57,
+    "change_pct": -15.57
+  }
+}

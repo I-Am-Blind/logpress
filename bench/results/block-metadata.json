@@ -1,0 +1,162 @@
+{
+  "question": "What does keeping exact per-block counts in SQLite cost, and how wrong was the metadata path without them?",
+  "answer": "It costs 2.0-2.4% of stored bytes and no measurable ingest time, and the metadata path was undercounting 3.0% of rows on Spark and 7.3% on Thunderbird -- concentrated exactly where it matters: the worst single template in a Thunderbird block was reported as 7 rows when the block holds 1,438, a 205x undercount of a consecutive error burst.",
+  "date": "2026-08-21",
+  "machine": "darwin 25.5.0, arm64",
+  "build": "cargo build --release",
+  "caveat": "The machine was running other work throughout. Every throughput number below is a best-of over alternating runs of the two binaries, and the run-to-run spread (up to 6% on Spark, 2.5% on Thunderbird) is larger than the effect being measured. What the numbers support is 'no regression above the noise', not a precise delta.",
+
+  "corpora": [
+    {
+      "name": "Spark",
+      "file": "first 3,000,000 lines of Loghub-2.0 Spark_full.log",
+      "sha256": "7560111050f7bbb5aef328dd34cd0d7cae4e94602412f07158185c22455d71c6",
+      "lines": 3000000,
+      "raw_bytes": 312159613,
+      "templates": 382,
+      "blocks": 12,
+      "note": "The same slice bench/results/compaction.json used, chosen so the stored-bytes figure can be compared against it. That file records raw_bytes as 381159613; the corpus with the sha256 above is 312,159,613 bytes and `logpress ingest-file` reports that, so the older figure looks like a transposition.",
+      "regenerate": "head -3000000 bench/data/lh2_Spark/Spark/Spark_full.log"
+    },
+    {
+      "name": "Thunderbird",
+      "file": "Loghub-2.0 Thunderbird_full.log, whole",
+      "lines": 16601745,
+      "raw_bytes": 2516177713,
+      "templates": 18754,
+      "blocks": 64,
+      "why": "The largest template inventory in the repo, and therefore the worst case for the added bytes: block_templates is one row per (block, template) and dominates everything else added here."
+    }
+  ],
+
+  "size_overhead": {
+    "method": "For each database, copy it, VACUUM, and record the size; then copy again, DROP the tables this change added, VACUUM, and record the size. The difference is the pages the new tables actually occupy, not an estimate from row counts. Day files are measured against `sum(blocks.stored_bytes)` in the same file. meta.db is measured whole and charged in full to the per-block figure, which is conservative: `template_registry`, `services` and `hosts` are per store, not per block.",
+    "gate": "added SQLite bytes per block <= 3% of that block's stored_bytes",
+    "spark": {
+      "blocks": 12,
+      "stored_bytes": 4571354,
+      "day_file_metadata_bytes": 53248,
+      "day_file_pct_of_stored": 1.16,
+      "meta_db_registry_and_names_bytes": 36864,
+      "added_bytes_total": 90112,
+      "added_pct_of_stored": 1.97,
+      "added_bytes_per_block": 7509,
+      "rows": { "block_meta": 12, "block_severities": 36, "block_templates": 1450, "block_resources": 12 }
+    },
+    "thunderbird": {
+      "blocks": 64,
+      "stored_bytes": 69462010,
+      "day_file_metadata_bytes": 983040,
+      "day_file_pct_of_stored": 1.42,
+      "meta_db_registry_and_names_bytes": 655360,
+      "added_bytes_total": 1638400,
+      "added_pct_of_stored": 2.36,
+      "added_bytes_per_block": 25600,
+      "rows": { "block_meta": 64, "block_severities": 102, "block_templates": 46959, "block_resources": 64 }
+    },
+    "verdict": "pass, with the worst case at 2.36%",
+    "where_the_bytes_are": "block_templates. It is one row per (block, template) plus a secondary index on (template_id, block_id), and at 18,754 templates a Thunderbird block cites roughly 740 of them. The other three tables are a handful of rows per block between them.",
+    "block_payloads_unchanged": {
+      "spark_stored_bytes": 4571354,
+      "compaction_json_a_full_blocks": 4571354,
+      "meaning": "Byte-for-byte the same block payloads as before this change. Nothing was added to the block format; every new byte is in SQLite."
+    }
+  },
+
+  "permanent_template_registry": {
+    "gate": "must survive retention deleting the day files",
+    "templates": 18754,
+    "bytes": 655360,
+    "bytes_per_template": 35,
+    "note": "0.94% of the Thunderbird store's 69.5 MB of blocks, and about one part in ten million of a store of hundreds of gigabytes. Never pruned: retention removes day files, and 'when did this template first appear' has to outlive them.",
+    "schema": "(template_id, first_seen_ts, first_block_day, first_block_id, last_seen_ts, lifetime_count)",
+    "why_first_block_day_is_there": "Block ids are per-day-file AUTOINCREMENT. `first_block_id` alone names a different block in every other day file, so the day is part of the identity."
+  },
+
+  "ingest_throughput": {
+    "gate": "regression <= 5%",
+    "method": "Alternating runs of the two release binaries over the same corpus into a fresh data directory each time. The baseline binary is this tree with only these changes reverted.",
+    "spark_3m": {
+      "runs": 3,
+      "baseline_seconds": [9.001, 8.519, 8.472],
+      "with_metadata_seconds": [9.072, 8.453, 8.462],
+      "best_baseline": 8.472,
+      "best_with_metadata": 8.453,
+      "delta_pct": -0.2
+    },
+    "thunderbird_full": {
+      "runs": 2,
+      "baseline_seconds": [388.5, 379.3],
+      "with_metadata_seconds": [371.3, 369.5],
+      "best_baseline": 379.3,
+      "best_with_metadata": 369.5,
+      "delta_pct": -2.6
+    },
+    "verdict": "pass; both corpora put the new build at or slightly ahead of the baseline, which is noise, not a speedup",
+    "why_it_is_free": "The seal already walks the event buffer several times; this adds one more pass over a vector already in cache. The SQLite side is a few thousand inserts per block against a block that took seconds to compress."
+  },
+
+  "repeat_undercount": {
+    "what_was_wrong": "BlockHeader::template_counts and the severity frequency map were built from `live` -- the rows not elided into a REPEAT bit. A repeat stores one bit and a timestamp and nothing else, so a burst of ten thousand identical lines counted as one. The full-decode query path was always correct because it expands repeats; only the metadata path undercounted, and it undercounted worst on the consecutive burst that a rate detector exists to find.",
+    "measurement": "Per block, the header's live template rows against the repeat-inclusive rows now in block_templates. Reported per template as well as per block, because a block-wide ratio averages the burst away and what a rate detector reads is one template's count.",
+    "spark": {
+      "blocks": 12,
+      "rows": 3000000,
+      "live_rows": 2908570,
+      "repeat_rows": 91430,
+      "undercount_pct_of_rows": 3.05,
+      "blocks_undercounting": 12,
+      "worst_template": { "template_id": 242, "header_said": 1, "block_holds": 95, "ratio": 95.0 }
+    },
+    "thunderbird": {
+      "blocks": 64,
+      "rows": 16601745,
+      "live_rows": 15386434,
+      "repeat_rows": 1215311,
+      "undercount_pct_of_rows": 7.32,
+      "blocks_undercounting": 64,
+      "worst_template": { "template_id": 18577, "header_said": 7, "block_holds": 1438, "ratio": 205.4 }
+    },
+    "the_gate_can_fail": "Both corpora are checked by `a_supplied_store_accounts_for_every_row_and_shows_the_undercount`, which asserts at least one block undercounts and fails the run on a corpus where none does. A test that passes on a corpus with no repeats would prove nothing.",
+    "what_was_not_changed": "BlockHeader::template_counts itself. The decoder uses it as the group row count to size columns, so it must stay live-only; changing it is a format change. The repeat-inclusive number is a different quantity and got a different name."
+  },
+
+  "severity_counts": {
+    "gate": "counts from metadata equal a full scan's counts exactly",
+    "method": "Sum block_severities across every day file, then decode every block and count `severity_number` over the materialised events. Compared as whole maps, so a severity present on one side and absent on the other fails.",
+    "spark": { "events_decoded": 3000000, "result": "exact match" },
+    "thunderbird": { "events_decoded": 16601745, "result": "exact match" },
+    "why_this_is_the_point": "block_meta.max_severity is what lets a query for warnings and above skip a block on one integer, without a join and without reading the payload. It is only sound if the counts behind it are exact."
+  },
+
+  "reindex": {
+    "gate": "reindex on a store built before this change produces tables byte-identical to a fresh ingest of the same corpus",
+    "method": "Ingest normally, dump every derived row from meta.db and every day file, delete all of them and the version stamp, run reindex, dump again, compare the two dumps.",
+    "spark": { "days": 1, "blocks": 12, "rows": 3000000, "templates": 382, "elapsed_ms": 637, "identical": true },
+    "thunderbird": { "days": 2, "blocks": 64, "rows": 16601745, "templates": 18754, "elapsed_ms": 5351, "identical": true },
+    "how_it_is_identical_rather_than_close": "The service and host names go into block_resources by way of the resource blob, not the service string the caller passed at intern time -- for both paths. The blob is what survives into the store and is where `logpress query --host` already reads from, so ingest and rebuild read the same bytes with the same function and cannot drift.",
+    "why_it_is_not_just_a_header_walk": "The counts are not in the payload: the header counts live rows, and the repeats are the difference. reindex decodes each block with a materialisation limit of zero, which reports every row -- repeats included, each inheriting its predecessor's identity -- as the four fields the tables need, without building a single Event."
+  },
+
+  "staleness": {
+    "key": "meta_index_version, in meta.db",
+    "rule": "Stamped on a store with no day files, and by reindex. Never stamped on a store that already holds blocks, because those blocks were written by a build that did not fill these tables.",
+    "effect": "A store written by an older binary reports MetaIndex::Stale, and the severity predicate is not applied to it at all -- a scan hands over every block rather than pruning on tables with holes in them. Derived metadata whose staleness is invisible is worse than no metadata.",
+    "exact_check": "Store::blocks_missing_meta counts blocks with no block_meta row, per day file. It is not on the open path because it opens every day file; reindex runs it before stamping, so an index is never marked complete without having been verified."
+  },
+
+  "why_sqlite_and_not_the_block_format": "Store::stamp_versions refuses to open a store whose block_format_version differs, in either direction, and there is no migration path in the tree. A format bump orphans every existing store. SQLite is also backfillable, which a format bump is not: the reindex row above is 16.6 million events repaired in 5.4 seconds.",
+
+  "what_this_does_not_show": [
+    "Query speedup. block_templates replaces template_bloom as the thing a query consults and block_meta.max_severity is a new predicate, but neither is wired into the query path yet, so no query was timed against them.",
+    "Behaviour at fleet scale. Both corpora are one service on one host, so block_resources holds one row per block and the interned services/hosts tables hold one row each. A store with hundreds of services would put more in both, and that was not measured.",
+    "Cost on a store with many day files. Retention was not exercised here beyond a unit test; the size figures come from stores of one and two day files.",
+    "Compaction over a real corpus. replace_blocks moves the registry from the blocks it merges onto the merged block, and that is covered by a unit test, but no compaction pass was run over Spark or Thunderbird.",
+    "Throughput under concurrent read load. Ingest was measured on an otherwise idle-ish writer thread with nothing querying the store."
+  ],
+  "a_harness_defect_found_after_this_was_published": {
+    "measured_in": "bench/results/ab-harness-bias.json",
+    "what": "Best-of over alternating runs of two binaries has the same shape as the ingest A/Bs elsewhere: whichever side always runs second carries the machine's drift between the two, which on a null pair is worth about half a percent.",
+    "what_it_does_to_this_file": "Nothing that the file does not already say. -0.2% on Spark and -2.6% on Thunderbird are best-of over two and three runs whose own spread reaches 6%, and `verdict` already calls both figures noise rather than a speedup. The 5% gate is met with room."
+  }
+}

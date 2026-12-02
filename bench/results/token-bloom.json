@@ -1,0 +1,601 @@
+{
+ "question": "What would a per-block bloom filter over whole value tokens cost in bytes, and how many blocks would it rule out for a needle that is one whole token?",
+ "harness": "bench/token-bloom/measure.py",
+ "store": "/Users/amjadali/Desktop/logpress/bench/data/corpus30-store",
+ "token_shapes": {
+  "uuid": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
+  "hex": "\\b(?=[0-9a-f]*[a-f])(?=[0-9a-f]*[0-9])[0-9a-f]{8,}\\b",
+  "ipv4": "\\b\\d{1,3}(?:\\.\\d{1,3}){3}\\b",
+  "int": "\\b\\d+\\b"
+ },
+ "blocks": 44,
+ "bloom_bytes_total": 8508334,
+ "stored_bytes_total": 415336580,
+ "bloom_share_of_stored": 0.0205,
+ "uuid_hex_bloom_bytes_total": 4190200,
+ "uuid_hex_share_of_stored": 0.0101,
+ "bloom_bytes_per_block_median": 197032,
+ "needle": "426f2d31-7fb6-fbd9-4b0a-1fedccb65234",
+ "blocks_holding_needle": 1,
+ "blocks_ruled_out_expected": 42.6,
+ "per_block": [
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 68968,
+    "hex": 13096,
+    "ipv4": 13120,
+    "int": 70149
+   },
+   "bloom_bytes_1pct": 198091,
+   "uuid_hex_bloom_bytes_1pct": 98324,
+   "stored_bytes": 9698177
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 71262,
+    "hex": 13129,
+    "ipv4": 13071,
+    "int": 70576
+   },
+   "bloom_bytes_1pct": 201332,
+   "uuid_hex_bloom_bytes_1pct": 101112,
+   "stored_bytes": 9838940
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 70676,
+    "hex": 12975,
+    "ipv4": 12681,
+    "int": 69443
+   },
+   "bloom_bytes_1pct": 198621,
+   "uuid_hex_bloom_bytes_1pct": 100225,
+   "stored_bytes": 9339918
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 68890,
+    "hex": 13201,
+    "ipv4": 12964,
+    "int": 70795
+   },
+   "bloom_bytes_1pct": 198711,
+   "uuid_hex_bloom_bytes_1pct": 98356,
+   "stored_bytes": 9765734
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 66026,
+    "hex": 13047,
+    "ipv4": 12810,
+    "int": 69820
+   },
+   "bloom_bytes_1pct": 193742,
+   "uuid_hex_bloom_bytes_1pct": 94740,
+   "stored_bytes": 9511649
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 63810,
+    "hex": 13113,
+    "ipv4": 12750,
+    "int": 69649
+   },
+   "bloom_bytes_1pct": 190889,
+   "uuid_hex_bloom_bytes_1pct": 92164,
+   "stored_bytes": 9487181
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 62716,
+    "hex": 13211,
+    "ipv4": 12692,
+    "int": 70441
+   },
+   "bloom_bytes_1pct": 190575,
+   "uuid_hex_bloom_bytes_1pct": 90971,
+   "stored_bytes": 9262560
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 64527,
+    "hex": 13345,
+    "ipv4": 12974,
+    "int": 69714
+   },
+   "bloom_bytes_1pct": 192373,
+   "uuid_hex_bloom_bytes_1pct": 93301,
+   "stored_bytes": 9745005
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 68209,
+    "hex": 13172,
+    "ipv4": 12817,
+    "int": 70645
+   },
+   "bloom_bytes_1pct": 197504,
+   "uuid_hex_bloom_bytes_1pct": 97506,
+   "stored_bytes": 9765088
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 71087,
+    "hex": 13174,
+    "ipv4": 12915,
+    "int": 70136
+   },
+   "bloom_bytes_1pct": 200462,
+   "uuid_hex_bloom_bytes_1pct": 100956,
+   "stored_bytes": 9673787
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 71254,
+    "hex": 13168,
+    "ipv4": 12906,
+    "int": 69789
+   },
+   "bloom_bytes_1pct": 200229,
+   "uuid_hex_bloom_bytes_1pct": 101149,
+   "stored_bytes": 9484262
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 69975,
+    "hex": 13264,
+    "ipv4": 12827,
+    "int": 70297
+   },
+   "bloom_bytes_1pct": 199325,
+   "uuid_hex_bloom_bytes_1pct": 99732,
+   "stored_bytes": 9788205
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 67479,
+    "hex": 13112,
+    "ipv4": 12807,
+    "int": 70239
+   },
+   "bloom_bytes_1pct": 196059,
+   "uuid_hex_bloom_bytes_1pct": 96559,
+   "stored_bytes": 9682378
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 65171,
+    "hex": 13221,
+    "ipv4": 12920,
+    "int": 70545
+   },
+   "bloom_bytes_1pct": 193927,
+   "uuid_hex_bloom_bytes_1pct": 93924,
+   "stored_bytes": 9693543
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 63030,
+    "hex": 13079,
+    "ipv4": 12853,
+    "int": 70289
+   },
+   "bloom_bytes_1pct": 190804,
+   "uuid_hex_bloom_bytes_1pct": 91189,
+   "stored_bytes": 9578163
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 62421,
+    "hex": 13122,
+    "ipv4": 12735,
+    "int": 69230
+   },
+   "bloom_bytes_1pct": 188716,
+   "uuid_hex_bloom_bytes_1pct": 90511,
+   "stored_bytes": 9298570
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 67303,
+    "hex": 13056,
+    "ipv4": 12815,
+    "int": 69989
+   },
+   "bloom_bytes_1pct": 195491,
+   "uuid_hex_bloom_bytes_1pct": 96281,
+   "stored_bytes": 9480495
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 70753,
+    "hex": 13238,
+    "ipv4": 12804,
+    "int": 70247
+   },
+   "bloom_bytes_1pct": 200139,
+   "uuid_hex_bloom_bytes_1pct": 100633,
+   "stored_bytes": 9599370
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 70537,
+    "hex": 13168,
+    "ipv4": 12674,
+    "int": 70019
+   },
+   "bloom_bytes_1pct": 199367,
+   "uuid_hex_bloom_bytes_1pct": 100290,
+   "stored_bytes": 9659502
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 69230,
+    "hex": 13207,
+    "ipv4": 13252,
+    "int": 70819
+   },
+   "bloom_bytes_1pct": 199499,
+   "uuid_hex_bloom_bytes_1pct": 98771,
+   "stored_bytes": 9296718
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 66727,
+    "hex": 13136,
+    "ipv4": 13048,
+    "int": 70390
+   },
+   "bloom_bytes_1pct": 195657,
+   "uuid_hex_bloom_bytes_1pct": 95687,
+   "stored_bytes": 9584891
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 64048,
+    "hex": 12993,
+    "ipv4": 12439,
+    "int": 69350
+   },
+   "bloom_bytes_1pct": 190300,
+   "uuid_hex_bloom_bytes_1pct": 92306,
+   "stored_bytes": 9422033
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 62597,
+    "hex": 13100,
+    "ipv4": 12903,
+    "int": 71054
+   },
+   "bloom_bytes_1pct": 191287,
+   "uuid_hex_bloom_bytes_1pct": 90696,
+   "stored_bytes": 9347645
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 64998,
+    "hex": 13292,
+    "ipv4": 13115,
+    "int": 71118
+   },
+   "bloom_bytes_1pct": 194725,
+   "uuid_hex_bloom_bytes_1pct": 93802,
+   "stored_bytes": 9902637
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 69170,
+    "hex": 13076,
+    "ipv4": 12653,
+    "int": 69550
+   },
+   "bloom_bytes_1pct": 197032,
+   "uuid_hex_bloom_bytes_1pct": 98542,
+   "stored_bytes": 9551785
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 71113,
+    "hex": 13244,
+    "ipv4": 12982,
+    "int": 69545
+   },
+   "bloom_bytes_1pct": 199950,
+   "uuid_hex_bloom_bytes_1pct": 101071,
+   "stored_bytes": 9269460
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 70719,
+    "hex": 13140,
+    "ipv4": 12957,
+    "int": 69892
+   },
+   "bloom_bytes_1pct": 199739,
+   "uuid_hex_bloom_bytes_1pct": 100475,
+   "stored_bytes": 9336934
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 68812,
+    "hex": 13169,
+    "ipv4": 13014,
+    "int": 70191
+   },
+   "bloom_bytes_1pct": 197915,
+   "uuid_hex_bloom_bytes_1pct": 98225,
+   "stored_bytes": 9788407
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 66305,
+    "hex": 13171,
+    "ipv4": 13076,
+    "int": 70203
+   },
+   "bloom_bytes_1pct": 195003,
+   "uuid_hex_bloom_bytes_1pct": 95223,
+   "stored_bytes": 9676948
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 63824,
+    "hex": 13189,
+    "ipv4": 12589,
+    "int": 70254
+   },
+   "bloom_bytes_1pct": 191529,
+   "uuid_hex_bloom_bytes_1pct": 92272,
+   "stored_bytes": 9512277
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 63035,
+    "hex": 13099,
+    "ipv4": 12896,
+    "int": 71223
+   },
+   "bloom_bytes_1pct": 192005,
+   "uuid_hex_bloom_bytes_1pct": 91219,
+   "stored_bytes": 10086963
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 63740,
+    "hex": 13097,
+    "ipv4": 12864,
+    "int": 69548
+   },
+   "bloom_bytes_1pct": 190802,
+   "uuid_hex_bloom_bytes_1pct": 92061,
+   "stored_bytes": 9590696
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 68395,
+    "hex": 13215,
+    "ipv4": 13020,
+    "int": 69918
+   },
+   "bloom_bytes_1pct": 197151,
+   "uuid_hex_bloom_bytes_1pct": 97780,
+   "stored_bytes": 9499638
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 71255,
+    "hex": 12935,
+    "ipv4": 13077,
+    "int": 69917
+   },
+   "bloom_bytes_1pct": 200309,
+   "uuid_hex_bloom_bytes_1pct": 100871,
+   "stored_bytes": 9572667
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 70744,
+    "hex": 13129,
+    "ipv4": 13213,
+    "int": 70527
+   },
+   "bloom_bytes_1pct": 200823,
+   "uuid_hex_bloom_bytes_1pct": 100491,
+   "stored_bytes": 9674076
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 69267,
+    "hex": 13150,
+    "ipv4": 13026,
+    "int": 70405
+   },
+   "bloom_bytes_1pct": 198708,
+   "uuid_hex_bloom_bytes_1pct": 98747,
+   "stored_bytes": 9584534
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 66522,
+    "hex": 13265,
+    "ipv4": 12718,
+    "int": 69862
+   },
+   "bloom_bytes_1pct": 194538,
+   "uuid_hex_bloom_bytes_1pct": 95596,
+   "stored_bytes": 9570122
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 63200,
+    "hex": 13182,
+    "ipv4": 12808,
+    "int": 70781
+   },
+   "bloom_bytes_1pct": 191667,
+   "uuid_hex_bloom_bytes_1pct": 91516,
+   "stored_bytes": 9616023
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 63230,
+    "hex": 13145,
+    "ipv4": 12886,
+    "int": 69159
+   },
+   "bloom_bytes_1pct": 189809,
+   "uuid_hex_bloom_bytes_1pct": 91508,
+   "stored_bytes": 9225279
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 64591,
+    "hex": 13382,
+    "ipv4": 13053,
+    "int": 70659
+   },
+   "bloom_bytes_1pct": 193721,
+   "uuid_hex_bloom_bytes_1pct": 93422,
+   "stored_bytes": 9877350
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 69196,
+    "hex": 13120,
+    "ipv4": 12967,
+    "int": 70765
+   },
+   "bloom_bytes_1pct": 198948,
+   "uuid_hex_bloom_bytes_1pct": 98626,
+   "stored_bytes": 9612291
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 71402,
+    "hex": 13171,
+    "ipv4": 12887,
+    "int": 70103
+   },
+   "bloom_bytes_1pct": 200763,
+   "uuid_hex_bloom_bytes_1pct": 101330,
+   "stored_bytes": 9510882
+  },
+  {
+   "events": 262144,
+   "rows_read": 262144,
+   "distinct": {
+    "uuid": 71268,
+    "hex": 13165,
+    "ipv4": 13048,
+    "int": 70448
+   },
+   "bloom_bytes_1pct": 201202,
+   "uuid_hex_bloom_bytes_1pct": 101162,
+   "stored_bytes": 9532854
+  },
+  {
+   "events": 79312,
+   "rows_read": 79312,
+   "distinct": {
+    "uuid": 28066,
+    "hex": 6052,
+    "ipv4": 4010,
+    "int": 27720
+   },
+   "bloom_bytes_1pct": 78895,
+   "uuid_hex_bloom_bytes_1pct": 40878,
+   "stored_bytes": 3340943
+  }
+ ],
+ "date": "2026-10-15",
+ "binary": {
+  "path": "/Users/amjadali/Desktop/logpress/target/release/logpress",
+  "sha256": "e3f375947d62896b6ce81a178f144231e1f4b5965ba18fb6d2ca094972cf1218",
+  "version": "logpress 0.1.0 (12be8b70a52d 2026-10-15)"
+ }
+}

@@ -1,0 +1,821 @@
+{
+ "question": "What does each storage.block_events value cost on disk and buy in query time, on each corpus?",
+ "harness": "bench/block-size/measure.py",
+ "statistic": "median elapsed_ms of 7 rounds, store order rotated each round, result cache removed before every run, 1.0s idle after each; block counts from the last round; ingest is one run",
+ "corpora": {
+  "spark": {
+   "log": "Spark_full.log",
+   "needles": {
+    "rare": "OutOfMemoryError",
+    "common": "BlockManager",
+    "absent": "zzzz-no-such-string-zzzz",
+    "absent_pairs": "zzqqxxabsent"
+   },
+   "sizes": {
+    "262144": {
+     "ingest_s": 76.04,
+     "stored_bytes": 25468928,
+     "blocks": 62,
+     "events": 16075117,
+     "stored_vs_first": 1.0,
+     "queries": {
+      "newest_100": {
+       "elapsed_ms": 30.09,
+       "blocks_total": 1,
+       "blocks_decoded": 1,
+       "events_matched": 100,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 1.0
+      },
+      "errors_100": {
+       "elapsed_ms": 57.97,
+       "blocks_total": 1,
+       "blocks_decoded": 1,
+       "events_matched": 100,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 1.0
+      },
+      "histogram_1m": {
+       "elapsed_ms": 4.17,
+       "blocks_total": 0,
+       "blocks_decoded": 0,
+       "events_matched": 16075117,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 1.0
+      },
+      "group_by_severity": {
+       "elapsed_ms": 4.0,
+       "blocks_total": 0,
+       "blocks_decoded": 0,
+       "events_matched": 16075117,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 1.0
+      },
+      "contains_rare": {
+       "elapsed_ms": 198.13,
+       "blocks_total": 3,
+       "blocks_decoded": 3,
+       "events_matched": 4,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 59,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 1.0
+      },
+      "contains_common": {
+       "elapsed_ms": 110.81,
+       "blocks_total": 1,
+       "blocks_decoded": 1,
+       "events_matched": 100,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 1.0
+      },
+      "contains_absent": {
+       "elapsed_ms": 3.82,
+       "blocks_total": 0,
+       "blocks_decoded": 0,
+       "events_matched": 0,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 62,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 1.0
+      },
+      "contains_absent_pairs": {
+       "elapsed_ms": 3.88,
+       "blocks_total": 0,
+       "blocks_decoded": 0,
+       "events_matched": 0,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 62,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 1.0
+      }
+     }
+    },
+    "131072": {
+     "ingest_s": 73.67,
+     "stored_bytes": 26423296,
+     "blocks": 123,
+     "events": 16075117,
+     "stored_vs_first": 1.037,
+     "queries": {
+      "newest_100": {
+       "elapsed_ms": 30.66,
+       "blocks_total": 1,
+       "blocks_decoded": 1,
+       "events_matched": 100,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 0.98
+      },
+      "errors_100": {
+       "elapsed_ms": 31.61,
+       "blocks_total": 1,
+       "blocks_decoded": 1,
+       "events_matched": 100,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 10,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 1.83
+      },
+      "histogram_1m": {
+       "elapsed_ms": 4.21,
+       "blocks_total": 0,
+       "blocks_decoded": 0,
+       "events_matched": 16075117,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 0.99
+      },
+      "group_by_severity": {
+       "elapsed_ms": 4.08,
+       "blocks_total": 0,
+       "blocks_decoded": 0,
+       "events_matched": 16075117,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 0.98
+      },
+      "contains_rare": {
+       "elapsed_ms": 110.39,
+       "blocks_total": 3,
+       "blocks_decoded": 3,
+       "events_matched": 4,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 120,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 1.79
+      },
+      "contains_common": {
+       "elapsed_ms": 60.23,
+       "blocks_total": 1,
+       "blocks_decoded": 1,
+       "events_matched": 100,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 1.84
+      },
+      "contains_absent": {
+       "elapsed_ms": 4.52,
+       "blocks_total": 0,
+       "blocks_decoded": 0,
+       "events_matched": 0,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 123,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 0.85
+      },
+      "contains_absent_pairs": {
+       "elapsed_ms": 4.53,
+       "blocks_total": 0,
+       "blocks_decoded": 0,
+       "events_matched": 0,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 123,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 0.86
+      }
+     }
+    },
+    "65536": {
+     "ingest_s": 71.36,
+     "stored_bytes": 28344320,
+     "blocks": 246,
+     "events": 16075117,
+     "stored_vs_first": 1.113,
+     "queries": {
+      "newest_100": {
+       "elapsed_ms": 13.41,
+       "blocks_total": 1,
+       "blocks_decoded": 1,
+       "events_matched": 100,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 2.24
+      },
+      "errors_100": {
+       "elapsed_ms": 19.15,
+       "blocks_total": 1,
+       "blocks_decoded": 1,
+       "events_matched": 100,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 41,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 3.03
+      },
+      "histogram_1m": {
+       "elapsed_ms": 4.14,
+       "blocks_total": 0,
+       "blocks_decoded": 0,
+       "events_matched": 16075117,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 1.01
+      },
+      "group_by_severity": {
+       "elapsed_ms": 4.13,
+       "blocks_total": 0,
+       "blocks_decoded": 0,
+       "events_matched": 16075117,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 0.97
+      },
+      "contains_rare": {
+       "elapsed_ms": 67.33,
+       "blocks_total": 3,
+       "blocks_decoded": 3,
+       "events_matched": 4,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 243,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 2.94
+      },
+      "contains_common": {
+       "elapsed_ms": 35.93,
+       "blocks_total": 1,
+       "blocks_decoded": 1,
+       "events_matched": 100,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 3.08
+      },
+      "contains_absent": {
+       "elapsed_ms": 5.58,
+       "blocks_total": 0,
+       "blocks_decoded": 0,
+       "events_matched": 0,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 246,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 0.68
+      },
+      "contains_absent_pairs": {
+       "elapsed_ms": 5.58,
+       "blocks_total": 0,
+       "blocks_decoded": 0,
+       "events_matched": 0,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 246,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 0.7
+      }
+     }
+    }
+   }
+  },
+  "corpus30": {
+   "log": "corpus30-all-days.log",
+   "needles": {
+    "rare": "/api/v1/shipments/426f2d31-7fb6-fbd9-4b0a-1fedccb65234",
+    "common": "/api/v1/search",
+    "rare_value": "19.90.216.45",
+    "absent": "zzzz-no-such-string-zzzz",
+    "absent_pairs": "zzqqxxabsent"
+   },
+   "sizes": {
+    "262144": {
+     "ingest_s": 169.13,
+     "stored_bytes": 567427072,
+     "blocks": 44,
+     "events": 11351504,
+     "stored_vs_first": 1.0,
+     "queries": {
+      "newest_100": {
+       "elapsed_ms": 125.82,
+       "blocks_total": 1,
+       "blocks_decoded": 1,
+       "events_matched": 100,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 1.0
+      },
+      "errors_100": {
+       "elapsed_ms": 212.88,
+       "blocks_total": 1,
+       "blocks_decoded": 1,
+       "events_matched": 100,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 1.0
+      },
+      "histogram_1m": {
+       "elapsed_ms": 4.89,
+       "blocks_total": 0,
+       "blocks_decoded": 0,
+       "events_matched": 11351504,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 1.0
+      },
+      "group_by_severity": {
+       "elapsed_ms": 4.81,
+       "blocks_total": 0,
+       "blocks_decoded": 0,
+       "events_matched": 11351504,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 1.0
+      },
+      "contains_rare": {
+       "elapsed_ms": 438.12,
+       "blocks_total": 1,
+       "blocks_decoded": 1,
+       "events_matched": 1,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 43,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 1.0
+      },
+      "contains_common": {
+       "elapsed_ms": 478.62,
+       "blocks_total": 1,
+       "blocks_decoded": 1,
+       "events_matched": 100,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 1.0
+      },
+      "contains_rare_value": {
+       "elapsed_ms": 4451.57,
+       "blocks_total": 44,
+       "blocks_decoded": 44,
+       "events_matched": 1,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 1.0
+      },
+      "contains_absent": {
+       "elapsed_ms": 3.77,
+       "blocks_total": 0,
+       "blocks_decoded": 0,
+       "events_matched": 0,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 44,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 1.0
+      },
+      "contains_absent_pairs": {
+       "elapsed_ms": 4417.73,
+       "blocks_total": 44,
+       "blocks_decoded": 44,
+       "events_matched": 0,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 1.0
+      }
+     }
+    },
+    "131072": {
+     "ingest_s": 162.22,
+     "stored_bytes": 598020096,
+     "blocks": 87,
+     "events": 11351504,
+     "stored_vs_first": 1.054,
+     "queries": {
+      "newest_100": {
+       "elapsed_ms": 137.89,
+       "blocks_total": 1,
+       "blocks_decoded": 1,
+       "events_matched": 100,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 0.91
+      },
+      "errors_100": {
+       "elapsed_ms": 123.65,
+       "blocks_total": 1,
+       "blocks_decoded": 1,
+       "events_matched": 100,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 1.72
+      },
+      "histogram_1m": {
+       "elapsed_ms": 4.82,
+       "blocks_total": 0,
+       "blocks_decoded": 0,
+       "events_matched": 11351504,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 1.01
+      },
+      "group_by_severity": {
+       "elapsed_ms": 4.95,
+       "blocks_total": 0,
+       "blocks_decoded": 0,
+       "events_matched": 11351504,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 0.97
+      },
+      "contains_rare": {
+       "elapsed_ms": 247.68,
+       "blocks_total": 1,
+       "blocks_decoded": 1,
+       "events_matched": 1,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 86,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 1.77
+      },
+      "contains_common": {
+       "elapsed_ms": 258.13,
+       "blocks_total": 1,
+       "blocks_decoded": 1,
+       "events_matched": 100,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 1.85
+      },
+      "contains_rare_value": {
+       "elapsed_ms": 4252.25,
+       "blocks_total": 87,
+       "blocks_decoded": 87,
+       "events_matched": 1,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 1.05
+      },
+      "contains_absent": {
+       "elapsed_ms": 4.27,
+       "blocks_total": 0,
+       "blocks_decoded": 0,
+       "events_matched": 0,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 87,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 0.88
+      },
+      "contains_absent_pairs": {
+       "elapsed_ms": 4246.73,
+       "blocks_total": 87,
+       "blocks_decoded": 87,
+       "events_matched": 0,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 1.04
+      }
+     }
+    },
+    "65536": {
+     "ingest_s": 159.01,
+     "stored_bytes": 688070656,
+     "blocks": 174,
+     "events": 11351504,
+     "stored_vs_first": 1.213,
+     "queries": {
+      "newest_100": {
+       "elapsed_ms": 65.81,
+       "blocks_total": 1,
+       "blocks_decoded": 1,
+       "events_matched": 100,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 1.91
+      },
+      "errors_100": {
+       "elapsed_ms": 73.01,
+       "blocks_total": 1,
+       "blocks_decoded": 1,
+       "events_matched": 100,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 2.92
+      },
+      "histogram_1m": {
+       "elapsed_ms": 5.08,
+       "blocks_total": 0,
+       "blocks_decoded": 0,
+       "events_matched": 11351504,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 0.96
+      },
+      "group_by_severity": {
+       "elapsed_ms": 5.05,
+       "blocks_total": 0,
+       "blocks_decoded": 0,
+       "events_matched": 11351504,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 0.95
+      },
+      "contains_rare": {
+       "elapsed_ms": 388.37,
+       "blocks_total": 4,
+       "blocks_decoded": 4,
+       "events_matched": 1,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 170,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 1.13
+      },
+      "contains_common": {
+       "elapsed_ms": 178.73,
+       "blocks_total": 1,
+       "blocks_decoded": 1,
+       "events_matched": 100,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 2.68
+      },
+      "contains_rare_value": {
+       "elapsed_ms": 4887.65,
+       "blocks_total": 174,
+       "blocks_decoded": 174,
+       "events_matched": 1,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 0.91
+      },
+      "contains_absent": {
+       "elapsed_ms": 5.17,
+       "blocks_total": 0,
+       "blocks_decoded": 0,
+       "events_matched": 0,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 174,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 0.73
+      },
+      "contains_absent_pairs": {
+       "elapsed_ms": 4896.36,
+       "blocks_total": 174,
+       "blocks_decoded": 174,
+       "events_matched": 0,
+       "blocks_pruned_service": 0,
+       "blocks_pruned_bloom": 0,
+       "blocks_pruned_severity": 0,
+       "blocks_pruned_bigram": 0,
+       "blocks_pruned_token": 0,
+       "blocks_pruned_contains": 0,
+       "speedup_vs_first": 0.9
+      }
+     }
+    }
+   }
+  }
+ },
+ "run_context": {
+  "taken_on": "2026-10-23T03:13:40Z",
+  "host": {
+   "os": "linux",
+   "release": "7.0.0-1017-azure",
+   "arch": "aarch64",
+   "cpu": "Neoverse-N1",
+   "cores": 8,
+   "memory_bytes": 67279081472,
+   "machine": "linux 7.0.0-1017-azure, aarch64, 8 cores"
+  },
+  "cpu_state": {
+   "page_size": 4096,
+   "governor": null,
+   "mhz": null,
+   "smt": false,
+   "why": {
+    "governor": "/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor: No such file or directory",
+    "mhz": "/proc/cpuinfo has no 'cpu MHz' line (normal on aarch64) and /sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_cur_freq: No such file or directory. On an Azure VM the hypervisor owns the frequency and exposes no cpufreq at all."
+   }
+  },
+  "azure": {
+   "vm_size": "Standard_E8pds_v5",
+   "location": "westus2",
+   "name": "lp-bench-store",
+   "resource_group": "rg-logpress-bench"
+  },
+  "toolchain": {
+   "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+   "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)"
+  },
+  "scratch": {
+   "path": "/mnt/work/measure/bench/out/scratch",
+   "fstype": "ext4",
+   "from_env": false
+  },
+  "warmth": {
+   "verdict": "warm",
+   "first_over_best": 1.0,
+   "probe_secs": [
+    0.5968,
+    0.5972,
+    0.5982
+   ],
+   "probe_iterations": 8000000,
+   "how": "a fixed single-threaded loop, run 3 times; the first divided by the fastest. A parked CPU makes the first several times slower and the load average does not show it."
+  },
+  "warmup_discarded": 1,
+  "sampled": {
+   "one_minute_load": {
+    "n": 661,
+    "every_secs": 2.0,
+    "min": 0.2,
+    "median": 2.06,
+    "max": 4.52
+   },
+   "process_cores_used": {
+    "n": 660,
+    "every_secs": 2.0,
+    "min": 0.0,
+    "median": 0.0,
+    "max": 165.89
+   }
+  },
+  "elapsed_secs": 1318.89,
+  "load_per_core_median": 0.258,
+  "provisional": false
+ },
+ "date": "2026-10-23",
+ "binary": {
+  "path": "/mnt/work/measure/target/release/logpress",
+  "sha256": "f5f77da08a73ab9c508daaaf413838ae13df1eda5a41d7c5d52f15fa39fa8707",
+  "version": "logpress 0.1.0 (1eb6d697007d 2026-10-23)"
+ }
+}

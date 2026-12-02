@@ -1,0 +1,80 @@
+--- a/crates/agent/src/store/mod.rs
++++ b/crates/agent/src/store/mod.rs
+@@ -2643,14 +2643,38 @@
+         newest_first: bool,
+         f: impl FnMut(BlockRow) -> Result<bool>,
+     ) -> Result<u64> {
++        self.scan_blocks_filtered(ts_min, ts_max, trace_id, None, newest_first, f)
++            .map(|p| p.by_trace_bloom)
++    }
++
++    /// As [`Store::scan_blocks_for_trace`], but carrying `min_severity` through
++    /// so the block-level severity prune can fire, and returning every prune
++    /// count rather than only the bloom's.
++    ///
++    /// The trace-only wrapper above passed `..Default::default()`, which set
++    /// `min_severity` to `None`. The prune in [`Store::scan_blocks`] was
++    /// therefore unreachable from `logpress query`: a `--min-severity 17` query
++    /// over a corpus that is entirely INFO decoded all 560 blocks of a 100 GB
++    /// store and read 3.7 GB to match nothing.
++    #[allow(clippy::too_many_arguments)]
++    pub fn scan_blocks_filtered(
++        &self,
++        ts_min: u64,
++        ts_max: u64,
++        trace_id: Option<&[u8]>,
++        min_severity: Option<i32>,
++        newest_first: bool,
++        f: impl FnMut(BlockRow) -> Result<bool>,
++    ) -> Result<Pruned> {
+         let scan = BlockScan {
+             ts_min,
+             ts_max,
+             trace_id,
++            min_severity,
+             newest_first,
+             ..Default::default()
+         };
+-        Ok(self.scan_blocks(&scan, f)?.by_trace_bloom)
++        self.scan_blocks(&scan, f)
+     }
+ 
+     /// Blocks whose time range overlaps `[since, until]`, counted without
+--- a/crates/agent/src/query/scan.rs
++++ b/crates/agent/src/query/scan.rs
+@@ -136,6 +136,9 @@
+     /// Blocks the trace-id bloom filter ruled out, whose payload was never
+     /// read from disk at all.
+     pub blocks_pruned_bloom: u64,
++    /// Blocks ruled out by `block_meta.max_severity` being below
++    /// `--min-severity`, whose payload was never read.
++    pub blocks_pruned_severity: u64,
+     /// Rows that matched but were never built into an `Event`, because a
+     /// histogram only needs to count them.
+     pub events_counted_unbuilt: u64,
+@@ -529,10 +532,11 @@
+         Ok(true)
+     };
+ 
+-    st.blocks_pruned_bloom = store.scan_blocks_for_trace(
++    let pruned = store.scan_blocks_filtered(
+         since,
+         until,
+         opts.trace_id.as_ref().map(|t| t.as_slice()),
++        opts.min_severity,
+         opts.newest_first,
+         |row| {
+             st.blocks_total += 1;
+@@ -555,6 +559,12 @@
+             Ok(true)
+         },
+     )?;
++    st.blocks_pruned_bloom = pruned.by_trace_bloom;
++    st.blocks_pruned_severity = pruned.by_severity;
++    // Blocks the severity prune removed were never handed to the callback, so
++    // `blocks_total` never saw them. Add them back: the honest denominator for
++    // "how much did this query skip" is every block in the window.
++    st.blocks_total += pruned.by_severity;
+     if !stop {
+         consume(&mut batch, &mut st, &mut names, &mut agg, &mut emit)?;
+     }

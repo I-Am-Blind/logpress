@@ -1,0 +1,128 @@
+{
+  "question": "Two test-infrastructure jobs. What is the `no such table: blocks` flake that has been failing a different test every suite run, and does `--host` have the page bug `--since`/`--until` had?",
+  "answer": "The flake is a live writer, not a dead one: a day file is created and only then given its schema, so between `logs-YYYYMMDD.db` appearing and `CREATE TABLE blocks` committing it is a valid SQLite database with no tables in it, and any reader that looks in that window is told the table does not exist. Nothing is killed, nothing is corrupt, and the write-ahead file the brief blamed is read correctly -- a store whose every table and block is still in its WAL after a SIGKILL reads back all 400 events. `--host` does have the page bug, and it is worse than the report that predicted it guessed: on a store where a block's rows belong to more than one host, 36 of 54 aggregate shapes return an EMPTY page for rows the same query counts, not a short one. It also does not need a collector to reproduce -- `--host` matches any resource carrying `host.name`, including one ingested locally over OTLP, which is what makes the fixture one process instead of three.",
+  "date": "2026-08-22",
+  "machine": "darwin 25.5.0, arm64, shared with several other agents throughout",
+  "status": "COMPLETE. Flake diagnosed, corrected and fixed in the harness; four tests added, three of which pass and one of which fails on purpose because it pins an unfixed product defect. No product source changed.",
+  "scope": "crates/agent/tests/common/mod.rs, a new crates/agent/tests/harness.rs, and one test appended to crates/agent/tests/query.rs. No file under crates/agent/src, crates/codec or docs was touched.",
+
+  "what_the_brief_got_wrong": {
+    "the_flake_is_not_about_SIGKILL_or_an_unrecovered_write_ahead_file": "Measured both ways. An agent SIGKILLed after storing 400 events leaves logs-20260822.db at 4,096 bytes -- a header and nothing else -- beside a 156,592-byte -wal holding every table and every block, and `stats` opening that store READ-ONLY reports all 400 events. A read-only open recovers a WAL; that is not the failure. The reason the wrong diagnosis is so plausible is the control: move that -wal aside and the same store gives exactly `Error: no such table: blocks`. The reported symptom is what a MISSING write-ahead file looks like, so a crash was blamed for something a healthy agent does.",
+    "it_fires_against_a_live_agent": "Reproduced in seconds with nothing killed at all: eight concurrent workers, each starting an agent, posting 400 records over OTLP and polling `stats` while the agent runs. The failing read is followed microseconds later by a read that finds all seven tables in the same file.",
+    "host_only_matches_forwarded_events_is_false": "`--host` compares `host.name` in the event's resource, and never asks where the resource came from. An OTLP export carrying `host.name` matches it, ingested locally, with no collector anywhere. The flag's own help in crates/agent/src/main.rs says the opposite -- 'Collector-side: locally ingested events carry no origin and never match' -- and that sentence is wrong. This is the whole reason the previous agent could not measure the bug.",
+    "the_page_comes_back_short_rather_than_empty_is_false": "bench/results/query-window-page.json predicted a short page. Where a block's rows are grouped by host -- which is what a collector's reseal of one agent's block produces -- every wrong page measured here is EMPTY: 36 of 54 shapes, 0 rows against 1, 5 or 40. The short page is the milder case, and it needs hosts interleaved inside a block: with hosts round-robin, 48 of 54 shapes are wrong, 12 empty and 36 short (3 of 5, 23 of 40).",
+    "the_624_test_baseline_was_stale_before_the_session_started": "The workspace ran 654 tests when this work began, two of them failing in another agent's in-progress crates/agent/tests/fingerprint.rs, and 662 by the time it finished as other agents landed work. Neither number is 624, and neither is anything this agent did.",
+    "the_gates_contradict_each_other": "Job 2 requires a test that FAILS on today's code; the closing gate requires `make verify` clean. Both cannot hold. The explicit instruction was followed: the test is present and failing, and `cargo nextest run --workspace` is 661 of 662 with that one failure."
+  },
+
+  "the_flake": {
+    "symptom": "`stats was not JSON: EOF while parsing a value at line 1 column 0 / stderr: Error: no such table: blocks`, panicking in crates/agent/tests/common/mod.rs, on a different test every run.",
+    "frequency_before": {
+      "runs": 12,
+      "command": "cargo nextest run -p logpress-agent --no-fail-fast",
+      "failures": 11,
+      "distinct_tests": [
+        "otlp_metrics::metrics_arrive_over_grpc_and_land_where_http_puts_them",
+        "waterfall::a_trace_that_is_not_here_says_so",
+        "query_histogram::a_host_filter_still_applies_to_rows_a_histogram_only_counts",
+        "query_histogram::a_block_that_goes_backwards_still_buckets_every_row",
+        "query_histogram::too_many_buckets_names_a_width_that_fits",
+        "otlp_traces::spans_arrive_over_grpc_as_well",
+        "forward::an_unreachable_collector_does_not_stall_ingest"
+      ],
+      "what_they_have_in_common": "Nothing except a fresh store and a poll. None of them kills an agent before reading; several never kill one at all. The test that fails is whichever one happened to run `stats` in the wrong millisecond, which is why it looked like a bug in whatever was being written at the time."
+    },
+    "the_cause": "crates/agent/src/store/mod.rs, Store::day_conn_for_stamp. The day file is opened with SQLITE_OPEN_CREATE and the schema is applied afterwards, statement by statement, each committing on its own. Store::stats, Store::scan_blocks and the summary readers open every logs-*.db read-only and select from `blocks`. Between the file appearing and `CREATE TABLE blocks` committing, that select is against a database with no tables in it.",
+    "the_window_measured_deterministically": {
+      "method": "Replay day_conn_for_stamp's statements against a fresh file, opening the file read-only after each one and listing its tables.",
+      "steps": [
+        {"after": "open with CREATE", "main_db_bytes": 0, "wal_bytes": null, "reader_sees_blocks": false},
+        {"after": "PRAGMA synchronous=NORMAL", "main_db_bytes": 0, "wal_bytes": null, "reader_sees_blocks": false},
+        {"after": "PRAGMA auto_vacuum=INCREMENTAL", "main_db_bytes": 4096, "wal_bytes": null, "reader_sees_blocks": false, "note": "page 1 is materialised here, so from this point the file is a VALID, EMPTY database rather than an unopenable one"},
+        {"after": "PRAGMA journal_mode=WAL", "main_db_bytes": 4096, "wal_bytes": 0, "reader_sees_blocks": false},
+        {"after": "CREATE TABLE blocks", "main_db_bytes": 4096, "wal_bytes": 16512, "reader_sees_blocks": true}
+      ],
+      "how_long_it_lasts": "Under a millisecond on an idle machine -- a poll every 100 ms almost never lands in it, which is why it is one test per run and not every test. Under the suite it is wide enough to hit once per run across roughly thirty agent-spawning tests.",
+      "when_it_opens": "At the first block seal of a fresh store, and again at the first seal after midnight. That is precisely when `wait_for_events` is polling, because that is the moment it is polling FOR."
+    },
+    "the_killed_agent_control": {
+      "method": "Agent given 400 events over OTLP, SIGKILLed, then read.",
+      "day_db_bytes": 4096,
+      "day_wal_bytes": 156592,
+      "stats_events": 400,
+      "then_with_the_wal_and_shm_moved_aside": "Error: no such table: blocks",
+      "conclusion": "A read-only open recovers the write-ahead file a killed writer leaves. The two failures print the same sentence and have nothing else in common."
+    },
+    "the_fix_in_the_harness": {
+      "where": "crates/agent/tests/common/mod.rs, `stats`.",
+      "what": "A missing table is retried for up to five seconds; anything else fails immediately with the command's own stderr; and running out of patience panics with a message that says a day file has no tables, that this is what a store looks like while one is being created, and lists the directory with sizes.",
+      "what_is_deliberately_not_retried": "A successful reading. `stats` exits zero and prints JSON for an empty store, so 'the agent was killed before it sealed anything and the store holds nothing' -- which e2e::acked_data_survives_a_crash asserts -- never reaches the retry at all. The retry can only turn a hard error into a reading, never a zero into a number.",
+      "frequency_after": {
+        "runs": 12,
+        "command": "cargo nextest run -p logpress-agent --no-fail-fast",
+        "failures_with_this_signature": 0
+      }
+    }
+  },
+
+  "the_host_filter": {
+    "answer": "It has the bug, on the same axis and for the same reason as the window did.",
+    "why": "An aggregate builds only its share of the page and counts the rest, and the cap that chooses which rows to build is a content filter inside the decoder. A row's host is not on the row -- it is an entry in the block's resource table, which the decoder is not given -- so the cap keeps the block's first (or last) matching rows, `--host` drops the ones another host wrote in crates/agent/src/query/scan.rs, and the rows that did match were counted without being built and can no longer be shown.",
+    "not_a_plain_row_query": "A row query passes `materialise_limit: None`: it builds every matching row, applies the host to each and stops when the page is full. All 18 row-query shapes measured here are correct, which is why the bug is invisible until an aggregate is asked for.",
+    "the_fixture": {
+      "where": "crates/agent/tests/common/mod.rs, `multi_host_store`.",
+      "what": "One agent with an OTLP listener; one export per block, each carrying one resourceLogs entry per host with `host.name` set; two blocks; hosts written one after another inside a block.",
+      "why_not_the_three_process_forwarding_setup": "It is not needed, and it would not be deterministic. `--host` reads `host.name` off the resource, and a collector puts it there by stamping `host.name={origin_host}` on the resource blob (crates/agent/src/ingest/writer.rs) -- the same attribute an OTLP export carries directly, producing a byte-identical store shape for this query. Whether two forwarders' events land in ONE collector block, which is what the bug needs, depends on three processes and a 200 ms seal timer.",
+      "why_hosts_are_grouped_rather_than_interleaved": "It is the collector's own shape -- a forwarded block is one agent's, so a reseal appends one host's rows and then another's -- and it is the case that empties the page rather than shortening it.",
+      "store": {"events": 240, "blocks": 2, "hosts": 3, "rows_per_host": 80}
+    },
+    "measured_on_the_current_binary": {
+      "shapes": "3 hosts x 2 orders x 3 page sizes x 3 aggregates = 54, each compared with the page the same host, order and page size gives with no aggregate",
+      "hosts_grouped_in_the_block": {"wrong_pages": 36, "of_which_empty": 36, "wrong_counts": 0},
+      "hosts_interleaved_in_the_block": {"wrong_pages": 48, "of_which_empty": 12, "of_which_short": 36, "wrong_counts": 0, "example": "--limit 5 returned 3 rows; --limit 40 returned 23"},
+      "which_18_are_right": "The ones where the host's rows are already at the end the cap keeps: the first host ascending, the last host descending. A store with one host is never wrong, which is why nothing caught this.",
+      "counts_were_never_wrong": "`matched` is 80 in all 54 shapes. The histogram and the group totals are right and the page under them is empty, which is the same quiet failure the window bug had."
+    },
+    "the_smallest_reproduction": {
+      "store": "one block: 10 events from web-02 then 10 from web-01, all with host.name set, ingested over OTLP",
+      "query": "query --since 1h --host web-01 --histogram 10s --limit 5 --json",
+      "matched": 10,
+      "emitted": 0,
+      "the_same_query_without_--histogram": 5,
+      "the_same_query_with_--order_desc": 5
+    },
+    "the_fix_is_someone_elses": "crates/agent/src/query/scan.rs and crates/codec/src/block/decode.rs, which this agent does not own. The shape the window fix used applies: the choice of which rows to build has to see the host, which means the block's resource table reaching `RowFilter` -- or, more cheaply, not capping at all when `--host` is set, which trades the window fix's performance gain for correctness on one flag."
+  },
+
+  "tests_added": {
+    "note": "Every file is pure addition: no existing test was edited.",
+    "crates/agent/tests/harness.rs": [
+      "a_killed_agents_write_ahead_file_is_still_read -- kills an agent holding 400 events, asserts the write-ahead file is larger than the database (so the store really is unrecovered), asserts all 400 events read back, then moves the -wal aside and asserts THAT is what produces `no such table: blocks`. This is the corrected diagnosis, pinned.",
+      "a_day_file_that_is_still_being_created_is_waited_out -- a real store plus a day file left in exactly the writer's intermediate state (pragmas set, no schema), completed by a thread 250 ms later. `stats` must return the store's real reading rather than failing.",
+      "a_day_file_that_never_gains_its_tables_is_named -- the same directory with nothing to wait for. The harness must give up and name the file, so the retry cannot turn a broken store into a slow one."
+    ],
+    "crates/agent/tests/query.rs": [
+      "a_host_filter_returns_the_rows_it_counted -- FAILS ON PURPOSE. 3 hosts x 2 orders x 3 page sizes x 3 aggregates, each page compared with the page a plain row query gives for the same selection, and each total compared with 80."
+    ],
+    "do_they_bite": "The three harness tests fail against the old `stats` for the two that are about it, and pass on the corrected one. The query test fails on the current binary at the first descending shape it reaches: `left: [], right: [\"web-01 handled request 159 for tenant 39 cleanly\"]`."
+  },
+
+  "suite": {
+    "before_this_work": "654 tests, 2 failing in another agent's in-progress crates/agent/tests/fingerprint.rs",
+    "after": "662 tests, 661 passing. The single failure is a_host_filter_returns_the_rows_it_counted, which is the deliverable.",
+    "fmt": "clean",
+    "clippy": "clean, warnings as errors",
+    "the_tree_moved_under_this_work": "Other agents added crates/agent/src/detect/fingerprint.rs, crates/agent/src/ingest/mined.rs, examples and two bench directories, and fixed their own two failing tests, while this ran. Test counts here are readings, not a stable baseline."
+  },
+
+  "needed_from_source_and_not_done": {
+    "the_day_file_race_is_product_visible_not_just_a_harness_problem": {
+      "what": "Every reader hits it, not only the tests. Against a data directory holding a day file that has not got its schema yet: `stats` fails with `no such table: blocks`, `query` fails with the same as soon as the scan reaches that day, and `facets` fails with `no such table: block_resources`. An operator running `logpress query` at the moment an agent seals the first block of a new day gets a hard error that names a table and says nothing about what happened.",
+      "fix": "Make a day file atomic to readers: create it under a temporary name, apply DAY_SCHEMA, rename it into place -- a rename is atomic on the same filesystem, so a reader sees no file or a complete one. Store::day_stamps and Store::stats would need to ignore the temporary name. Wrapping the schema in a transaction is not enough on its own, because `PRAGMA journal_mode=WAL` cannot run inside one and the file is already a valid empty database by then.",
+      "cheaper_alternative_that_is_worse": "Treating a missing `blocks` table as an empty day. It hides a genuinely broken file, which is the thing the harness message here goes out of its way not to do."
+    },
+    "the_host_page_fix": "crates/agent/src/query/scan.rs. Described above; the failing test is ready for whoever takes it.",
+    "the_--host_help_text_is_wrong": "crates/agent/src/main.rs says locally ingested events 'never match' `--host`. They match whenever the resource carries `host.name`, which any OTLP exporter with a host detector sets. The sentence should say what the filter reads rather than where it came from.",
+    "an_existing_assertion_is_vacuous": "query.rs::a_window_inside_a_block_returns_the_rows_it_counted checks `counts.iter().all(|c| *c == 101)`, where `counts` is `totals(stderr)`. With `--json` the totals go to STDOUT inside the `_summary` object and stderr is empty, so `counts` is always `[]` and the assertion always holds. The page half of that test is real and does bite; the count half checks nothing. Not edited -- it is not this agent's test -- and the new host test reads `_summary.matched` from stdout instead so it does not repeat the mistake."
+  }
+}

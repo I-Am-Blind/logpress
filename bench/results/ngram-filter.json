@@ -1,0 +1,4827 @@
+{
+ "question": "What would a per-block n-gram filter for --contains cost in bytes, and how many blocks would it rule out for absent, rare and common needles?",
+ "harness": "bench/ngram-filter/measure.py",
+ "contains_semantics": "case-sensitive substring of the rendered body (docs/QUERY-API.md)",
+ "method": "Rows read back with the binary from a copy of each store, assigned to blocks by time. Per block, the distinct byte n-grams of its lines; a filter's size follows from its key count, and a block is ruled out with probability 1 - p**a, where a is the number of the needle's distinct n-grams absent from the block and p the chance one absent n-gram passes. Figures are expectations summed over blocks. 'with_byte_pair_map' counts a block the stored byte-pair map rules out as ruled out.",
+ "noisy_line": "a line holding a run of 64 or more bytes of [A-Za-z0-9+/=_-]",
+ "word": "a maximal run of [A-Za-z0-9_] and bytes 0x80-0xff; a needle's word is usable only with a non-word byte on both sides inside the needle",
+ "bloom_1pct": {
+  "bits_per_key": 9.585,
+  "k": 7
+ },
+ "noisy_bloom_50pct": {
+  "bits_per_key": 1.443,
+  "k": 1
+ },
+ "noisy_bloom_75pct": {
+  "bits_per_key": 0.721,
+  "k": 1
+ },
+ "seed": 20261022,
+ "read_cost": {
+  "method": "one blob per block of each design's size in a SQLite file in the page cache, every blob selected; the fastest of 21 passes. The same for corpus30's stored token filters, which ADR 0012 timed at 1.7 ms; estimate_ms scales by that.",
+  "note": "taken on a machine shared with other builds; use the ratio, not ms_here",
+  "token_filter_reference": {
+   "blocks": 44,
+   "bytes": 4247685,
+   "ms": 0.464
+  }
+ },
+ "stores": {
+  "corpus30": {
+   "store": "/Users/amjadali/Desktop/logpress/bench/data/corpus30-store",
+   "store_health": {
+    "healthy": false,
+    "defects": [
+     "44 of 44 blocks carry a 5% trace filter"
+    ],
+    "note": "the trace filter does not enter --contains pruning"
+   },
+   "blocks": 44,
+   "rows": 11351504,
+   "stored_bytes_total": 415336580,
+   "rendered_bytes_total": 1183516866,
+   "byte_pair_maps_reproduced": "44 of 44",
+   "noisy_rows": 55840,
+   "noisy_bytes": 256257476,
+   "distinct_per_block": {
+    "pairs": {
+     "median": 4618,
+     "max": 4625,
+     "min": 4588
+    },
+    "exact_3": {
+     "median": 268726,
+     "max": 268824,
+     "min": 266826
+    },
+    "lower_3": {
+     "median": 60967,
+     "max": 61033,
+     "min": 59656
+    },
+    "exact_4": {
+     "median": 5061116,
+     "max": 5520548,
+     "min": 1832008
+    },
+    "lower_4": {
+     "median": 1870371,
+     "max": 1912165,
+     "min": 1206416
+    },
+    "exact_word": {
+     "median": 453562,
+     "max": 471059,
+     "min": 193163
+    },
+    "quiet_3": {
+     "median": 12305,
+     "max": 12382,
+     "min": 10591
+    },
+    "quiet_4": {
+     "median": 132892,
+     "max": 133177,
+     "min": 121227
+    },
+    "noisy_5": {
+     "median": 5848956,
+     "max": 6515406,
+     "min": 1811042
+    }
+   },
+   "byte_pair_map_today": {
+    "absent": {
+     "needles": 41,
+     "mean_share_ruled_out": 0.0,
+     "min_share_ruled_out": 0.0,
+     "least_ruled_out": "attmpt"
+    },
+    "absent_random_words": {
+     "needles": 20,
+     "mean_share_ruled_out": 0.0,
+     "min_share_ruled_out": 0.0,
+     "least_ruled_out": "cdgphzemnlfxmk"
+    },
+    "absent_typos": {
+     "needles": 20,
+     "mean_share_ruled_out": 0.0,
+     "min_share_ruled_out": 0.0,
+     "least_ruled_out": "attmpt"
+    },
+    "rare": {
+     "needles": 2,
+     "mean_share_ruled_out": 0.0,
+     "min_share_ruled_out": 0.0,
+     "least_ruled_out": "19.90.216.45"
+    }
+   },
+   "needles": [
+    {
+     "needle": "zzqqxxabsent",
+     "class": "absent",
+     "why": "the needle the byte-pair map cannot rule out on corpus30",
+     "rows": 0,
+     "blocks_holding": 0,
+     "byte_pair_map_rules_out": 0,
+     "usable_words": []
+    },
+    {
+     "needle": "SKU-012345",
+     "class": "rare",
+     "why": "a value token: an SKU",
+     "rows": 7,
+     "blocks_holding": 6,
+     "byte_pair_map_rules_out": 0,
+     "usable_words": []
+    },
+    {
+     "needle": "19.90.216.45",
+     "class": "rare",
+     "why": "a value token: an IPv4 address in one row",
+     "rows": 1,
+     "blocks_holding": 1,
+     "byte_pair_map_rules_out": 0,
+     "usable_words": [
+      "216",
+      "90"
+     ]
+    },
+    {
+     "needle": "/api/v1/search",
+     "class": "common",
+     "why": "a request path",
+     "rows": 56895,
+     "blocks_holding": 44,
+     "byte_pair_map_rules_out": 0,
+     "usable_words": [
+      "api",
+      "v1"
+     ]
+    }
+   ],
+   "random_words": [
+    "sjfbhhhawrebg",
+    "juwvtdxgyeq",
+    "gsoasdles",
+    "pbbeeocdshqqk",
+    "fntyncnow",
+    "emqgybcl",
+    "jqgadcmhs",
+    "pucxryblbysmaxp",
+    "haywfjqq",
+    "vlxbjoadajssbbxq",
+    "mqinaoxk",
+    "wkutrwvqxqp",
+    "xvikqmzrslwx",
+    "feqeoqjoeuabz",
+    "wsivryqhwdzxpnv",
+    "eephsxatnqslcfmk",
+    "kdtvgaxi",
+    "mtrocttaehpyg",
+    "cdgphzemnlfxmk",
+    "zbbduuoqhpeb"
+   ],
+   "typos": {
+    "tennt": "tenant",
+    "declinqd": "declined",
+    "updatted": "updated",
+    "seconnd": "second",
+    "prtition": "partition",
+    "messaes": "messages",
+    "retrid": "retried",
+    "offszt": "offset",
+    "irvoice": "invoice",
+    "conection": "connection",
+    "csutomer": "customer",
+    "rebalancde": "rebalanced",
+    "staatus": "status",
+    "intternal": "internal",
+    "attmpt": "attempt",
+    "manifeest": "manifest",
+    "snapshoot": "snapshot",
+    "elapseed": "elapsed",
+    "eviicted": "evicted",
+    "thrrottled": "throttled"
+   },
+   "typos_held_by_some_row": [
+    "rolld"
+   ],
+   "designs": {
+    "trigram_bloom_1pct": {
+     "over": "exact 3",
+     "sizing": [
+      "bloom",
+      9.585058377367439
+     ],
+     "bytes_total": 14164653,
+     "share_of_stored": 0.0341,
+     "bytes_per_block_median": 321977,
+     "bytes_per_block_max": 322094,
+     "by_class_with_byte_pair_map": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "rare": {
+       "needles": 2,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "19.90.216.45"
+      }
+     },
+     "by_class_without_false_positives": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "rare": {
+       "needles": 2,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "19.90.216.45"
+      }
+     },
+     "ruled_out": {
+      "zzqqxxabsent": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 44
+      },
+      "SKU-012345": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 38
+      },
+      "19.90.216.45": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 43
+      },
+      "/api/v1/search": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 0
+      }
+     },
+     "read_cost": {
+      "ms_here": 1.51,
+      "times_token_filter_read": 3.25,
+      "estimate_ms": 5.53
+     }
+    },
+    "trigram_bloom_1pct_lowercased": {
+     "over": "lower 3",
+     "sizing": [
+      "bloom",
+      9.585058377367439
+     ],
+     "bytes_total": 3213034,
+     "share_of_stored": 0.00774,
+     "bytes_per_block_median": 73053,
+     "bytes_per_block_max": 73132,
+     "by_class_with_byte_pair_map": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "rare": {
+       "needles": 2,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "19.90.216.45"
+      }
+     },
+     "by_class_without_false_positives": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "rare": {
+       "needles": 2,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "19.90.216.45"
+      }
+     },
+     "ruled_out": {
+      "zzqqxxabsent": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 44
+      },
+      "SKU-012345": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 38
+      },
+      "19.90.216.45": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 43
+      },
+      "/api/v1/search": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 0
+      }
+     },
+     "read_cost": {
+      "ms_here": 0.341,
+      "times_token_filter_read": 0.73,
+      "estimate_ms": 1.25
+     }
+    },
+    "fourgram_bloom_1pct": {
+     "over": "exact 4",
+     "sizing": [
+      "bloom",
+      9.585058377367439
+     ],
+     "bytes_total": 263664888,
+     "share_of_stored": 0.63482,
+     "bytes_per_block_median": 6063895,
+     "bytes_per_block_max": 6614354,
+     "by_class_with_byte_pair_map": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.9436,
+       "min_share_ruled_out": 0.675,
+       "least_ruled_out": "seconnd"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.8843,
+       "min_share_ruled_out": 0.675,
+       "least_ruled_out": "seconnd"
+      },
+      "rare": {
+       "needles": 2,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "19.90.216.45"
+      }
+     },
+     "by_class_without_false_positives": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.9457,
+       "min_share_ruled_out": 0.6818,
+       "least_ruled_out": "seconnd"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.8886,
+       "min_share_ruled_out": 0.6818,
+       "least_ruled_out": "seconnd"
+      },
+      "rare": {
+       "needles": 2,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "19.90.216.45"
+      }
+     },
+     "ruled_out": {
+      "zzqqxxabsent": {
+       "alone": 44.0,
+       "with_byte_pair_map": 44.0,
+       "of": 44
+      },
+      "SKU-012345": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 38
+      },
+      "19.90.216.45": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 43
+      },
+      "/api/v1/search": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 0
+      }
+     },
+     "read_cost": {
+      "ms_here": 36.373,
+      "times_token_filter_read": 78.39,
+      "estimate_ms": 133.26
+     }
+    },
+    "fourgram_bloom_1pct_lowercased": {
+     "over": "lower 4",
+     "sizing": [
+      "bloom",
+      9.585058377367439
+     ],
+     "bytes_total": 97857317,
+     "share_of_stored": 0.23561,
+     "bytes_per_block_median": 2240960,
+     "bytes_per_block_max": 2291034,
+     "by_class_with_byte_pair_map": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.0305,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0489,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "jqgadcmhs"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0114,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "rare": {
+       "needles": 2,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "19.90.216.45"
+      }
+     },
+     "by_class_without_false_positives": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.0305,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0489,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "jqgadcmhs"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0114,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "rare": {
+       "needles": 2,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "19.90.216.45"
+      }
+     },
+     "ruled_out": {
+      "zzqqxxabsent": {
+       "alone": 2.0,
+       "with_byte_pair_map": 2.0,
+       "of": 44
+      },
+      "SKU-012345": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 38
+      },
+      "19.90.216.45": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 43
+      },
+      "/api/v1/search": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 0
+      }
+     },
+     "read_cost": {
+      "ms_here": 12.676,
+      "times_token_filter_read": 27.32,
+      "estimate_ms": 46.44
+     }
+    },
+    "trigram_bitmap_16KiB_k1": {
+     "over": "exact 3",
+     "sizing": [
+      "bitmap",
+      16384,
+      1
+     ],
+     "bytes_total": 721160,
+     "share_of_stored": 0.00174,
+     "bytes_per_block_median": 16390,
+     "bytes_per_block_max": 16390,
+     "by_class_with_byte_pair_map": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "rare": {
+       "needles": 2,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "19.90.216.45"
+      }
+     },
+     "by_class_without_false_positives": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "rare": {
+       "needles": 2,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "19.90.216.45"
+      }
+     },
+     "ruled_out": {
+      "zzqqxxabsent": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 44
+      },
+      "SKU-012345": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 38
+      },
+      "19.90.216.45": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 43
+      },
+      "/api/v1/search": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 0
+      }
+     },
+     "read_cost": {
+      "ms_here": 0.088,
+      "times_token_filter_read": 0.19,
+      "estimate_ms": 0.32
+     }
+    },
+    "trigram_bitmap_16KiB_k2": {
+     "over": "exact 3",
+     "sizing": [
+      "bitmap",
+      16384,
+      2
+     ],
+     "bytes_total": 721160,
+     "share_of_stored": 0.00174,
+     "bytes_per_block_median": 16390,
+     "bytes_per_block_max": 16390,
+     "by_class_with_byte_pair_map": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "rare": {
+       "needles": 2,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "19.90.216.45"
+      }
+     },
+     "by_class_without_false_positives": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "rare": {
+       "needles": 2,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "19.90.216.45"
+      }
+     },
+     "ruled_out": {
+      "zzqqxxabsent": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 44
+      },
+      "SKU-012345": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 38
+      },
+      "19.90.216.45": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 43
+      },
+      "/api/v1/search": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 0
+      }
+     },
+     "read_cost": {
+      "ms_here": 0.088,
+      "times_token_filter_read": 0.19,
+      "estimate_ms": 0.32
+     }
+    },
+    "trigram_bitmap_32KiB_k1": {
+     "over": "exact 3",
+     "sizing": [
+      "bitmap",
+      32768,
+      1
+     ],
+     "bytes_total": 1442056,
+     "share_of_stored": 0.00347,
+     "bytes_per_block_median": 32774,
+     "bytes_per_block_max": 32774,
+     "by_class_with_byte_pair_map": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "rare": {
+       "needles": 2,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "19.90.216.45"
+      }
+     },
+     "by_class_without_false_positives": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "rare": {
+       "needles": 2,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "19.90.216.45"
+      }
+     },
+     "ruled_out": {
+      "zzqqxxabsent": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 44
+      },
+      "SKU-012345": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 38
+      },
+      "19.90.216.45": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 43
+      },
+      "/api/v1/search": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 0
+      }
+     },
+     "read_cost": {
+      "ms_here": 0.16,
+      "times_token_filter_read": 0.34,
+      "estimate_ms": 0.59
+     }
+    },
+    "trigram_bitmap_32KiB_k2": {
+     "over": "exact 3",
+     "sizing": [
+      "bitmap",
+      32768,
+      2
+     ],
+     "bytes_total": 1442056,
+     "share_of_stored": 0.00347,
+     "bytes_per_block_median": 32774,
+     "bytes_per_block_max": 32774,
+     "by_class_with_byte_pair_map": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "rare": {
+       "needles": 2,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "19.90.216.45"
+      }
+     },
+     "by_class_without_false_positives": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "rare": {
+       "needles": 2,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "19.90.216.45"
+      }
+     },
+     "ruled_out": {
+      "zzqqxxabsent": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 44
+      },
+      "SKU-012345": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 38
+      },
+      "19.90.216.45": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 43
+      },
+      "/api/v1/search": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 0
+      }
+     },
+     "read_cost": {
+      "ms_here": 0.16,
+      "times_token_filter_read": 0.34,
+      "estimate_ms": 0.59
+     }
+    },
+    "trigram_bitmap_64KiB_k1": {
+     "over": "exact 3",
+     "sizing": [
+      "bitmap",
+      65536,
+      1
+     ],
+     "bytes_total": 2883848,
+     "share_of_stored": 0.00694,
+     "bytes_per_block_median": 65542,
+     "bytes_per_block_max": 65542,
+     "by_class_with_byte_pair_map": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "rare": {
+       "needles": 2,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "19.90.216.45"
+      }
+     },
+     "by_class_without_false_positives": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "rare": {
+       "needles": 2,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "19.90.216.45"
+      }
+     },
+     "ruled_out": {
+      "zzqqxxabsent": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 44
+      },
+      "SKU-012345": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 38
+      },
+      "19.90.216.45": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 43
+      },
+      "/api/v1/search": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 0
+      }
+     },
+     "read_cost": {
+      "ms_here": 0.304,
+      "times_token_filter_read": 0.66,
+      "estimate_ms": 1.11
+     }
+    },
+    "trigram_bitmap_64KiB_k2": {
+     "over": "exact 3",
+     "sizing": [
+      "bitmap",
+      65536,
+      2
+     ],
+     "bytes_total": 2883848,
+     "share_of_stored": 0.00694,
+     "bytes_per_block_median": 65542,
+     "bytes_per_block_max": 65542,
+     "by_class_with_byte_pair_map": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "rare": {
+       "needles": 2,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "19.90.216.45"
+      }
+     },
+     "by_class_without_false_positives": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "rare": {
+       "needles": 2,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "19.90.216.45"
+      }
+     },
+     "ruled_out": {
+      "zzqqxxabsent": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 44
+      },
+      "SKU-012345": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 38
+      },
+      "19.90.216.45": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 43
+      },
+      "/api/v1/search": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 0
+      }
+     },
+     "read_cost": {
+      "ms_here": 0.303,
+      "times_token_filter_read": 0.65,
+      "estimate_ms": 1.11
+     }
+    },
+    "word_bloom_1pct": {
+     "over": "exact word",
+     "sizing": [
+      "bloom",
+      9.585058377367439
+     ],
+     "bytes_total": 23590240,
+     "share_of_stored": 0.0568,
+     "bytes_per_block_median": 543435,
+     "bytes_per_block_max": 564399,
+     "by_class_with_byte_pair_map": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "rare": {
+       "needles": 2,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "19.90.216.45"
+      }
+     },
+     "by_class_without_false_positives": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "attmpt"
+      },
+      "rare": {
+       "needles": 2,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "19.90.216.45"
+      }
+     },
+     "ruled_out": {
+      "zzqqxxabsent": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 44
+      },
+      "SKU-012345": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 38
+      },
+      "19.90.216.45": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 43
+      },
+      "/api/v1/search": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 0
+      }
+     },
+     "read_cost": {
+      "ms_here": 2.696,
+      "times_token_filter_read": 5.81,
+      "estimate_ms": 9.88
+     }
+    },
+    "split_quiet_trigram_bloom_1pct_noisy_5gram_bloom_50pct": {
+     "over": "split 3",
+     "sizing": [
+      "split",
+      1.4426950408889634
+     ],
+     "bytes_total": 46501992,
+     "share_of_stored": 0.11196,
+     "bytes_per_block_median": 1069513,
+     "bytes_per_block_max": 1189784,
+     "by_class_with_byte_pair_map": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.8854,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "updatted"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.9807,
+       "min_share_ruled_out": 0.9341,
+       "least_ruled_out": "mqinaoxk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.7845,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "updatted"
+      },
+      "rare": {
+       "needles": 2,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "19.90.216.45"
+      }
+     },
+     "by_class_without_false_positives": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.9518,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "updatted"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.9011,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "updatted"
+      },
+      "rare": {
+       "needles": 2,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "19.90.216.45"
+      }
+     },
+     "ruled_out": {
+      "zzqqxxabsent": {
+       "alone": 43.8,
+       "with_byte_pair_map": 43.8,
+       "of": 44
+      },
+      "SKU-012345": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 38
+      },
+      "19.90.216.45": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 43
+      },
+      "/api/v1/search": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 0
+      }
+     },
+     "read_cost": {
+      "ms_here": 5.797,
+      "times_token_filter_read": 12.49,
+      "estimate_ms": 21.24
+     }
+    },
+    "split_quiet_trigram_bloom_1pct_noisy_5gram_bloom_75pct": {
+     "over": "split 3",
+     "sizing": [
+      "split",
+      0.7213475204444817
+     ],
+     "bytes_total": 23574452,
+     "share_of_stored": 0.05676,
+     "bytes_per_block_median": 542122,
+     "bytes_per_block_max": 602300,
+     "by_class_with_byte_pair_map": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.7078,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "updatted"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.8509,
+       "min_share_ruled_out": 0.6795,
+       "least_ruled_out": "mqinaoxk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.5552,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "updatted"
+      },
+      "rare": {
+       "needles": 2,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "19.90.216.45"
+      }
+     },
+     "by_class_without_false_positives": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.9518,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "updatted"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.9011,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "updatted"
+      },
+      "rare": {
+       "needles": 2,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "19.90.216.45"
+      }
+     },
+     "ruled_out": {
+      "zzqqxxabsent": {
+       "alone": 39.5,
+       "with_byte_pair_map": 39.5,
+       "of": 44
+      },
+      "SKU-012345": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 38
+      },
+      "19.90.216.45": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 43
+      },
+      "/api/v1/search": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 0
+      }
+     },
+     "read_cost": {
+      "ms_here": 2.634,
+      "times_token_filter_read": 5.68,
+      "estimate_ms": 9.65
+     }
+    },
+    "split_quiet_fourgram_bloom_1pct_noisy_5gram_bloom_50pct": {
+     "over": "split 4",
+     "sizing": [
+      "split",
+      1.4426950408889634
+     ],
+     "bytes_total": 52847273,
+     "share_of_stored": 0.12724,
+     "bytes_per_block_median": 1213886,
+     "bytes_per_block_max": 1334491,
+     "by_class_with_byte_pair_map": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.9324,
+       "min_share_ruled_out": 0.4977,
+       "least_ruled_out": "tennt"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.9807,
+       "min_share_ruled_out": 0.9341,
+       "least_ruled_out": "mqinaoxk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.881,
+       "min_share_ruled_out": 0.4977,
+       "least_ruled_out": "tennt"
+      },
+      "rare": {
+       "needles": 2,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "19.90.216.45"
+      }
+     },
+     "by_class_without_false_positives": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "attmpt"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "attmpt"
+      },
+      "rare": {
+       "needles": 2,
+       "mean_share_ruled_out": 0.0,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "19.90.216.45"
+      }
+     },
+     "ruled_out": {
+      "zzqqxxabsent": {
+       "alone": 43.8,
+       "with_byte_pair_map": 43.8,
+       "of": 44
+      },
+      "SKU-012345": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 38
+      },
+      "19.90.216.45": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 43
+      },
+      "/api/v1/search": {
+       "alone": 0.0,
+       "with_byte_pair_map": 0.0,
+       "of": 0
+      }
+     },
+     "read_cost": {
+      "ms_here": 6.699,
+      "times_token_filter_read": 14.44,
+      "estimate_ms": 24.54
+     }
+    }
+   },
+   "per_block": [
+    {
+     "bytes": 27211611,
+     "noisy_rows": 1241,
+     "noisy_bytes": 5744838,
+     "pairs": 4618,
+     "exact_3": 268680,
+     "lower_3": 60967,
+     "exact_4": 4956468,
+     "lower_4": 1859092,
+     "exact_word": 451383,
+     "quiet_3": 12309,
+     "quiet_4": 132839,
+     "noisy_5": 5701065,
+     "events": 262144,
+     "stored_bytes": 9698177,
+     "token_filter_bytes": 99701
+    },
+    {
+     "bytes": 27634872,
+     "noisy_rows": 1265,
+     "noisy_bytes": 6219549,
+     "pairs": 4624,
+     "exact_3": 268702,
+     "lower_3": 60960,
+     "exact_4": 5287947,
+     "lower_4": 1891496,
+     "exact_word": 471059,
+     "quiet_3": 12328,
+     "quiet_4": 132925,
+     "noisy_5": 6172863,
+     "events": 262144,
+     "stored_bytes": 9838940,
+     "token_filter_bytes": 102418
+    },
+    {
+     "bytes": 27065736,
+     "noisy_rows": 1249,
+     "noisy_bytes": 5661641,
+     "pairs": 4616,
+     "exact_3": 268699,
+     "lower_3": 60956,
+     "exact_4": 4896581,
+     "lower_4": 1853944,
+     "exact_word": 452171,
+     "quiet_3": 12273,
+     "quiet_4": 132889,
+     "noisy_5": 5618019,
+     "events": 262144,
+     "stored_bytes": 9339918,
+     "token_filter_bytes": 101518
+    },
+    {
+     "bytes": 27528574,
+     "noisy_rows": 1310,
+     "noisy_bytes": 6116744,
+     "pairs": 4620,
+     "exact_3": 268750,
+     "lower_3": 60988,
+     "exact_4": 5214838,
+     "lower_4": 1884680,
+     "exact_word": 462515,
+     "quiet_3": 12323,
+     "quiet_4": 132998,
+     "noisy_5": 6069339,
+     "events": 262144,
+     "stored_bytes": 9765734,
+     "token_filter_bytes": 99741
+    },
+    {
+     "bytes": 27275489,
+     "noisy_rows": 1299,
+     "noisy_bytes": 5852757,
+     "pairs": 4619,
+     "exact_3": 268692,
+     "lower_3": 60951,
+     "exact_4": 5030919,
+     "lower_4": 1867452,
+     "exact_word": 447843,
+     "quiet_3": 12230,
+     "quiet_4": 132511,
+     "noisy_5": 5806937,
+     "events": 262144,
+     "stored_bytes": 9511649,
+     "token_filter_bytes": 96034
+    },
+    {
+     "bytes": 27360194,
+     "noisy_rows": 1302,
+     "noisy_bytes": 5897340,
+     "pairs": 4619,
+     "exact_3": 268731,
+     "lower_3": 60963,
+     "exact_4": 5062588,
+     "lower_4": 1870450,
+     "exact_word": 444920,
+     "quiet_3": 12315,
+     "quiet_4": 132705,
+     "noisy_5": 5851250,
+     "events": 262144,
+     "stored_bytes": 9487181,
+     "token_filter_bytes": 93438
+    },
+    {
+     "bytes": 26944697,
+     "noisy_rows": 1244,
+     "noisy_bytes": 5540861,
+     "pairs": 4616,
+     "exact_3": 268682,
+     "lower_3": 60948,
+     "exact_4": 4810337,
+     "lower_4": 1844441,
+     "exact_word": 432495,
+     "quiet_3": 12352,
+     "quiet_4": 133026,
+     "noisy_5": 5498046,
+     "events": 262144,
+     "stored_bytes": 9262560,
+     "token_filter_bytes": 92248
+    },
+    {
+     "bytes": 27628121,
+     "noisy_rows": 1304,
+     "noisy_bytes": 6164735,
+     "pairs": 4625,
+     "exact_3": 268772,
+     "lower_3": 60998,
+     "exact_4": 5249060,
+     "lower_4": 1888375,
+     "exact_word": 454952,
+     "quiet_3": 12382,
+     "quiet_4": 133066,
+     "noisy_5": 6117094,
+     "events": 262144,
+     "stored_bytes": 9745005,
+     "token_filter_bytes": 94681
+    },
+    {
+     "bytes": 27473257,
+     "noisy_rows": 1331,
+     "noisy_bytes": 6108626,
+     "pairs": 4614,
+     "exact_3": 268756,
+     "lower_3": 61004,
+     "exact_4": 5207841,
+     "lower_4": 1884547,
+     "exact_word": 461781,
+     "quiet_3": 12323,
+     "quiet_4": 132916,
+     "noisy_5": 6060845,
+     "events": 262144,
+     "stored_bytes": 9765088,
+     "token_filter_bytes": 98902
+    },
+    {
+     "bytes": 27451439,
+     "noisy_rows": 1321,
+     "noisy_bytes": 6050101,
+     "pairs": 4625,
+     "exact_3": 268816,
+     "lower_3": 61030,
+     "exact_4": 5167658,
+     "lower_4": 1881441,
+     "exact_word": 464589,
+     "quiet_3": 12382,
+     "quiet_4": 133177,
+     "noisy_5": 6002839,
+     "events": 262144,
+     "stored_bytes": 9673787,
+     "token_filter_bytes": 102359
+    },
+    {
+     "bytes": 27218643,
+     "noisy_rows": 1259,
+     "noisy_bytes": 5737960,
+     "pairs": 4610,
+     "exact_3": 268645,
+     "lower_3": 60917,
+     "exact_4": 4950445,
+     "lower_4": 1858982,
+     "exact_word": 455295,
+     "quiet_3": 12294,
+     "quiet_4": 132849,
+     "noisy_5": 5693743,
+     "events": 262144,
+     "stored_bytes": 9484262,
+     "token_filter_bytes": 102448
+    },
+    {
+     "bytes": 27582217,
+     "noisy_rows": 1301,
+     "noisy_bytes": 6173057,
+     "pairs": 4612,
+     "exact_3": 268733,
+     "lower_3": 60990,
+     "exact_4": 5255300,
+     "lower_4": 1889315,
+     "exact_word": 466289,
+     "quiet_3": 12314,
+     "quiet_4": 133093,
+     "noisy_5": 6125581,
+     "events": 262144,
+     "stored_bytes": 9788205,
+     "token_filter_bytes": 101171
+    },
+    {
+     "bytes": 27505374,
+     "noisy_rows": 1318,
+     "noisy_bytes": 6090735,
+     "pairs": 4618,
+     "exact_3": 268712,
+     "lower_3": 60962,
+     "exact_4": 5196468,
+     "lower_4": 1883183,
+     "exact_word": 458349,
+     "quiet_3": 12225,
+     "quiet_4": 132657,
+     "noisy_5": 6043184,
+     "events": 262144,
+     "stored_bytes": 9682378,
+     "token_filter_bytes": 97927
+    },
+    {
+     "bytes": 27443424,
+     "noisy_rows": 1329,
+     "noisy_bytes": 6058966,
+     "pairs": 4619,
+     "exact_3": 268733,
+     "lower_3": 60959,
+     "exact_4": 5174596,
+     "lower_4": 1881691,
+     "exact_word": 452872,
+     "quiet_3": 12297,
+     "quiet_4": 132814,
+     "noisy_5": 6011460,
+     "events": 262144,
+     "stored_bytes": 9693543,
+     "token_filter_bytes": 95278
+    },
+    {
+     "bytes": 27321835,
+     "noisy_rows": 1368,
+     "noisy_bytes": 5954983,
+     "pairs": 4622,
+     "exact_3": 268754,
+     "lower_3": 60943,
+     "exact_4": 5100755,
+     "lower_4": 1873607,
+     "exact_word": 444650,
+     "quiet_3": 12235,
+     "quiet_4": 132747,
+     "noisy_5": 5906990,
+     "events": 262144,
+     "stored_bytes": 9578163,
+     "token_filter_bytes": 92457
+    },
+    {
+     "bytes": 27024194,
+     "noisy_rows": 1256,
+     "noisy_bytes": 5652896,
+     "pairs": 4612,
+     "exact_3": 268726,
+     "lower_3": 60999,
+     "exact_4": 4889583,
+     "lower_4": 1853259,
+     "exact_word": 434244,
+     "quiet_3": 12278,
+     "quiet_4": 132764,
+     "noisy_5": 5609265,
+     "events": 262144,
+     "stored_bytes": 9298570,
+     "token_filter_bytes": 91800
+    },
+    {
+     "bytes": 27164100,
+     "noisy_rows": 1254,
+     "noisy_bytes": 5774695,
+     "pairs": 4608,
+     "exact_3": 268721,
+     "lower_3": 60993,
+     "exact_4": 4976599,
+     "lower_4": 1861522,
+     "exact_word": 449050,
+     "quiet_3": 12289,
+     "quiet_4": 132857,
+     "noisy_5": 5730490,
+     "events": 262144,
+     "stored_bytes": 9480495,
+     "token_filter_bytes": 97563
+    },
+    {
+     "bytes": 27214511,
+     "noisy_rows": 1287,
+     "noisy_bytes": 5915200,
+     "pairs": 4617,
+     "exact_3": 268734,
+     "lower_3": 60961,
+     "exact_4": 5075914,
+     "lower_4": 1872048,
+     "exact_word": 460905,
+     "quiet_3": 12324,
+     "quiet_4": 133047,
+     "noisy_5": 5869572,
+     "events": 262144,
+     "stored_bytes": 9599370,
+     "token_filter_bytes": 101956
+    },
+    {
+     "bytes": 27450820,
+     "noisy_rows": 1263,
+     "noisy_bytes": 6030710,
+     "pairs": 4618,
+     "exact_3": 268660,
+     "lower_3": 60913,
+     "exact_4": 5155241,
+     "lower_4": 1879995,
+     "exact_word": 463465,
+     "quiet_3": 12225,
+     "quiet_4": 132798,
+     "noisy_5": 5984865,
+     "events": 262144,
+     "stored_bytes": 9659502,
+     "token_filter_bytes": 101643
+    },
+    {
+     "bytes": 26904467,
+     "noisy_rows": 1243,
+     "noisy_bytes": 5516748,
+     "pairs": 4614,
+     "exact_3": 268651,
+     "lower_3": 60920,
+     "exact_4": 4792296,
+     "lower_4": 1842864,
+     "exact_word": 446564,
+     "quiet_3": 12233,
+     "quiet_4": 132716,
+     "noisy_5": 5474170,
+     "events": 262144,
+     "stored_bytes": 9296718,
+     "token_filter_bytes": 100043
+    },
+    {
+     "bytes": 27310883,
+     "noisy_rows": 1270,
+     "noisy_bytes": 5890637,
+     "pairs": 4621,
+     "exact_3": 268755,
+     "lower_3": 60999,
+     "exact_4": 5059645,
+     "lower_4": 1869549,
+     "exact_word": 451496,
+     "quiet_3": 12341,
+     "quiet_4": 133047,
+     "noisy_5": 5845401,
+     "events": 262144,
+     "stored_bytes": 9584891,
+     "token_filter_bytes": 96963
+    },
+    {
+     "bytes": 27256537,
+     "noisy_rows": 1276,
+     "noisy_bytes": 5795204,
+     "pairs": 4620,
+     "exact_3": 268731,
+     "lower_3": 60994,
+     "exact_4": 4990364,
+     "lower_4": 1863332,
+     "exact_word": 442228,
+     "quiet_3": 12333,
+     "quiet_4": 132746,
+     "noisy_5": 5750428,
+     "events": 262144,
+     "stored_bytes": 9422033,
+     "token_filter_bytes": 93659
+    },
+    {
+     "bytes": 27024999,
+     "noisy_rows": 1257,
+     "noisy_bytes": 5677370,
+     "pairs": 4621,
+     "exact_3": 268723,
+     "lower_3": 60991,
+     "exact_4": 4907096,
+     "lower_4": 1855756,
+     "exact_word": 437432,
+     "quiet_3": 12328,
+     "quiet_4": 132951,
+     "noisy_5": 5633472,
+     "events": 262144,
+     "stored_bytes": 9347645,
+     "token_filter_bytes": 91952
+    },
+    {
+     "bytes": 27674067,
+     "noisy_rows": 1336,
+     "noisy_bytes": 6297991,
+     "pairs": 4616,
+     "exact_3": 268807,
+     "lower_3": 61033,
+     "exact_4": 5338868,
+     "lower_4": 1896389,
+     "exact_word": 460532,
+     "quiet_3": 12311,
+     "quiet_4": 133085,
+     "noisy_5": 6248820,
+     "events": 262144,
+     "stored_bytes": 9902637,
+     "token_filter_bytes": 95180
+    },
+    {
+     "bytes": 27342976,
+     "noisy_rows": 1228,
+     "noisy_bytes": 5877574,
+     "pairs": 4624,
+     "exact_3": 268686,
+     "lower_3": 60945,
+     "exact_4": 5049326,
+     "lower_4": 1868282,
+     "exact_word": 455218,
+     "quiet_3": 12288,
+     "quiet_4": 132860,
+     "noisy_5": 5833395,
+     "events": 262144,
+     "stored_bytes": 9551785,
+     "token_filter_bytes": 99848
+    },
+    {
+     "bytes": 26933132,
+     "noisy_rows": 1247,
+     "noisy_bytes": 5483009,
+     "pairs": 4614,
+     "exact_3": 268674,
+     "lower_3": 60941,
+     "exact_4": 4769424,
+     "lower_4": 1841302,
+     "exact_word": 447929,
+     "quiet_3": 12271,
+     "quiet_4": 132836,
+     "noisy_5": 5440364,
+     "events": 262144,
+     "stored_bytes": 9269460,
+     "token_filter_bytes": 102273
+    },
+    {
+     "bytes": 27086722,
+     "noisy_rows": 1266,
+     "noisy_bytes": 5597208,
+     "pairs": 4615,
+     "exact_3": 268704,
+     "lower_3": 60971,
+     "exact_4": 4849844,
+     "lower_4": 1848854,
+     "exact_word": 451087,
+     "quiet_3": 12346,
+     "quiet_4": 133048,
+     "noisy_5": 5553496,
+     "events": 262144,
+     "stored_bytes": 9336934,
+     "token_filter_bytes": 101785
+    },
+    {
+     "bytes": 27537946,
+     "noisy_rows": 1336,
+     "noisy_bytes": 6190520,
+     "pairs": 4617,
+     "exact_3": 268748,
+     "lower_3": 60951,
+     "exact_4": 5265867,
+     "lower_4": 1889802,
+     "exact_word": 464373,
+     "quiet_3": 12219,
+     "quiet_4": 132601,
+     "noisy_5": 6141891,
+     "events": 262144,
+     "stored_bytes": 9788407,
+     "token_filter_bytes": 99619
+    },
+    {
+     "bytes": 27449705,
+     "noisy_rows": 1327,
+     "noisy_bytes": 6034159,
+     "pairs": 4613,
+     "exact_3": 268747,
+     "lower_3": 60967,
+     "exact_4": 5158324,
+     "lower_4": 1879428,
+     "exact_word": 454253,
+     "quiet_3": 12305,
+     "quiet_4": 132972,
+     "noisy_5": 5986759,
+     "events": 262144,
+     "stored_bytes": 9676948,
+     "token_filter_bytes": 96580
+    },
+    {
+     "bytes": 27384128,
+     "noisy_rows": 1279,
+     "noisy_bytes": 5902374,
+     "pairs": 4620,
+     "exact_3": 268727,
+     "lower_3": 60991,
+     "exact_4": 5066956,
+     "lower_4": 1871137,
+     "exact_word": 445464,
+     "quiet_3": 12311,
+     "quiet_4": 132950,
+     "noisy_5": 5856712,
+     "events": 262144,
+     "stored_bytes": 9512277,
+     "token_filter_bytes": 93603
+    },
+    {
+     "bytes": 27920283,
+     "noisy_rows": 1400,
+     "noisy_bytes": 6567789,
+     "pairs": 4621,
+     "exact_3": 268824,
+     "lower_3": 61024,
+     "exact_4": 5520548,
+     "lower_4": 1912165,
+     "exact_word": 464011,
+     "quiet_3": 12355,
+     "quiet_4": 133132,
+     "noisy_5": 6515406,
+     "events": 262144,
+     "stored_bytes": 10086963,
+     "token_filter_bytes": 92631
+    },
+    {
+     "bytes": 27450639,
+     "noisy_rows": 1296,
+     "noisy_bytes": 6010241,
+     "pairs": 4614,
+     "exact_3": 268741,
+     "lower_3": 60985,
+     "exact_4": 5141100,
+     "lower_4": 1878440,
+     "exact_word": 447671,
+     "quiet_3": 12352,
+     "quiet_4": 132981,
+     "noisy_5": 5963672,
+     "events": 262144,
+     "stored_bytes": 9590696,
+     "token_filter_bytes": 93409
+    },
+    {
+     "bytes": 27234079,
+     "noisy_rows": 1317,
+     "noisy_bytes": 5808308,
+     "pairs": 4619,
+     "exact_3": 268731,
+     "lower_3": 60968,
+     "exact_4": 5000024,
+     "lower_4": 1863725,
+     "exact_word": 451580,
+     "quiet_3": 12285,
+     "quiet_4": 132767,
+     "noisy_5": 5762568,
+     "events": 262144,
+     "stored_bytes": 9499638,
+     "token_filter_bytes": 99084
+    },
+    {
+     "bytes": 27389224,
+     "noisy_rows": 1329,
+     "noisy_bytes": 5893221,
+     "pairs": 4617,
+     "exact_3": 268746,
+     "lower_3": 60952,
+     "exact_4": 5057894,
+     "lower_4": 1869690,
+     "exact_word": 460896,
+     "quiet_3": 12251,
+     "quiet_4": 132736,
+     "noisy_5": 5846663,
+     "events": 262144,
+     "stored_bytes": 9572667,
+     "token_filter_bytes": 102204
+    },
+    {
+     "bytes": 27427118,
+     "noisy_rows": 1294,
+     "noisy_bytes": 5993055,
+     "pairs": 4619,
+     "exact_3": 268706,
+     "lower_3": 60964,
+     "exact_4": 5128425,
+     "lower_4": 1877207,
+     "exact_word": 463498,
+     "quiet_3": 12257,
+     "quiet_4": 132717,
+     "noisy_5": 5946486,
+     "events": 262144,
+     "stored_bytes": 9674076,
+     "token_filter_bytes": 101900
+    },
+    {
+     "bytes": 27292300,
+     "noisy_rows": 1311,
+     "noisy_bytes": 5885283,
+     "pairs": 4618,
+     "exact_3": 268709,
+     "lower_3": 60919,
+     "exact_4": 5053729,
+     "lower_4": 1869839,
+     "exact_word": 456839,
+     "quiet_3": 12200,
+     "quiet_4": 132597,
+     "noisy_5": 5839270,
+     "events": 262144,
+     "stored_bytes": 9584534,
+     "token_filter_bytes": 100060
+    },
+    {
+     "bytes": 27293352,
+     "noisy_rows": 1283,
+     "noisy_bytes": 5914771,
+     "pairs": 4619,
+     "exact_3": 268742,
+     "lower_3": 60997,
+     "exact_4": 5074007,
+     "lower_4": 1872593,
+     "exact_word": 451540,
+     "quiet_3": 12341,
+     "quiet_4": 133020,
+     "noisy_5": 5869196,
+     "events": 262144,
+     "stored_bytes": 9570122,
+     "token_filter_bytes": 96925
+    },
+    {
+     "bytes": 27337367,
+     "noisy_rows": 1255,
+     "noisy_bytes": 6002200,
+     "pairs": 4615,
+     "exact_3": 268744,
+     "lower_3": 60992,
+     "exact_4": 5135656,
+     "lower_4": 1878100,
+     "exact_word": 447553,
+     "quiet_3": 12265,
+     "quiet_4": 132888,
+     "noisy_5": 5956638,
+     "events": 262144,
+     "stored_bytes": 9616023,
+     "token_filter_bytes": 92867
+    },
+    {
+     "bytes": 27003365,
+     "noisy_rows": 1231,
+     "noisy_bytes": 5535290,
+     "pairs": 4620,
+     "exact_3": 268688,
+     "lower_3": 60940,
+     "exact_4": 4806779,
+     "lower_4": 1843460,
+     "exact_word": 432351,
+     "quiet_3": 12320,
+     "quiet_4": 132960,
+     "noisy_5": 5493036,
+     "events": 262144,
+     "stored_bytes": 9225279,
+     "token_filter_bytes": 92743
+    },
+    {
+     "bytes": 27731544,
+     "noisy_rows": 1322,
+     "noisy_bytes": 6326580,
+     "pairs": 4620,
+     "exact_3": 268750,
+     "lower_3": 61014,
+     "exact_4": 5360087,
+     "lower_4": 1898692,
+     "exact_word": 460586,
+     "quiet_3": 12295,
+     "quiet_4": 132952,
+     "noisy_5": 6277530,
+     "events": 262144,
+     "stored_bytes": 9877350,
+     "token_filter_bytes": 94773
+    },
+    {
+     "bytes": 27274819,
+     "noisy_rows": 1298,
+     "noisy_bytes": 5881976,
+     "pairs": 4614,
+     "exact_3": 268721,
+     "lower_3": 60989,
+     "exact_4": 5051756,
+     "lower_4": 1870293,
+     "exact_word": 456867,
+     "quiet_3": 12315,
+     "quiet_4": 133017,
+     "noisy_5": 5836336,
+     "events": 262144,
+     "stored_bytes": 9612291,
+     "token_filter_bytes": 99930
+    },
+    {
+     "bytes": 27218576,
+     "noisy_rows": 1282,
+     "noisy_bytes": 5788856,
+     "pairs": 4616,
+     "exact_3": 268710,
+     "lower_3": 60993,
+     "exact_4": 4985928,
+     "lower_4": 1863211,
+     "exact_word": 458251,
+     "quiet_3": 12305,
+     "quiet_4": 132896,
+     "noisy_5": 5743792,
+     "events": 262144,
+     "stored_bytes": 9510882,
+     "token_filter_bytes": 102606
+    },
+    {
+     "bytes": 27249647,
+     "noisy_rows": 1285,
+     "noisy_bytes": 5819653,
+     "pairs": 4613,
+     "exact_3": 268713,
+     "lower_3": 60967,
+     "exact_4": 5007886,
+     "lower_4": 1864562,
+     "exact_word": 458694,
+     "quiet_3": 12301,
+     "quiet_4": 133018,
+     "noisy_5": 5774579,
+     "events": 262144,
+     "stored_bytes": 9532854,
+     "token_filter_bytes": 102478
+    },
+    {
+     "bytes": 8289883,
+     "noisy_rows": 371,
+     "noisy_bytes": 1821065,
+     "pairs": 4588,
+     "exact_3": 266826,
+     "lower_3": 59656,
+     "exact_4": 1832008,
+     "lower_4": 1206416,
+     "exact_word": 193163,
+     "quiet_3": 10591,
+     "quiet_4": 121227,
+     "noisy_5": 1811042,
+     "events": 79312,
+     "stored_bytes": 3340943,
+     "token_filter_bytes": 41287
+    }
+   ]
+  },
+  "spark16m": {
+   "store": "/Users/amjadali/Desktop/logpress/bench/data/spark-store",
+   "store_health": {
+    "healthy": true,
+    "defects": [],
+    "note": "the trace filter does not enter --contains pruning"
+   },
+   "blocks": 62,
+   "rows": 16075117,
+   "stored_bytes_total": 24257056,
+   "rendered_bytes_total": 1613277002,
+   "byte_pair_maps_reproduced": "62 of 62",
+   "noisy_rows": 73473,
+   "noisy_bytes": 14872471,
+   "distinct_per_block": {
+    "pairs": {
+     "median": 1018,
+     "max": 1473,
+     "min": 539
+    },
+    "exact_3": {
+     "median": 4657,
+     "max": 9776,
+     "min": 3162
+    },
+    "lower_3": {
+     "median": 4483,
+     "max": 9274,
+     "min": 3116
+    },
+    "exact_4": {
+     "median": 27856,
+     "max": 43106,
+     "min": 21511
+    },
+    "lower_4": {
+     "median": 27712,
+     "max": 42552,
+     "min": 21418
+    },
+    "exact_word": {
+     "median": 68789,
+     "max": 91745,
+     "min": 28780
+    },
+    "quiet_3": {
+     "median": 4445,
+     "max": 6828,
+     "min": 3154
+    },
+    "quiet_4": {
+     "median": 27372,
+     "max": 35903,
+     "min": 21240
+    },
+    "noisy_5": {
+     "median": 3881,
+     "max": 28826,
+     "min": 0
+    }
+   },
+   "byte_pair_map_today": {
+    "absent": {
+     "needles": 41,
+     "mean_share_ruled_out": 0.7518,
+     "min_share_ruled_out": 0.0,
+     "least_ruled_out": "CoarseGranedExecutorBackend"
+    },
+    "absent_random_words": {
+     "needles": 20,
+     "mean_share_ruled_out": 1.0,
+     "min_share_ruled_out": 1.0,
+     "least_ruled_out": "cdgphzemnlfxmk"
+    },
+    "absent_typos": {
+     "needles": 20,
+     "mean_share_ruled_out": 0.4911,
+     "min_share_ruled_out": 0.0,
+     "least_ruled_out": "CoarseGranedExecutorBackend"
+    },
+    "rare": {
+     "needles": 1,
+     "mean_share_ruled_out": 1.0,
+     "min_share_ruled_out": 1.0,
+     "least_ruled_out": "OutOfMemoryError"
+    },
+    "common": {
+     "needles": 1,
+     "mean_share_ruled_out": 1.0,
+     "min_share_ruled_out": 1.0,
+     "least_ruled_out": "TaskSetManager"
+    }
+   },
+   "needles": [
+    {
+     "needle": "zzqqxxabsent",
+     "class": "absent",
+     "why": "the needle the byte-pair map cannot rule out on corpus30",
+     "rows": 0,
+     "blocks_holding": 0,
+     "byte_pair_map_rules_out": 62,
+     "usable_words": []
+    },
+    {
+     "needle": "OutOfMemoryError",
+     "class": "rare",
+     "why": "an exception name",
+     "rows": 4,
+     "blocks_holding": 3,
+     "byte_pair_map_rules_out": 59,
+     "usable_words": []
+    },
+    {
+     "needle": "TaskSetManager",
+     "class": "common",
+     "why": "a class name",
+     "rows": 47889,
+     "blocks_holding": 19,
+     "byte_pair_map_rules_out": 43,
+     "usable_words": []
+    }
+   ],
+   "random_words": [
+    "sjfbhhhawrebg",
+    "juwvtdxgyeq",
+    "gsoasdles",
+    "pbbeeocdshqqk",
+    "fntyncnow",
+    "emqgybcl",
+    "jqgadcmhs",
+    "pucxryblbysmaxp",
+    "haywfjqq",
+    "vlxbjoadajssbbxq",
+    "mqinaoxk",
+    "wkutrwvqxqp",
+    "xvikqmzrslwx",
+    "feqeoqjoeuabz",
+    "wsivryqhwdzxpnv",
+    "eephsxatnqslcfmk",
+    "kdtvgaxi",
+    "mtrocttaehpyg",
+    "cdgphzemnlfxmk",
+    "zbbduuoqhpeb"
+   ],
+   "typos": {
+    "brodcast": "broadcast",
+    "memony": "memory",
+    "stokage": "storage",
+    "MmoryStore": "MemoryStore",
+    "estimted": "estimated",
+    "strred": "stored",
+    "BlockManazerInfo": "BlockManagerInfo",
+    "eqecutor": "executor",
+    "Executro": "Executor",
+    "Fiinshed": "Finished",
+    "pbthon": "python",
+    "PythoonRunner": "PythonRunner",
+    "finnish": "finish",
+    "CoarseGranedExecutorBackend": "CoarseGrainedExecutorBackend",
+    "BlockManagger": "BlockManager",
+    "drievr": "driver",
+    "Ruunning": "Running",
+    "asssigned": "assigned",
+    "ressult": "result",
+    "locaally": "locally"
+   },
+   "typos_held_by_some_row": [],
+   "designs": {
+    "trigram_bloom_1pct": {
+     "over": "exact 3",
+     "sizing": [
+      "bloom",
+      9.585058377367439
+     ],
+     "bytes_total": 406332,
+     "share_of_stored": 0.01675,
+     "bytes_per_block_median": 5587,
+     "bytes_per_block_max": 11719,
+     "by_class_with_byte_pair_map": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.977,
+       "min_share_ruled_out": 0.6226,
+       "least_ruled_out": "finnish"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.9529,
+       "min_share_ruled_out": 0.6226,
+       "least_ruled_out": "finnish"
+      },
+      "rare": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "OutOfMemoryError"
+      },
+      "common": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "TaskSetManager"
+      }
+     },
+     "by_class_without_false_positives": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.9784,
+       "min_share_ruled_out": 0.629,
+       "least_ruled_out": "finnish"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.9556,
+       "min_share_ruled_out": 0.629,
+       "least_ruled_out": "finnish"
+      },
+      "rare": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "OutOfMemoryError"
+      },
+      "common": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "TaskSetManager"
+      }
+     },
+     "ruled_out": {
+      "zzqqxxabsent": {
+       "alone": 62.0,
+       "with_byte_pair_map": 62,
+       "of": 62
+      },
+      "OutOfMemoryError": {
+       "alone": 59.0,
+       "with_byte_pair_map": 59.0,
+       "of": 59
+      },
+      "TaskSetManager": {
+       "alone": 43.0,
+       "with_byte_pair_map": 43.0,
+       "of": 43
+      }
+     },
+     "read_cost": {
+      "ms_here": 0.059,
+      "times_token_filter_read": 0.13,
+      "estimate_ms": 0.22
+     }
+    },
+    "trigram_bloom_1pct_lowercased": {
+     "over": "lower 3",
+     "sizing": [
+      "bloom",
+      9.585058377367439
+     ],
+     "bytes_total": 389737,
+     "share_of_stored": 0.01607,
+     "bytes_per_block_median": 5377,
+     "bytes_per_block_max": 11118,
+     "by_class_with_byte_pair_map": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.977,
+       "min_share_ruled_out": 0.6226,
+       "least_ruled_out": "finnish"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.9529,
+       "min_share_ruled_out": 0.6226,
+       "least_ruled_out": "finnish"
+      },
+      "rare": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "OutOfMemoryError"
+      },
+      "common": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "TaskSetManager"
+      }
+     },
+     "by_class_without_false_positives": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.9784,
+       "min_share_ruled_out": 0.629,
+       "least_ruled_out": "finnish"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.9556,
+       "min_share_ruled_out": 0.629,
+       "least_ruled_out": "finnish"
+      },
+      "rare": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "OutOfMemoryError"
+      },
+      "common": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "TaskSetManager"
+      }
+     },
+     "ruled_out": {
+      "zzqqxxabsent": {
+       "alone": 62.0,
+       "with_byte_pair_map": 62,
+       "of": 62
+      },
+      "OutOfMemoryError": {
+       "alone": 59.0,
+       "with_byte_pair_map": 59.0,
+       "of": 59
+      },
+      "TaskSetManager": {
+       "alone": 43.0,
+       "with_byte_pair_map": 43.0,
+       "of": 43
+      }
+     },
+     "read_cost": {
+      "ms_here": 0.057,
+      "times_token_filter_read": 0.12,
+      "estimate_ms": 0.21
+     }
+    },
+    "fourgram_bloom_1pct": {
+     "over": "exact 4",
+     "sizing": [
+      "bloom",
+      9.585058377367439
+     ],
+     "bytes_total": 2187869,
+     "share_of_stored": 0.0902,
+     "bytes_per_block_median": 33381,
+     "bytes_per_block_max": 51653,
+     "by_class_with_byte_pair_map": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.9999,
+       "min_share_ruled_out": 0.9952,
+       "least_ruled_out": "memony"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.9998,
+       "min_share_ruled_out": 0.9952,
+       "least_ruled_out": "memony"
+      },
+      "rare": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "OutOfMemoryError"
+      },
+      "common": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "TaskSetManager"
+      }
+     },
+     "by_class_without_false_positives": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "BlockManagger"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "BlockManagger"
+      },
+      "rare": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "OutOfMemoryError"
+      },
+      "common": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "TaskSetManager"
+      }
+     },
+     "ruled_out": {
+      "zzqqxxabsent": {
+       "alone": 62.0,
+       "with_byte_pair_map": 62,
+       "of": 62
+      },
+      "OutOfMemoryError": {
+       "alone": 59.0,
+       "with_byte_pair_map": 59.0,
+       "of": 59
+      },
+      "TaskSetManager": {
+       "alone": 43.0,
+       "with_byte_pair_map": 43.0,
+       "of": 43
+      }
+     },
+     "read_cost": {
+      "ms_here": 0.233,
+      "times_token_filter_read": 0.5,
+      "estimate_ms": 0.85
+     }
+    },
+    "fourgram_bloom_1pct_lowercased": {
+     "over": "lower 4",
+     "sizing": [
+      "bloom",
+      9.585058377367439
+     ],
+     "bytes_total": 2172871,
+     "share_of_stored": 0.08958,
+     "bytes_per_block_median": 33209,
+     "bytes_per_block_max": 50989,
+     "by_class_with_byte_pair_map": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.9999,
+       "min_share_ruled_out": 0.9952,
+       "least_ruled_out": "memony"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.9998,
+       "min_share_ruled_out": 0.9952,
+       "least_ruled_out": "memony"
+      },
+      "rare": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "OutOfMemoryError"
+      },
+      "common": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "TaskSetManager"
+      }
+     },
+     "by_class_without_false_positives": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "BlockManagger"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "BlockManagger"
+      },
+      "rare": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "OutOfMemoryError"
+      },
+      "common": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "TaskSetManager"
+      }
+     },
+     "ruled_out": {
+      "zzqqxxabsent": {
+       "alone": 62.0,
+       "with_byte_pair_map": 62,
+       "of": 62
+      },
+      "OutOfMemoryError": {
+       "alone": 59.0,
+       "with_byte_pair_map": 59.0,
+       "of": 59
+      },
+      "TaskSetManager": {
+       "alone": 43.0,
+       "with_byte_pair_map": 43.0,
+       "of": 43
+      }
+     },
+     "read_cost": {
+      "ms_here": 0.232,
+      "times_token_filter_read": 0.5,
+      "estimate_ms": 0.85
+     }
+    },
+    "trigram_bitmap_16KiB_k1": {
+     "over": "exact 3",
+     "sizing": [
+      "bitmap",
+      16384,
+      1
+     ],
+     "bytes_total": 1016180,
+     "share_of_stored": 0.04189,
+     "bytes_per_block_median": 16390,
+     "bytes_per_block_max": 16390,
+     "by_class_with_byte_pair_map": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.9723,
+       "min_share_ruled_out": 0.6081,
+       "least_ruled_out": "finnish"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.9433,
+       "min_share_ruled_out": 0.6081,
+       "least_ruled_out": "finnish"
+      },
+      "rare": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "OutOfMemoryError"
+      },
+      "common": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "TaskSetManager"
+      }
+     },
+     "by_class_without_false_positives": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.9784,
+       "min_share_ruled_out": 0.629,
+       "least_ruled_out": "finnish"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.9556,
+       "min_share_ruled_out": 0.629,
+       "least_ruled_out": "finnish"
+      },
+      "rare": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "OutOfMemoryError"
+      },
+      "common": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "TaskSetManager"
+      }
+     },
+     "ruled_out": {
+      "zzqqxxabsent": {
+       "alone": 62.0,
+       "with_byte_pair_map": 62,
+       "of": 62
+      },
+      "OutOfMemoryError": {
+       "alone": 59.0,
+       "with_byte_pair_map": 59.0,
+       "of": 59
+      },
+      "TaskSetManager": {
+       "alone": 43.0,
+       "with_byte_pair_map": 43.0,
+       "of": 43
+      }
+     },
+     "read_cost": {
+      "ms_here": 0.119,
+      "times_token_filter_read": 0.26,
+      "estimate_ms": 0.44
+     }
+    },
+    "trigram_bitmap_16KiB_k2": {
+     "over": "exact 3",
+     "sizing": [
+      "bitmap",
+      16384,
+      2
+     ],
+     "bytes_total": 1016180,
+     "share_of_stored": 0.04189,
+     "bytes_per_block_median": 16390,
+     "bytes_per_block_max": 16390,
+     "by_class_with_byte_pair_map": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.9773,
+       "min_share_ruled_out": 0.6258,
+       "least_ruled_out": "finnish"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.9534,
+       "min_share_ruled_out": 0.6258,
+       "least_ruled_out": "finnish"
+      },
+      "rare": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "OutOfMemoryError"
+      },
+      "common": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "TaskSetManager"
+      }
+     },
+     "by_class_without_false_positives": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.9784,
+       "min_share_ruled_out": 0.629,
+       "least_ruled_out": "finnish"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.9556,
+       "min_share_ruled_out": 0.629,
+       "least_ruled_out": "finnish"
+      },
+      "rare": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "OutOfMemoryError"
+      },
+      "common": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "TaskSetManager"
+      }
+     },
+     "ruled_out": {
+      "zzqqxxabsent": {
+       "alone": 62.0,
+       "with_byte_pair_map": 62,
+       "of": 62
+      },
+      "OutOfMemoryError": {
+       "alone": 59.0,
+       "with_byte_pair_map": 59.0,
+       "of": 59
+      },
+      "TaskSetManager": {
+       "alone": 43.0,
+       "with_byte_pair_map": 43.0,
+       "of": 43
+      }
+     },
+     "read_cost": {
+      "ms_here": 0.118,
+      "times_token_filter_read": 0.25,
+      "estimate_ms": 0.43
+     }
+    },
+    "trigram_bitmap_32KiB_k1": {
+     "over": "exact 3",
+     "sizing": [
+      "bitmap",
+      32768,
+      1
+     ],
+     "bytes_total": 2031988,
+     "share_of_stored": 0.08377,
+     "bytes_per_block_median": 32774,
+     "bytes_per_block_max": 32774,
+     "by_class_with_byte_pair_map": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.9754,
+       "min_share_ruled_out": 0.6177,
+       "least_ruled_out": "finnish"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.9495,
+       "min_share_ruled_out": 0.6177,
+       "least_ruled_out": "finnish"
+      },
+      "rare": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "OutOfMemoryError"
+      },
+      "common": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "TaskSetManager"
+      }
+     },
+     "by_class_without_false_positives": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.9784,
+       "min_share_ruled_out": 0.629,
+       "least_ruled_out": "finnish"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.9556,
+       "min_share_ruled_out": 0.629,
+       "least_ruled_out": "finnish"
+      },
+      "rare": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "OutOfMemoryError"
+      },
+      "common": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "TaskSetManager"
+      }
+     },
+     "ruled_out": {
+      "zzqqxxabsent": {
+       "alone": 62.0,
+       "with_byte_pair_map": 62,
+       "of": 62
+      },
+      "OutOfMemoryError": {
+       "alone": 59.0,
+       "with_byte_pair_map": 59.0,
+       "of": 59
+      },
+      "TaskSetManager": {
+       "alone": 43.0,
+       "with_byte_pair_map": 43.0,
+       "of": 43
+      }
+     },
+     "read_cost": {
+      "ms_here": 0.215,
+      "times_token_filter_read": 0.46,
+      "estimate_ms": 0.79
+     }
+    },
+    "trigram_bitmap_32KiB_k2": {
+     "over": "exact 3",
+     "sizing": [
+      "bitmap",
+      32768,
+      2
+     ],
+     "bytes_total": 2031988,
+     "share_of_stored": 0.08377,
+     "bytes_per_block_median": 32774,
+     "bytes_per_block_max": 32774,
+     "by_class_with_byte_pair_map": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.9781,
+       "min_share_ruled_out": 0.629,
+       "least_ruled_out": "finnish"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.9552,
+       "min_share_ruled_out": 0.629,
+       "least_ruled_out": "finnish"
+      },
+      "rare": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "OutOfMemoryError"
+      },
+      "common": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "TaskSetManager"
+      }
+     },
+     "by_class_without_false_positives": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.9784,
+       "min_share_ruled_out": 0.629,
+       "least_ruled_out": "finnish"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.9556,
+       "min_share_ruled_out": 0.629,
+       "least_ruled_out": "finnish"
+      },
+      "rare": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "OutOfMemoryError"
+      },
+      "common": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "TaskSetManager"
+      }
+     },
+     "ruled_out": {
+      "zzqqxxabsent": {
+       "alone": 62.0,
+       "with_byte_pair_map": 62,
+       "of": 62
+      },
+      "OutOfMemoryError": {
+       "alone": 59.0,
+       "with_byte_pair_map": 59.0,
+       "of": 59
+      },
+      "TaskSetManager": {
+       "alone": 43.0,
+       "with_byte_pair_map": 43.0,
+       "of": 43
+      }
+     },
+     "read_cost": {
+      "ms_here": 0.216,
+      "times_token_filter_read": 0.47,
+      "estimate_ms": 0.79
+     }
+    },
+    "trigram_bitmap_64KiB_k1": {
+     "over": "exact 3",
+     "sizing": [
+      "bitmap",
+      65536,
+      1
+     ],
+     "bytes_total": 4063604,
+     "share_of_stored": 0.16752,
+     "bytes_per_block_median": 65542,
+     "bytes_per_block_max": 65542,
+     "by_class_with_byte_pair_map": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.9769,
+       "min_share_ruled_out": 0.6242,
+       "least_ruled_out": "finnish"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.9526,
+       "min_share_ruled_out": 0.6242,
+       "least_ruled_out": "finnish"
+      },
+      "rare": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "OutOfMemoryError"
+      },
+      "common": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "TaskSetManager"
+      }
+     },
+     "by_class_without_false_positives": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.9784,
+       "min_share_ruled_out": 0.629,
+       "least_ruled_out": "finnish"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.9556,
+       "min_share_ruled_out": 0.629,
+       "least_ruled_out": "finnish"
+      },
+      "rare": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "OutOfMemoryError"
+      },
+      "common": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "TaskSetManager"
+      }
+     },
+     "ruled_out": {
+      "zzqqxxabsent": {
+       "alone": 62.0,
+       "with_byte_pair_map": 62,
+       "of": 62
+      },
+      "OutOfMemoryError": {
+       "alone": 59.0,
+       "with_byte_pair_map": 59.0,
+       "of": 59
+      },
+      "TaskSetManager": {
+       "alone": 43.0,
+       "with_byte_pair_map": 43.0,
+       "of": 43
+      }
+     },
+     "read_cost": {
+      "ms_here": 0.416,
+      "times_token_filter_read": 0.9,
+      "estimate_ms": 1.52
+     }
+    },
+    "trigram_bitmap_64KiB_k2": {
+     "over": "exact 3",
+     "sizing": [
+      "bitmap",
+      65536,
+      2
+     ],
+     "bytes_total": 4063604,
+     "share_of_stored": 0.16752,
+     "bytes_per_block_median": 65542,
+     "bytes_per_block_max": 65542,
+     "by_class_with_byte_pair_map": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.9784,
+       "min_share_ruled_out": 0.629,
+       "least_ruled_out": "finnish"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.9556,
+       "min_share_ruled_out": 0.629,
+       "least_ruled_out": "finnish"
+      },
+      "rare": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "OutOfMemoryError"
+      },
+      "common": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "TaskSetManager"
+      }
+     },
+     "by_class_without_false_positives": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.9784,
+       "min_share_ruled_out": 0.629,
+       "least_ruled_out": "finnish"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.9556,
+       "min_share_ruled_out": 0.629,
+       "least_ruled_out": "finnish"
+      },
+      "rare": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "OutOfMemoryError"
+      },
+      "common": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "TaskSetManager"
+      }
+     },
+     "ruled_out": {
+      "zzqqxxabsent": {
+       "alone": 62.0,
+       "with_byte_pair_map": 62,
+       "of": 62
+      },
+      "OutOfMemoryError": {
+       "alone": 59.0,
+       "with_byte_pair_map": 59.0,
+       "of": 59
+      },
+      "TaskSetManager": {
+       "alone": 43.0,
+       "with_byte_pair_map": 43.0,
+       "of": 43
+      }
+     },
+     "read_cost": {
+      "ms_here": 0.425,
+      "times_token_filter_read": 0.92,
+      "estimate_ms": 1.56
+     }
+    },
+    "word_bloom_1pct": {
+     "over": "exact word",
+     "sizing": [
+      "bloom",
+      9.585058377367439
+     ],
+     "bytes_total": 4800916,
+     "share_of_stored": 0.19792,
+     "bytes_per_block_median": 82425,
+     "bytes_per_block_max": 109929,
+     "by_class_with_byte_pair_map": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.7518,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "CoarseGranedExecutorBackend"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.4911,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "CoarseGranedExecutorBackend"
+      },
+      "rare": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "OutOfMemoryError"
+      },
+      "common": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "TaskSetManager"
+      }
+     },
+     "by_class_without_false_positives": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.7518,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "CoarseGranedExecutorBackend"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.4911,
+       "min_share_ruled_out": 0.0,
+       "least_ruled_out": "CoarseGranedExecutorBackend"
+      },
+      "rare": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "OutOfMemoryError"
+      },
+      "common": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "TaskSetManager"
+      }
+     },
+     "ruled_out": {
+      "zzqqxxabsent": {
+       "alone": 0.0,
+       "with_byte_pair_map": 62,
+       "of": 62
+      },
+      "OutOfMemoryError": {
+       "alone": 0.0,
+       "with_byte_pair_map": 59.0,
+       "of": 59
+      },
+      "TaskSetManager": {
+       "alone": 0.0,
+       "with_byte_pair_map": 43.0,
+       "of": 43
+      }
+     },
+     "read_cost": {
+      "ms_here": 0.536,
+      "times_token_filter_read": 1.16,
+      "estimate_ms": 1.96
+     }
+    },
+    "split_quiet_trigram_bloom_1pct_noisy_5gram_bloom_50pct": {
+     "over": "split 3",
+     "sizing": [
+      "split",
+      1.4426950408889634
+     ],
+     "bytes_total": 425086,
+     "share_of_stored": 0.01752,
+     "bytes_per_block_median": 6792,
+     "bytes_per_block_max": 12404,
+     "by_class_with_byte_pair_map": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.9571,
+       "min_share_ruled_out": 0.5484,
+       "least_ruled_out": "finnish"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.912,
+       "min_share_ruled_out": 0.5484,
+       "least_ruled_out": "finnish"
+      },
+      "rare": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "OutOfMemoryError"
+      },
+      "common": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "TaskSetManager"
+      }
+     },
+     "by_class_without_false_positives": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.9784,
+       "min_share_ruled_out": 0.629,
+       "least_ruled_out": "finnish"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.9556,
+       "min_share_ruled_out": 0.629,
+       "least_ruled_out": "finnish"
+      },
+      "rare": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "OutOfMemoryError"
+      },
+      "common": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "TaskSetManager"
+      }
+     },
+     "ruled_out": {
+      "zzqqxxabsent": {
+       "alone": 61.8,
+       "with_byte_pair_map": 62,
+       "of": 62
+      },
+      "OutOfMemoryError": {
+       "alone": 59.0,
+       "with_byte_pair_map": 59.0,
+       "of": 59
+      },
+      "TaskSetManager": {
+       "alone": 42.7,
+       "with_byte_pair_map": 43.0,
+       "of": 43
+      }
+     },
+     "read_cost": {
+      "ms_here": 0.065,
+      "times_token_filter_read": 0.14,
+      "estimate_ms": 0.24
+     }
+    },
+    "split_quiet_trigram_bloom_1pct_noisy_5gram_bloom_75pct": {
+     "over": "split 3",
+     "sizing": [
+      "split",
+      0.7213475204444817
+     ],
+     "bytes_total": 383698,
+     "share_of_stored": 0.01582,
+     "bytes_per_block_median": 5870,
+     "bytes_per_block_max": 9805,
+     "by_class_with_byte_pair_map": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.9066,
+       "min_share_ruled_out": 0.3742,
+       "least_ruled_out": "finnish"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.8086,
+       "min_share_ruled_out": 0.3742,
+       "least_ruled_out": "finnish"
+      },
+      "rare": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "OutOfMemoryError"
+      },
+      "common": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "TaskSetManager"
+      }
+     },
+     "by_class_without_false_positives": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.9784,
+       "min_share_ruled_out": 0.629,
+       "least_ruled_out": "finnish"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.9556,
+       "min_share_ruled_out": 0.629,
+       "least_ruled_out": "finnish"
+      },
+      "rare": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "OutOfMemoryError"
+      },
+      "common": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "TaskSetManager"
+      }
+     },
+     "ruled_out": {
+      "zzqqxxabsent": {
+       "alone": 56.0,
+       "with_byte_pair_map": 62,
+       "of": 62
+      },
+      "OutOfMemoryError": {
+       "alone": 57.2,
+       "with_byte_pair_map": 59.0,
+       "of": 59
+      },
+      "TaskSetManager": {
+       "alone": 38.2,
+       "with_byte_pair_map": 43.0,
+       "of": 43
+      }
+     },
+     "read_cost": {
+      "ms_here": 0.059,
+      "times_token_filter_read": 0.13,
+      "estimate_ms": 0.22
+     }
+    },
+    "split_quiet_fourgram_bloom_1pct_noisy_5gram_bloom_50pct": {
+     "over": "split 4",
+     "sizing": [
+      "split",
+      1.4426950408889634
+     ],
+     "bytes_total": 2137819,
+     "share_of_stored": 0.08813,
+     "bytes_per_block_median": 33609,
+     "bytes_per_block_max": 44561,
+     "by_class_with_byte_pair_map": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 0.978,
+       "min_share_ruled_out": 0.8387,
+       "least_ruled_out": "strred"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 0.9548,
+       "min_share_ruled_out": 0.8387,
+       "least_ruled_out": "strred"
+      },
+      "rare": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "OutOfMemoryError"
+      },
+      "common": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "TaskSetManager"
+      }
+     },
+     "by_class_without_false_positives": {
+      "absent": {
+       "needles": 41,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "BlockManagger"
+      },
+      "absent_random_words": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "cdgphzemnlfxmk"
+      },
+      "absent_typos": {
+       "needles": 20,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "BlockManagger"
+      },
+      "rare": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "OutOfMemoryError"
+      },
+      "common": {
+       "needles": 1,
+       "mean_share_ruled_out": 1.0,
+       "min_share_ruled_out": 1.0,
+       "least_ruled_out": "TaskSetManager"
+      }
+     },
+     "ruled_out": {
+      "zzqqxxabsent": {
+       "alone": 61.8,
+       "with_byte_pair_map": 62,
+       "of": 62
+      },
+      "OutOfMemoryError": {
+       "alone": 59.0,
+       "with_byte_pair_map": 59.0,
+       "of": 59
+      },
+      "TaskSetManager": {
+       "alone": 42.7,
+       "with_byte_pair_map": 43.0,
+       "of": 43
+      }
+     },
+     "read_cost": {
+      "ms_here": 0.236,
+      "times_token_filter_read": 0.51,
+      "estimate_ms": 0.86
+     }
+    }
+   },
+   "per_block": [
+    {
+     "bytes": 30294230,
+     "noisy_rows": 349,
+     "noisy_bytes": 68009,
+     "pairs": 1426,
+     "exact_3": 9776,
+     "lower_3": 9274,
+     "exact_4": 43106,
+     "lower_4": 42552,
+     "exact_word": 28780,
+     "quiet_3": 6583,
+     "quiet_4": 33544,
+     "noisy_5": 13280,
+     "events": 262144,
+     "stored_bytes": 582445,
+     "token_filter_bytes": 425
+    },
+    {
+     "bytes": 25799302,
+     "noisy_rows": 49,
+     "noisy_bytes": 9635,
+     "pairs": 1318,
+     "exact_3": 6701,
+     "lower_3": 6323,
+     "exact_4": 32100,
+     "lower_4": 31785,
+     "exact_word": 63991,
+     "quiet_3": 5597,
+     "quiet_4": 30508,
+     "noisy_5": 2266,
+     "events": 262144,
+     "stored_bytes": 378693,
+     "token_filter_bytes": 71
+    },
+    {
+     "bytes": 25633395,
+     "noisy_rows": 11,
+     "noisy_bytes": 2167,
+     "pairs": 883,
+     "exact_3": 4180,
+     "lower_3": 4087,
+     "exact_4": 26190,
+     "lower_4": 26128,
+     "exact_word": 71197,
+     "quiet_3": 3816,
+     "quiet_4": 25727,
+     "noisy_5": 663,
+     "events": 262144,
+     "stored_bytes": 301764,
+     "token_filter_bytes": 18
+    },
+    {
+     "bytes": 25756266,
+     "noisy_rows": 32,
+     "noisy_bytes": 6193,
+     "pairs": 1127,
+     "exact_3": 5396,
+     "lower_3": 5186,
+     "exact_4": 29626,
+     "lower_4": 29471,
+     "exact_word": 65541,
+     "quiet_3": 4640,
+     "quiet_4": 28579,
+     "noisy_5": 1560,
+     "events": 262144,
+     "stored_bytes": 348900,
+     "token_filter_bytes": 45
+    },
+    {
+     "bytes": 25609446,
+     "noisy_rows": 13,
+     "noisy_bytes": 2563,
+     "pairs": 1077,
+     "exact_3": 4869,
+     "lower_3": 4672,
+     "exact_4": 27870,
+     "lower_4": 27725,
+     "exact_word": 71680,
+     "quiet_3": 4465,
+     "quiet_4": 27376,
+     "noisy_5": 758,
+     "events": 262144,
+     "stored_bytes": 334866,
+     "token_filter_bytes": 20
+    },
+    {
+     "bytes": 25450508,
+     "noisy_rows": 8,
+     "noisy_bytes": 1573,
+     "pairs": 873,
+     "exact_3": 4129,
+     "lower_3": 4031,
+     "exact_4": 26374,
+     "lower_4": 26309,
+     "exact_word": 68676,
+     "quiet_3": 3851,
+     "quiet_4": 26020,
+     "noisy_5": 535,
+     "events": 262144,
+     "stored_bytes": 308131,
+     "token_filter_bytes": 14
+    },
+    {
+     "bytes": 27347640,
+     "noisy_rows": 59,
+     "noisy_bytes": 11489,
+     "pairs": 1334,
+     "exact_3": 7054,
+     "lower_3": 6653,
+     "exact_4": 33998,
+     "lower_4": 33583,
+     "exact_word": 61353,
+     "quiet_3": 5814,
+     "quiet_4": 32125,
+     "noisy_5": 2643,
+     "events": 262144,
+     "stored_bytes": 427640,
+     "token_filter_bytes": 76
+    },
+    {
+     "bytes": 29758920,
+     "noisy_rows": 2426,
+     "noisy_bytes": 466127,
+     "pairs": 1373,
+     "exact_3": 8504,
+     "lower_3": 8073,
+     "exact_4": 37796,
+     "lower_4": 37338,
+     "exact_word": 50284,
+     "quiet_3": 6003,
+     "quiet_4": 31298,
+     "noisy_5": 28826,
+     "events": 262144,
+     "stored_bytes": 504179,
+     "token_filter_bytes": 203
+    },
+    {
+     "bytes": 26442812,
+     "noisy_rows": 69,
+     "noisy_bytes": 14008,
+     "pairs": 1395,
+     "exact_3": 7428,
+     "lower_3": 6962,
+     "exact_4": 33660,
+     "lower_4": 33188,
+     "exact_word": 57329,
+     "quiet_3": 6012,
+     "quiet_4": 31371,
+     "noisy_5": 3386,
+     "events": 262144,
+     "stored_bytes": 344901,
+     "token_filter_bytes": 86
+    },
+    {
+     "bytes": 27078689,
+     "noisy_rows": 125,
+     "noisy_bytes": 24430,
+     "pairs": 1374,
+     "exact_3": 8007,
+     "lower_3": 7563,
+     "exact_4": 35246,
+     "lower_4": 34800,
+     "exact_word": 45233,
+     "quiet_3": 6001,
+     "quiet_4": 31412,
+     "noisy_5": 5247,
+     "events": 262144,
+     "stored_bytes": 415490,
+     "token_filter_bytes": 155
+    },
+    {
+     "bytes": 28555214,
+     "noisy_rows": 168,
+     "noisy_bytes": 32901,
+     "pairs": 1399,
+     "exact_3": 8738,
+     "lower_3": 8261,
+     "exact_4": 37397,
+     "lower_4": 36901,
+     "exact_word": 38305,
+     "quiet_3": 6348,
+     "quiet_4": 32305,
+     "noisy_5": 6908,
+     "events": 262144,
+     "stored_bytes": 464734,
+     "token_filter_bytes": 222
+    },
+    {
+     "bytes": 26188869,
+     "noisy_rows": 79,
+     "noisy_bytes": 15535,
+     "pairs": 1257,
+     "exact_3": 7013,
+     "lower_3": 6665,
+     "exact_4": 32615,
+     "lower_4": 32257,
+     "exact_word": 48026,
+     "quiet_3": 5482,
+     "quiet_4": 30149,
+     "noisy_5": 3464,
+     "events": 262144,
+     "stored_bytes": 381828,
+     "token_filter_bytes": 100
+    },
+    {
+     "bytes": 28793991,
+     "noisy_rows": 108,
+     "noisy_bytes": 21023,
+     "pairs": 1377,
+     "exact_3": 7980,
+     "lower_3": 7504,
+     "exact_4": 35849,
+     "lower_4": 35330,
+     "exact_word": 38508,
+     "quiet_3": 6135,
+     "quiet_4": 32533,
+     "noisy_5": 4552,
+     "events": 262144,
+     "stored_bytes": 476451,
+     "token_filter_bytes": 135
+    },
+    {
+     "bytes": 27565974,
+     "noisy_rows": 120,
+     "noisy_bytes": 23461,
+     "pairs": 1352,
+     "exact_3": 7983,
+     "lower_3": 7542,
+     "exact_4": 34720,
+     "lower_4": 34250,
+     "exact_word": 40854,
+     "quiet_3": 5972,
+     "quiet_4": 31006,
+     "noisy_5": 5042,
+     "events": 262144,
+     "stored_bytes": 401838,
+     "token_filter_bytes": 149
+    },
+    {
+     "bytes": 29776089,
+     "noisy_rows": 166,
+     "noisy_bytes": 32459,
+     "pairs": 1437,
+     "exact_3": 8864,
+     "lower_3": 8372,
+     "exact_4": 36909,
+     "lower_4": 36380,
+     "exact_word": 40153,
+     "quiet_3": 6468,
+     "quiet_4": 31910,
+     "noisy_5": 6724,
+     "events": 262144,
+     "stored_bytes": 468001,
+     "token_filter_bytes": 209
+    },
+    {
+     "bytes": 27142029,
+     "noisy_rows": 144,
+     "noisy_bytes": 28207,
+     "pairs": 1367,
+     "exact_3": 8282,
+     "lower_3": 7833,
+     "exact_4": 36264,
+     "lower_4": 35794,
+     "exact_word": 44934,
+     "quiet_3": 6094,
+     "quiet_4": 32029,
+     "noisy_5": 5804,
+     "events": 262144,
+     "stored_bytes": 445733,
+     "token_filter_bytes": 176
+    },
+    {
+     "bytes": 25667310,
+     "noisy_rows": 16,
+     "noisy_bytes": 3146,
+     "pairs": 897,
+     "exact_3": 4256,
+     "lower_3": 4162,
+     "exact_4": 26881,
+     "lower_4": 26819,
+     "exact_word": 71259,
+     "quiet_3": 3792,
+     "quiet_4": 26267,
+     "noisy_5": 882,
+     "events": 262144,
+     "stored_bytes": 302748,
+     "token_filter_bytes": 25
+    },
+    {
+     "bytes": 25733688,
+     "noisy_rows": 26,
+     "noisy_bytes": 5115,
+     "pairs": 1204,
+     "exact_3": 5783,
+     "lower_3": 5517,
+     "exact_4": 30268,
+     "lower_4": 30060,
+     "exact_word": 63314,
+     "quiet_3": 5111,
+     "quiet_4": 29370,
+     "noisy_5": 1311,
+     "events": 262144,
+     "stored_bytes": 368398,
+     "token_filter_bytes": 51
+    },
+    {
+     "bytes": 26110030,
+     "noisy_rows": 27,
+     "noisy_bytes": 5313,
+     "pairs": 1013,
+     "exact_3": 5145,
+     "lower_3": 5012,
+     "exact_4": 28684,
+     "lower_4": 28599,
+     "exact_word": 72025,
+     "quiet_3": 4425,
+     "quiet_4": 27713,
+     "noisy_5": 1316,
+     "events": 262144,
+     "stored_bytes": 397855,
+     "token_filter_bytes": 65
+    },
+    {
+     "bytes": 26112978,
+     "noisy_rows": 13,
+     "noisy_bytes": 2552,
+     "pairs": 971,
+     "exact_3": 4624,
+     "lower_3": 4500,
+     "exact_4": 27504,
+     "lower_4": 27424,
+     "exact_word": 72428,
+     "quiet_3": 4230,
+     "quiet_4": 26993,
+     "noisy_5": 747,
+     "events": 262144,
+     "stored_bytes": 390297,
+     "token_filter_bytes": 33
+    },
+    {
+     "bytes": 25876919,
+     "noisy_rows": 45,
+     "noisy_bytes": 8877,
+     "pairs": 1201,
+     "exact_3": 6137,
+     "lower_3": 5876,
+     "exact_4": 31068,
+     "lower_4": 30868,
+     "exact_word": 69245,
+     "quiet_3": 5149,
+     "quiet_4": 29604,
+     "noisy_5": 2052,
+     "events": 262144,
+     "stored_bytes": 389026,
+     "token_filter_bytes": 83
+    },
+    {
+     "bytes": 25687936,
+     "noisy_rows": 5,
+     "noisy_bytes": 979,
+     "pairs": 1027,
+     "exact_3": 4669,
+     "lower_3": 4466,
+     "exact_4": 27854,
+     "lower_4": 27699,
+     "exact_word": 72109,
+     "quiet_3": 4492,
+     "quiet_4": 27631,
+     "noisy_5": 405,
+     "events": 262144,
+     "stored_bytes": 350312,
+     "token_filter_bytes": 12
+    },
+    {
+     "bytes": 25596968,
+     "noisy_rows": 8,
+     "noisy_bytes": 1573,
+     "pairs": 855,
+     "exact_3": 4052,
+     "lower_3": 3963,
+     "exact_4": 26358,
+     "lower_4": 26300,
+     "exact_word": 70556,
+     "quiet_3": 3780,
+     "quiet_4": 26005,
+     "noisy_5": 534,
+     "events": 262144,
+     "stored_bytes": 314497,
+     "token_filter_bytes": 14
+    },
+    {
+     "bytes": 25161373,
+     "noisy_rows": 12,
+     "noisy_bytes": 2354,
+     "pairs": 888,
+     "exact_3": 4363,
+     "lower_3": 4267,
+     "exact_4": 27858,
+     "lower_4": 27795,
+     "exact_word": 64237,
+     "quiet_3": 3981,
+     "quiet_4": 27368,
+     "noisy_5": 719,
+     "events": 262144,
+     "stored_bytes": 308466,
+     "token_filter_bytes": 19
+    },
+    {
+     "bytes": 26182619,
+     "noisy_rows": 54,
+     "noisy_bytes": 10516,
+     "pairs": 1137,
+     "exact_3": 6008,
+     "lower_3": 5797,
+     "exact_4": 31030,
+     "lower_4": 30875,
+     "exact_word": 71808,
+     "quiet_3": 4796,
+     "quiet_4": 29267,
+     "noisy_5": 2443,
+     "events": 262144,
+     "stored_bytes": 343916,
+     "token_filter_bytes": 71
+    },
+    {
+     "bytes": 26373920,
+     "noisy_rows": 114,
+     "noisy_bytes": 22710,
+     "pairs": 1448,
+     "exact_3": 8320,
+     "lower_3": 7820,
+     "exact_4": 36739,
+     "lower_4": 36225,
+     "exact_word": 57165,
+     "quiet_3": 6338,
+     "quiet_4": 33177,
+     "noisy_5": 5072,
+     "events": 262144,
+     "stored_bytes": 394519,
+     "token_filter_bytes": 144
+    },
+    {
+     "bytes": 26297947,
+     "noisy_rows": 1600,
+     "noisy_bytes": 324800,
+     "pairs": 544,
+     "exact_3": 3268,
+     "lower_3": 3222,
+     "exact_4": 24969,
+     "lower_4": 24946,
+     "exact_word": 87857,
+     "quiet_3": 3268,
+     "quiet_4": 24885,
+     "noisy_5": 9064,
+     "events": 262144,
+     "stored_bytes": 371454,
+     "token_filter_bytes": 2
+    },
+    {
+     "bytes": 26515035,
+     "noisy_rows": 6680,
+     "noisy_bytes": 1356040,
+     "pairs": 539,
+     "exact_3": 3162,
+     "lower_3": 3116,
+     "exact_4": 24297,
+     "lower_4": 24274,
+     "exact_word": 91104,
+     "quiet_3": 3154,
+     "quiet_4": 23033,
+     "noisy_5": 26442,
+     "events": 262144,
+     "stored_bytes": 373689,
+     "token_filter_bytes": 2
+    },
+    {
+     "bytes": 26090422,
+     "noisy_rows": 1611,
+     "noisy_bytes": 327007,
+     "pairs": 812,
+     "exact_3": 4004,
+     "lower_3": 3909,
+     "exact_4": 27337,
+     "lower_4": 27273,
+     "exact_word": 87545,
+     "quiet_3": 3862,
+     "quiet_4": 26752,
+     "noisy_5": 9279,
+     "events": 262144,
+     "stored_bytes": 371034,
+     "token_filter_bytes": 12
+    },
+    {
+     "bytes": 26472995,
+     "noisy_rows": 5052,
+     "noisy_bytes": 1025556,
+     "pairs": 540,
+     "exact_3": 3183,
+     "lower_3": 3137,
+     "exact_4": 24239,
+     "lower_4": 24216,
+     "exact_word": 88795,
+     "quiet_3": 3183,
+     "quiet_4": 23959,
+     "noisy_5": 21082,
+     "events": 262144,
+     "stored_bytes": 351410,
+     "token_filter_bytes": 2
+    },
+    {
+     "bytes": 23165373,
+     "noisy_rows": 4858,
+     "noisy_bytes": 986053,
+     "pairs": 895,
+     "exact_3": 4295,
+     "lower_3": 4204,
+     "exact_4": 25760,
+     "lower_4": 25698,
+     "exact_word": 63216,
+     "quiet_3": 3674,
+     "quiet_4": 23443,
+     "noisy_5": 21975,
+     "events": 262144,
+     "stored_bytes": 249322,
+     "token_filter_bytes": 32
+    },
+    {
+     "bytes": 24763539,
+     "noisy_rows": 9,
+     "noisy_bytes": 1782,
+     "pairs": 865,
+     "exact_3": 4173,
+     "lower_3": 4077,
+     "exact_4": 26984,
+     "lower_4": 26920,
+     "exact_word": 74545,
+     "quiet_3": 3869,
+     "quiet_4": 26610,
+     "noisy_5": 540,
+     "events": 262144,
+     "stored_bytes": 344562,
+     "token_filter_bytes": 15
+    },
+    {
+     "bytes": 26253008,
+     "noisy_rows": 3512,
+     "noisy_bytes": 712936,
+     "pairs": 543,
+     "exact_3": 3232,
+     "lower_3": 3186,
+     "exact_4": 24763,
+     "lower_4": 24740,
+     "exact_word": 86618,
+     "quiet_3": 3232,
+     "quiet_4": 24471,
+     "noisy_5": 16193,
+     "events": 262144,
+     "stored_bytes": 374022,
+     "token_filter_bytes": 2
+    },
+    {
+     "bytes": 25453844,
+     "noisy_rows": 6385,
+     "noisy_bytes": 1296099,
+     "pairs": 1053,
+     "exact_3": 4859,
+     "lower_3": 4647,
+     "exact_4": 28808,
+     "lower_4": 28648,
+     "exact_word": 82408,
+     "quiet_3": 4597,
+     "quiet_4": 27484,
+     "noisy_5": 26518,
+     "events": 262144,
+     "stored_bytes": 357735,
+     "token_filter_bytes": 15
+    },
+    {
+     "bytes": 26231753,
+     "noisy_rows": 0,
+     "noisy_bytes": 0,
+     "pairs": 544,
+     "exact_3": 3302,
+     "lower_3": 3256,
+     "exact_4": 25528,
+     "lower_4": 25505,
+     "exact_word": 86159,
+     "quiet_3": 3302,
+     "quiet_4": 25528,
+     "noisy_5": 0,
+     "events": 262144,
+     "stored_bytes": 362659,
+     "token_filter_bytes": 2
+    },
+    {
+     "bytes": 26345303,
+     "noisy_rows": 5528,
+     "noisy_bytes": 1122184,
+     "pairs": 539,
+     "exact_3": 3180,
+     "lower_3": 3134,
+     "exact_4": 24321,
+     "lower_4": 24298,
+     "exact_word": 87933,
+     "quiet_3": 3172,
+     "quiet_4": 23035,
+     "noisy_5": 22692,
+     "events": 262144,
+     "stored_bytes": 347543,
+     "token_filter_bytes": 2
+    },
+    {
+     "bytes": 25603349,
+     "noisy_rows": 4367,
+     "noisy_bytes": 886455,
+     "pairs": 852,
+     "exact_3": 4119,
+     "lower_3": 4024,
+     "exact_4": 27487,
+     "lower_4": 27423,
+     "exact_word": 83524,
+     "quiet_3": 3868,
+     "quiet_4": 26494,
+     "noisy_5": 19711,
+     "events": 262144,
+     "stored_bytes": 360409,
+     "token_filter_bytes": 13
+    },
+    {
+     "bytes": 26292159,
+     "noisy_rows": 1600,
+     "noisy_bytes": 324800,
+     "pairs": 543,
+     "exact_3": 3245,
+     "lower_3": 3199,
+     "exact_4": 24777,
+     "lower_4": 24754,
+     "exact_word": 87185,
+     "quiet_3": 3245,
+     "quiet_4": 24685,
+     "noisy_5": 9013,
+     "events": 262144,
+     "stored_bytes": 379275,
+     "token_filter_bytes": 2
+    },
+    {
+     "bytes": 26405718,
+     "noisy_rows": 6060,
+     "noisy_bytes": 1230180,
+     "pairs": 542,
+     "exact_3": 3180,
+     "lower_3": 3134,
+     "exact_4": 24404,
+     "lower_4": 24381,
+     "exact_word": 89245,
+     "quiet_3": 3172,
+     "quiet_4": 23040,
+     "noisy_5": 24667,
+     "events": 262144,
+     "stored_bytes": 377445,
+     "token_filter_bytes": 2
+    },
+    {
+     "bytes": 26149815,
+     "noisy_rows": 2232,
+     "noisy_bytes": 453065,
+     "pairs": 816,
+     "exact_3": 4021,
+     "lower_3": 3923,
+     "exact_4": 26774,
+     "lower_4": 26709,
+     "exact_word": 91745,
+     "quiet_3": 3854,
+     "quiet_4": 26160,
+     "noisy_5": 12182,
+     "events": 262144,
+     "stored_bytes": 388770,
+     "token_filter_bytes": 12
+    },
+    {
+     "bytes": 26343895,
+     "noisy_rows": 5528,
+     "noisy_bytes": 1122184,
+     "pairs": 541,
+     "exact_3": 3196,
+     "lower_3": 3150,
+     "exact_4": 24497,
+     "lower_4": 24474,
+     "exact_word": 87599,
+     "quiet_3": 3188,
+     "quiet_4": 23199,
+     "noisy_5": 22734,
+     "events": 262144,
+     "stored_bytes": 373583,
+     "token_filter_bytes": 2
+    },
+    {
+     "bytes": 25548609,
+     "noisy_rows": 4419,
+     "noisy_bytes": 896674,
+     "pairs": 1119,
+     "exact_3": 5935,
+     "lower_3": 5735,
+     "exact_4": 31113,
+     "lower_4": 30959,
+     "exact_word": 65122,
+     "quiet_3": 4668,
+     "quiet_4": 28043,
+     "noisy_5": 21681,
+     "events": 262144,
+     "stored_bytes": 367679,
+     "token_filter_bytes": 76
+    },
+    {
+     "bytes": 25673846,
+     "noisy_rows": 32,
+     "noisy_bytes": 6281,
+     "pairs": 1109,
+     "exact_3": 5428,
+     "lower_3": 5230,
+     "exact_4": 29162,
+     "lower_4": 29015,
+     "exact_word": 62347,
+     "quiet_3": 4667,
+     "quiet_4": 28094,
+     "noisy_5": 1538,
+     "events": 262144,
+     "stored_bytes": 327527,
+     "token_filter_bytes": 44
+    },
+    {
+     "bytes": 25697693,
+     "noisy_rows": 5,
+     "noisy_bytes": 979,
+     "pairs": 1024,
+     "exact_3": 4646,
+     "lower_3": 4447,
+     "exact_4": 27392,
+     "lower_4": 27240,
+     "exact_word": 72027,
+     "quiet_3": 4467,
+     "quiet_4": 27167,
+     "noisy_5": 410,
+     "events": 262144,
+     "stored_bytes": 319022,
+     "token_filter_bytes": 12
+    },
+    {
+     "bytes": 25838925,
+     "noisy_rows": 21,
+     "noisy_bytes": 4125,
+     "pairs": 1118,
+     "exact_3": 5173,
+     "lower_3": 4956,
+     "exact_4": 28640,
+     "lower_4": 28481,
+     "exact_word": 71924,
+     "quiet_3": 4629,
+     "quiet_4": 27922,
+     "noisy_5": 1102,
+     "events": 262144,
+     "stored_bytes": 340095,
+     "token_filter_bytes": 31
+    },
+    {
+     "bytes": 25910790,
+     "noisy_rows": 2,
+     "noisy_bytes": 396,
+     "pairs": 877,
+     "exact_3": 3925,
+     "lower_3": 3770,
+     "exact_4": 21699,
+     "lower_4": 21605,
+     "exact_word": 46859,
+     "quiet_3": 3810,
+     "quiet_4": 21553,
+     "noisy_5": 238,
+     "events": 262144,
+     "stored_bytes": 581423,
+     "token_filter_bytes": 14
+    },
+    {
+     "bytes": 25843205,
+     "noisy_rows": 5,
+     "noisy_bytes": 979,
+     "pairs": 909,
+     "exact_3": 4027,
+     "lower_3": 3869,
+     "exact_4": 21785,
+     "lower_4": 21687,
+     "exact_word": 42633,
+     "quiet_3": 3830,
+     "quiet_4": 21535,
+     "noisy_5": 417,
+     "events": 262144,
+     "stored_bytes": 549262,
+     "token_filter_bytes": 14
+    },
+    {
+     "bytes": 25943865,
+     "noisy_rows": 5,
+     "noisy_bytes": 990,
+     "pairs": 891,
+     "exact_3": 3956,
+     "lower_3": 3810,
+     "exact_4": 21864,
+     "lower_4": 21768,
+     "exact_word": 49283,
+     "quiet_3": 3771,
+     "quiet_4": 21633,
+     "noisy_5": 381,
+     "events": 262144,
+     "stored_bytes": 591429,
+     "token_filter_bytes": 23
+    },
+    {
+     "bytes": 25911084,
+     "noisy_rows": 7,
+     "noisy_bytes": 1375,
+     "pairs": 911,
+     "exact_3": 3985,
+     "lower_3": 3835,
+     "exact_4": 21783,
+     "lower_4": 21687,
+     "exact_word": 44723,
+     "quiet_3": 3742,
+     "quiet_4": 21481,
+     "noisy_5": 506,
+     "events": 262144,
+     "stored_bytes": 554065,
+     "token_filter_bytes": 20
+    },
+    {
+     "bytes": 25951733,
+     "noisy_rows": 6,
+     "noisy_bytes": 1177,
+     "pairs": 888,
+     "exact_3": 3910,
+     "lower_3": 3757,
+     "exact_4": 21511,
+     "lower_4": 21418,
+     "exact_word": 45505,
+     "quiet_3": 3692,
+     "quiet_4": 21240,
+     "noisy_5": 462,
+     "events": 262144,
+     "stored_bytes": 583296,
+     "token_filter_bytes": 19
+    },
+    {
+     "bytes": 26553641,
+     "noisy_rows": 166,
+     "noisy_bytes": 32669,
+     "pairs": 1362,
+     "exact_3": 8344,
+     "lower_3": 7916,
+     "exact_4": 36702,
+     "lower_4": 36274,
+     "exact_word": 43774,
+     "quiet_3": 5958,
+     "quiet_4": 31828,
+     "noisy_5": 6698,
+     "events": 262144,
+     "stored_bytes": 518198,
+     "token_filter_bytes": 213
+    },
+    {
+     "bytes": 26782228,
+     "noisy_rows": 140,
+     "noisy_bytes": 27662,
+     "pairs": 1411,
+     "exact_3": 8395,
+     "lower_3": 7914,
+     "exact_4": 36306,
+     "lower_4": 35797,
+     "exact_word": 61563,
+     "quiet_3": 6208,
+     "quiet_4": 32067,
+     "noisy_5": 5838,
+     "events": 262144,
+     "stored_bytes": 357972,
+     "token_filter_bytes": 180
+    },
+    {
+     "bytes": 25407955,
+     "noisy_rows": 10,
+     "noisy_bytes": 1969,
+     "pairs": 874,
+     "exact_3": 4180,
+     "lower_3": 4082,
+     "exact_4": 26135,
+     "lower_4": 26070,
+     "exact_word": 68903,
+     "quiet_3": 3869,
+     "quiet_4": 25721,
+     "noisy_5": 621,
+     "events": 262144,
+     "stored_bytes": 270123,
+     "token_filter_bytes": 16
+    },
+    {
+     "bytes": 26102921,
+     "noisy_rows": 31,
+     "noisy_bytes": 6066,
+     "pairs": 1265,
+     "exact_3": 6151,
+     "lower_3": 5807,
+     "exact_4": 30156,
+     "lower_4": 29809,
+     "exact_word": 70741,
+     "quiet_3": 5420,
+     "quiet_4": 29126,
+     "noisy_5": 1516,
+     "events": 262144,
+     "stored_bytes": 329848,
+     "token_filter_bytes": 43
+    },
+    {
+     "bytes": 27534717,
+     "noisy_rows": 223,
+     "noisy_bytes": 44434,
+     "pairs": 1469,
+     "exact_3": 9651,
+     "lower_3": 9143,
+     "exact_4": 41834,
+     "lower_4": 41275,
+     "exact_word": 38908,
+     "quiet_3": 6828,
+     "quiet_4": 35373,
+     "noisy_5": 9122,
+     "events": 262144,
+     "stored_bytes": 505197,
+     "token_filter_bytes": 275
+    },
+    {
+     "bytes": 25794605,
+     "noisy_rows": 103,
+     "noisy_bytes": 20152,
+     "pairs": 1120,
+     "exact_3": 6609,
+     "lower_3": 6399,
+     "exact_4": 31265,
+     "lower_4": 31104,
+     "exact_word": 45693,
+     "quiet_3": 4737,
+     "quiet_4": 28049,
+     "noisy_5": 4299,
+     "events": 262144,
+     "stored_bytes": 359437,
+     "token_filter_bytes": 129
+    },
+    {
+     "bytes": 28909274,
+     "noisy_rows": 208,
+     "noisy_bytes": 44381,
+     "pairs": 1473,
+     "exact_3": 9354,
+     "lower_3": 8829,
+     "exact_4": 41668,
+     "lower_4": 41101,
+     "exact_word": 45928,
+     "quiet_3": 6696,
+     "quiet_4": 35903,
+     "noisy_5": 8497,
+     "events": 262144,
+     "stored_bytes": 509981,
+     "token_filter_bytes": 237
+    },
+    {
+     "bytes": 26254753,
+     "noisy_rows": 60,
+     "noisy_bytes": 11632,
+     "pairs": 1333,
+     "exact_3": 7100,
+     "lower_3": 6690,
+     "exact_4": 35709,
+     "lower_4": 35288,
+     "exact_word": 69226,
+     "quiet_3": 5798,
+     "quiet_4": 33780,
+     "noisy_5": 2687,
+     "events": 262144,
+     "stored_bytes": 460089,
+     "token_filter_bytes": 79
+    },
+    {
+     "bytes": 26459769,
+     "noisy_rows": 3491,
+     "noisy_bytes": 708673,
+     "pairs": 548,
+     "exact_3": 3269,
+     "lower_3": 3223,
+     "exact_4": 24744,
+     "lower_4": 24721,
+     "exact_word": 91146,
+     "quiet_3": 3269,
+     "quiet_4": 24652,
+     "noisy_5": 16222,
+     "events": 262144,
+     "stored_bytes": 392462,
+     "token_filter_bytes": 2
+    },
+    {
+     "bytes": 23697381,
+     "noisy_rows": 1364,
+     "noisy_bytes": 276761,
+     "pairs": 922,
+     "exact_3": 4539,
+     "lower_3": 4441,
+     "exact_4": 26781,
+     "lower_4": 26716,
+     "exact_word": 69404,
+     "quiet_3": 3893,
+     "quiet_4": 25832,
+     "noisy_5": 8839,
+     "events": 262144,
+     "stored_bytes": 313491,
+     "token_filter_bytes": 34
+    },
+    {
+     "bytes": 24940192,
+     "noisy_rows": 3907,
+     "noisy_bytes": 793040,
+     "pairs": 908,
+     "exact_3": 4371,
+     "lower_3": 4273,
+     "exact_4": 27638,
+     "lower_4": 27573,
+     "exact_word": 76980,
+     "quiet_3": 3953,
+     "quiet_4": 26597,
+     "noisy_5": 18619,
+     "events": 262144,
+     "stored_bytes": 362531,
+     "token_filter_bytes": 22
+    },
+    {
+     "bytes": 8438546,
+     "noisy_rows": 0,
+     "noisy_bytes": 0,
+     "pairs": 540,
+     "exact_3": 3174,
+     "lower_3": 3128,
+     "exact_4": 22933,
+     "lower_4": 22910,
+     "exact_word": 29507,
+     "quiet_3": 3174,
+     "quiet_4": 22933,
+     "noisy_5": 0,
+     "events": 84333,
+     "stored_bytes": 135389,
+     "token_filter_bytes": 2
+    }
+   ]
+  }
+ },
+ "date": "2026-10-22",
+ "binary": {
+  "path": "/Users/amjadali/Desktop/logpress/target/release/logpress",
+  "sha256": "9d9ab00dc1a2be1c9b974b54a3a40c3494cc53dd52ae2f6d24f6e50745dcf832",
+  "version": "logpress 0.1.0 (ff993bbeecac-dirty 2026-10-16)"
+ }
+}

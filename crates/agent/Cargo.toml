@@ -1,0 +1,84 @@
+[package]
+name = "logpress-agent"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "logpress agent: ingest, storage, and query in a single binary"
+repository = "https://github.com/logpress/logpress"
+readme = "README.md"
+keywords = ["logging", "observability", "telemetry", "compression", "log-storage"]
+categories = ["command-line-utilities", "database-implementations", "development-tools::debugging"]
+
+[[bin]]
+name = "logpress"
+path = "src/main.rs"
+
+[dependencies]
+logpress-codec.workspace = true
+logpress-util.workspace = true
+logpress-version.workspace = true
+logpress-wire.workspace = true
+logpress-config.workspace = true
+logpress-otlp.workspace = true
+logpress-store.workspace = true
+logpress-auth.workspace = true
+logpress-ingest.workspace = true
+logpress-query.workspace = true
+logpress-detect.workspace = true
+logpress-receivers.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+tracing.workspace = true
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "signal"] }
+rusqlite = { version = "0.40", features = ["bundled"] }
+clap = { version = "4", features = ["derive", "env"] }
+zstd.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+# Same throughput as the default allocator, with far less resident memory.
+#
+# Without `unprefixed_malloc_on_supported_platforms` (which Vector uses):
+# that feature unprefixes jemalloc's symbols on Linux but not macOS, so the
+# configuration symbol would need a different name per platform. Staying
+# prefixed everywhere keeps `_rjem_malloc_conf` correct on every target, at
+# the cost of C-library allocations (SQLite, zstd) keeping the system
+# allocator.
+tikv-jemallocator = { version = "0.7", default-features = false }
+# For flock(2) on the data directory. Chosen over a pid file because the kernel
+# releases the lock when the process dies, so a crash leaves nothing stale to
+# reason about.
+libc = "0.2"
+
+[dev-dependencies]
+# `testkit` for the three writer helpers this crate's own tests drive. By the
+# same resolver v2 rule the `tonic` line below relies on, a dev-dependency
+# feature stays out of a normal build, so the shipped binary is unchanged.
+logpress-ingest = { workspace = true, features = ["testkit"] }
+tempfile = "3"
+# tests/otlp.rs gzips a request body to prove the receiver accepts one. The
+# production dependency is logpress-wire's.
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+# `test-util` and nothing else: it is what
+# `#[tokio::test(start_paused = true)]` needs, and how `net/http1.rs` asserts
+# a sixty-second idle timeout in microseconds instead of waiting a minute for
+# it. No crate enters the graph: tokio is already a dependency, and this only
+# turns on code inside it. By the same resolver v2 rule the `tonic` line
+# below relies on, a dev-dependency feature stays out of a normal build, so
+# the shipped binary is unchanged.
+tokio = { version = "1", features = ["test-util"] }
+# The OTLP message set and a gRPC client, for tests only. `tests/otlp*.rs`
+# build requests to post and spans to read back; nothing under `src/` names
+# any of the three, so all three are here, not in `[dependencies]`, and the
+# shipped binary links them through `logpress-receivers` alone.
+prost = "0.14"
+opentelemetry-proto = { version = "0.33", default-features = false, features = ["logs", "trace", "metrics", "gen-tonic"] }
+tonic = { version = "0.14", default-features = false, features = ["channel", "codegen", "transport"] }
+
+# Inherits the workspace policy in the root Cargo.toml, so `cargo clippy`
+# typed by hand enforces the same rules the CI target does.
+[lints]
+workspace = true

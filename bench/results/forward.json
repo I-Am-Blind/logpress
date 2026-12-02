@@ -1,0 +1,734 @@
+{
+ "question": "ARCHITECTURE.md:380 calls reseal the most expensive thing a collector does and :386-389 says the magnitude is unmeasured. Nothing under bench/ fed a collector a single block. So: what does a collector absorb when it receives forwarded blocks, how does that compare with the same process ingesting the same events over OTLP, and how much of the receive cost is paid per block -- where the peer-table clones and the KeyDict rebuild live -- rather than per event?",
+ "answer": "A collector absorbs forwarded blocks at 350,696 events/sec on this machine -- 48.9 MiB/sec of the raw log text they carry, 11.9 MiB/sec of sealed block payload, 1.34 peer blocks/sec at the default block size -- and that is +59.3% against the same binary, in the same process, storing the same events arriving over OTLP instead (220,110 events/sec). Reseal is faster, not slower. It is a full decode plus a full encode, but ordinary ingest is a full protobuf parse plus template mining plus the same full encode, and on this corpus the parse-and-mine side costs more. 'The most expensive thing a collector does' is not supported as a comparison against the collector's other intake path, and should be read as a statement about what reseal does rather than about what it costs relative to anything measured.\n\nA received event costs 2.8057 us. The per-BLOCK term -- which is where all four peer-table clones, the fifth into decode_block and the KeyDict rebuild live -- is 7.0 ms a block, and at the default 262,144-event block size that is 0.94% of the receive cost (range 0.88 to 1.03% over six runs a side). Removing every clone the issue names therefore cannot win more than about 1% at default settings, and it is an upper bound rather than an estimate because decode_block's own per-block work and the builder's per-block interning are inside the same term. It is worth much more at small blocks: at 8,192 events a block the same term is 23.35% of the receive cost.\n\nThe collector rate above is a median of six runs spread over 15.6%. The same drain measured with the collector's commit interval at 10 ms holds to 1.22% over six runs and agrees at 353,056 events/sec; that is the tighter figure and the one to quote where a single number is needed. See m1.note_on_the_spread.",
+ "status": "Measured. This is the first number in the tree for a collector receiving blocks. Taken BEFORE the forwarding handshake work in a8cc7b3, which adds a round trip inside handshake_timeout_ms and a per-connection auth step; no figure here is comparable to one taken after it lands.",
+ "date": "2026-08-26",
+ "machine": "darwin 25.5.0, arm64, 12 cores",
+ "host": {
+  "os": "darwin",
+  "release": "25.5.0",
+  "arch": "arm64",
+  "cpu": "Apple M4 Pro",
+  "cores": 12,
+  "memory_bytes": 25769803776,
+  "machine": "darwin 25.5.0, arm64, 12 cores"
+ },
+ "harness": "bench/forward/measure.py",
+ "raw_run": "bench/out/forward.json -- every run, every seal interval and both ends' `logpress stats --json`. This file is composed from it; nothing here is typed by hand.",
+ "binary": {
+  "sha256": "13d6038097ceccd1cde68835badd879d94e35a2938aebda19bcf2f1dd7d55843",
+  "version": "logpress 0.1.0 (5e84d443b7a9 2026-08-26)",
+  "head_when_written": "542658c97b7a8a9463124c939d6590a0527cb74e"
+ },
+ "corpus": {
+  "path": "/Users/amjadali/Desktop/logpress/bench/data/corpus30/otlp",
+  "days": 10,
+  "otlp_wire_bytes": 842966900,
+  "events": 3858514,
+  "raw_bytes": 563804116,
+  "note": "bench/data/corpus30, ten of its thirty days. SYNTHETIC -- see bench/corpus30/README.md. It has one dynamic attribute key, which matters below."
+ },
+ "settings": {
+  "collector_block_events": 262144,
+  "sender_block_events": {
+   "big": 262144,
+   "small": 8192
+  },
+  "fsync_interval_ms": {
+   "feed_ab": 100,
+   "blocksize_ab": 10
+  },
+  "forward_max_queued_bytes": 8589934592,
+  "forward_reconnect_max_ms": 100,
+  "quiet_secs": 4.0
+ },
+ "schedule": "base new new base x3, per docs/DEVELOPING.md.",
+ "caveat_that_must_appear_beside_any_number_measured_here": "Three other agents were working in this repository alongside this run, on crates/agent/src/query, crates/agent/src/net and .github/. The one-minute load average, sampled by the harness every 5 seconds across the whole schedule (177 samples), ran from 1.32 to 14.65 with a median of 2.64 on a 12-core machine. ",
+ "how_it_was_measured": {
+  "the_problem": "A forwarding sender and a collector running at once measures the slower of the two and cannot afterwards say which it was. No timer can be added inside the process from a harness, so the receive side had to be isolated by construction instead.",
+  "the_arrangement": "The sender ingests the whole corpus with its upstream pointing at a dead port and a send queue big enough to hold every sealed block. Only when it is idle does the collector start, and the clock runs from the moment the collector accepts. So the drain is one process decoding and re-encoding blocks another process already holds in memory -- the collector is the only thing working, which is what makes the rate its own rather than the pipeline's.",
+  "the_statistic": "steady_events_per_sec is the primary figure: the collector's own seal size (262144 events) divided by the MEDIAN interval between two of its seals, over the 13 or so intervals a run produces. The whole-run figure is beside it. They differ because this machine is shared -- a run that stalls for four seconds in its second block still finishes and still divides a whole corpus by a whole wall clock, and comes out slow with nothing in the number to say why. block_interval.secs on every run is the raw series, so the stalls are visible rather than averaged away.",
+  "the_ack_window": "The receiver advertises max_inflight_blocks = 4 (crates/agent/src/ingest/writer.rs:2436) and a block is only acknowledged after a group commit, so delivery is capped at 4000/fsync_interval_ms blocks per second whatever reseal costs. That ceiling is computed for every run and recorded as ack_window_ceiling.headroom_x. It is 29.99x clear at the default block size and 12.26x clear at 8,192 events -- the block-size arms run with the collector committing every 10 ms for exactly this reason, since at the shipped 100 ms the small arm would have been measuring the ACK window rather than the clones.",
+  "the_gate": "Every run asserts that the collector ended holding exactly the events the sender sealed. The send queue drops its OLDEST entries when full, silently, so a run that lost blocks would look like a fast one rather than a broken one. All 24 runs delivered completely."
+ },
+ "m1_what_a_collector_absorbs": {
+  "reading": "One forwarder, one collector, loopback, default block size, shipped fsync interval. Medians over six runs.",
+  "events_per_sec": 350696,
+  "us_per_event": 2.851,
+  "note": "The byte and block rates below are that event rate times the corpus's own bytes-per-event and the sender's block size, so every figure in this section describes the same instant. The whole-run figures, which include the ramp to the first seal, are under _whole_run.",
+  "raw_mib_per_sec": 48.87,
+  "sealed_block_mib_per_sec": 11.85,
+  "peer_blocks_per_sec": 1.338,
+  "collector_seals_per_sec": 1.338,
+  "_whole_run": {
+   "seconds_to_absorb": 10.51,
+   "events_absorbed_in_that_time": 3670016,
+   "events_per_sec": 349160,
+   "raw_mib_per_sec": 48.66,
+   "sealed_block_mib_per_sec": 11.8,
+   "stored_mib_per_sec": 11.85,
+   "collector_seals_per_sec": 1.33,
+   "first_seal_secs": 0.839,
+   "tail_events_left_in_the_builder": 188498
+  },
+  "bytes_per_event": {
+   "otlp_wire": 218.5,
+   "sealed_block_payload": 35.44,
+   "reading": "The forward path moves 6.2x fewer bytes than OTLP for the same events, which is why the collector absorbs a far higher event rate off a far lower byte rate."
+  },
+  "per_run": [
+   {
+    "tag": "reseal-1",
+    "steady_events_per_sec": 353294,
+    "block_interval_secs": [
+     0.732,
+     0.734,
+     0.734,
+     0.74,
+     0.738,
+     0.742,
+     0.747,
+     0.751,
+     0.737,
+     0.752,
+     0.75,
+     0.748,
+     0.751
+    ]
+   },
+   {
+    "tag": "reseal-2",
+    "steady_events_per_sec": 352344,
+    "block_interval_secs": [
+     0.726,
+     0.735,
+     0.735,
+     0.737,
+     0.743,
+     0.745,
+     0.744,
+     0.752,
+     0.746,
+     0.749,
+     0.749,
+     0.647,
+     0.752
+    ]
+   },
+   {
+    "tag": "reseal-5",
+    "steady_events_per_sec": 349992,
+    "block_interval_secs": [
+     0.738,
+     0.746,
+     0.746,
+     0.748,
+     0.739,
+     0.749,
+     0.752,
+     0.746,
+     0.751,
+     0.756,
+     0.754,
+     0.753,
+     0.756
+    ]
+   },
+   {
+    "tag": "reseal-6",
+    "steady_events_per_sec": 349525,
+    "block_interval_secs": [
+     0.836,
+     0.73,
+     0.742,
+     0.734,
+     0.744,
+     0.641,
+     0.757,
+     0.748,
+     0.752,
+     0.752,
+     0.751,
+     0.751,
+     0.75
+    ]
+   },
+   {
+    "tag": "reseal-9",
+    "steady_events_per_sec": 351399,
+    "block_interval_secs": [
+     0.736,
+     0.734,
+     0.755,
+     0.746,
+     0.746,
+     0.745,
+     0.753,
+     0.747,
+     0.751,
+     0.75,
+     0.649,
+     0.856,
+     0.661
+    ]
+   },
+   {
+    "tag": "reseal-10",
+    "steady_events_per_sec": 298569,
+    "block_interval_secs": [
+     0.735,
+     0.734,
+     0.738,
+     0.752,
+     1.237,
+     0.997,
+     0.781,
+     0.893,
+     1.267,
+     1.157,
+     1.203,
+     0.763,
+     0.878
+    ]
+   }
+  ],
+  "note_on_the_spread": "The shipped-defaults arm spans 298,569 to 353,294 events/sec, a 15.6% spread. The block-size arms run the same drain with the collector committing every 10 ms instead and are far tighter: 351,871 to 356,174, a 1.22% spread, median 353,056. Quote the tighter series as what the collector does and the wider one as what a run of this harness looks like on a machine doing other things -- they agree at the median to 0.7%. Most of the width is one run: 298,569 events/sec, whose seal intervals ran to 1.27s against a 0.75s median, and which sits in the same part of the schedule as the load spike the sampler caught at 14.65. Drop it and the arm spans 349,525 to 353,294. The counterbalanced ordering is what stops that landing on one side of the A/B: the slowest OTLP run is in the same part of the schedule."
+ },
+ "m2_reseal_against_ordinary_ingest": {
+  "question": "Same binary, same process, same events, same store. Only the input encoding differs: OTLP protobuf over HTTP against sealed blocks over the forward protocol.",
+  "steady_events_per_sec": {
+   "otlp": {
+    "median": 220110,
+    "mean": 218886,
+    "runs": [
+     221219,
+     223101,
+     224823,
+     218271,
+     219001,
+     206901
+    ],
+    "spread_pct": 8.14
+   },
+   "reseal": {
+    "median": 350696,
+    "mean": 342520,
+    "runs": [
+     353294,
+     352344,
+     349992,
+     349525,
+     351399,
+     298569
+    ],
+    "spread_pct": 15.6
+   },
+   "new_over_base": 1.5933,
+   "change_pct": 59.33,
+   "resolution_pct": 15.6
+  },
+  "whole_run_events_per_sec": {
+   "otlp": {
+    "median": 215387,
+    "mean": 216498,
+    "runs": [
+     216904,
+     223686,
+     224631,
+     210244,
+     213870,
+     209655
+    ],
+    "spread_pct": 6.95
+   },
+   "reseal": {
+    "median": 349160,
+    "mean": 338677,
+    "runs": [
+     349692,
+     353226,
+     347145,
+     348629,
+     350493,
+     282875
+    ],
+    "spread_pct": 20.15
+   },
+   "new_over_base": 1.6211,
+   "change_pct": 62.11,
+   "resolution_pct": 20.15
+  },
+  "us_per_event": {
+   "otlp": 4.543,
+   "reseal": 2.851
+  },
+  "reading": "Reseal is +59.3% against a 15.6% resolution -- 3.8x the spread, so the direction is settled even though the size is not settled tightly. Decoding a sealed block and re-encoding it is cheaper per event than parsing OTLP protobuf and mining templates and then encoding it.",
+  "the_check_on_the_otlp_side": {
+   "why": "Every reseal run fills its sender over OTLP first. That fill is a second OTLP ingest rate for the same corpus and the same binary, in a different process and taken over every event rather than over the first sealed block. If it disagrees with the OTLP arm above, the OTLP arm is measuring the harness. Only the fills that sealed at the default block size are listed: a sender told to seal every 8192 events pays for 32x the seals, and that is its cost, not the receive side's.",
+   "events_per_sec": [
+    184697,
+    207469,
+    214756,
+    214899,
+    216212,
+    216941,
+    217308,
+    217971,
+    218341,
+    221042,
+    222162,
+    224450
+   ],
+   "median": 217124,
+   "reading": "12 independent fills, median 217,124 events/sec against the OTLP arm's 220,110 -- 1.4% apart. The OTLP arm is measuring the agent, not the harness's synchronous poster."
+  }
+ },
+ "m3_where_the_receive_cost_is_paid": {
+  "question": "The clones are paid once a block; everything in the repack loop is paid once an event. Hold the corpus and the collector fixed, change only the SENDER's block size, and the per-block term is paid 32x as often for the same events while the per-event term is unchanged.",
+  "steady_events_per_sec": {
+   "big": {
+    "median": 353056,
+    "mean": 353300,
+    "runs": [
+     351871,
+     353771,
+     353294,
+     351871,
+     352818,
+     356174
+    ],
+    "spread_pct": 1.22
+   },
+   "small": {
+    "median": 273210,
+    "mean": 273084,
+    "runs": [
+     272216,
+     273637,
+     276815,
+     272783,
+     269418,
+     273637
+    ],
+    "spread_pct": 2.71
+   },
+   "new_over_base": 0.7738,
+   "change_pct": -22.62,
+   "resolution_pct": 2.71
+  },
+  "derived": {
+   "model": "us_per_event_observed = per_event + per_block / block_events",
+   "per_block_us": 7000.1,
+   "per_block_us_range": [
+    6516.4,
+    7645.3
+   ],
+   "per_event_us": 2.8057,
+   "steady_us_per_event": {
+    "big": 2.8324,
+    "small": 3.6602,
+    "big_runs": [
+     2.8076,
+     2.8267,
+     2.8305,
+     2.8343,
+     2.8419,
+     2.8419
+    ],
+    "small_runs": [
+     3.6125,
+     3.6545,
+     3.6545,
+     3.6659,
+     3.6736,
+     3.7117
+    ]
+   },
+   "share_of_receive_cost_at": {
+    "262144": 0.94,
+    "8192": 23.35,
+    "262144_range_pct": [
+     0.88,
+     1.03
+    ]
+   },
+   "reading": "What fraction of the receive side is paid per block rather than per event, at each block size. It is an upper bound on what removing the peer-table clones could win, because decode_block's own per-block work is inside the same term."
+  },
+  "reading": "7.0 ms per block, 2.8057 us per event. At the default 262,144-event block that is 0.94% of the receive cost; at 8,192 it is 23.35%. The A/B itself is -22.6% against a 2.71% resolution -- 8.3x the spread, so the direction is settled and the size is loose. The two-point solve is therefore quoted with the range the six runs a side actually reached, not as a point estimate.",
+  "what_is_inside_the_per_block_term": [
+   "The four clones of the connection's tables at crates/agent/src/ingest/writer.rs:2722-2725.",
+   "The fifth clone of the template map into decode_block, at :2738.",
+   "The KeyDict rebuilt from scratch at :2730-2734, which clones every key string a SECOND time -- the copy taken at :2725 is only iterated and then dropped.",
+   "decode_block's own per-block work: header, column directory, and a zstd frame per column.",
+   "intern_resource and intern_scope in repack, once per block, and intern_context once per context.",
+   "The extra sealed bytes small blocks carry. At 8,192 events a block the same corpus seals to 200,923,607 bytes against 136,753,125 at 262,144 -- 47% more to move and decompress. That is a per-block cost of the format rather than of the receive code, and it is inside this term too, which is part of why the term is an upper bound."
+  ],
+  "which_clone_dominates_on_this_corpus": "Not the one the issue leads with. The connection's inventory at the end of a run is 196,738 global-dictionary entries, 8,154 templates and 1 attribute key. So peer.gdict.clone() at :2723 copies about two hundred thousand Strings per block and peer.keys.clone() plus the KeyDict rebuild copy one -- on THIS corpus the key-table work the issue names is free and the global dictionary is nearly all of it. A corpus with many dynamic attribute keys would move that weight; corpus30 has none, so this run says nothing about it. The magnitude is at least consistent: 7.0 ms is the order of cloning a 196,738-entry BTreeMap<u32, String> once. That is a consistency check, not an attribution -- see the limitation above.",
+  "per_run": [
+   {
+    "tag": "big-0",
+    "sender_block_events": 262144,
+    "steady_us_per_event": 2.8419,
+    "ack_headroom_x": 300.17
+   },
+   {
+    "tag": "small-1",
+    "sender_block_events": 8192,
+    "steady_us_per_event": 3.6736,
+    "ack_headroom_x": 12.26
+   },
+   {
+    "tag": "small-2",
+    "sender_block_events": 8192,
+    "steady_us_per_event": 3.6545,
+    "ack_headroom_x": 11.95
+   },
+   {
+    "tag": "big-3",
+    "sender_block_events": 262144,
+    "steady_us_per_event": 2.8267,
+    "ack_headroom_x": 294.8
+   },
+   {
+    "tag": "big-4",
+    "sender_block_events": 262144,
+    "steady_us_per_event": 2.8305,
+    "ack_headroom_x": 296.29
+   },
+   {
+    "tag": "small-5",
+    "sender_block_events": 8192,
+    "steady_us_per_event": 3.6125,
+    "ack_headroom_x": 11.5
+   },
+   {
+    "tag": "small-6",
+    "sender_block_events": 8192,
+    "steady_us_per_event": 3.6659,
+    "ack_headroom_x": 12.23
+   },
+   {
+    "tag": "big-7",
+    "sender_block_events": 262144,
+    "steady_us_per_event": 2.8419,
+    "ack_headroom_x": 300.51
+   },
+   {
+    "tag": "big-8",
+    "sender_block_events": 262144,
+    "steady_us_per_event": 2.8343,
+    "ack_headroom_x": 298.26
+   },
+   {
+    "tag": "small-9",
+    "sender_block_events": 8192,
+    "steady_us_per_event": 3.7117,
+    "ack_headroom_x": 11.78
+   },
+   {
+    "tag": "small-10",
+    "sender_block_events": 8192,
+    "steady_us_per_event": 3.6545,
+    "ack_headroom_x": 11.97
+   },
+   {
+    "tag": "big-11",
+    "sender_block_events": 262144,
+    "steady_us_per_event": 2.8076,
+    "ack_headroom_x": 290.77
+   }
+  ]
+ },
+ "m4_peak_rss_of_the_collector": {
+  "measured_with": "bench/common/hostinfo.py time_wrapper / peak_rss_bytes",
+  "bytes": {
+   "otlp": {
+    "median": 528007168,
+    "mean": 529874944,
+    "runs": [
+     542949376,
+     518569984,
+     534872064,
+     541409280,
+     521142272,
+     520306688
+    ],
+    "spread_pct": 4.62
+   },
+   "reseal": {
+    "median": 569753600,
+    "mean": 571129856,
+    "runs": [
+     569180160,
+     569524224,
+     569982976,
+     577404928,
+     573603840,
+     567083008
+    ],
+    "spread_pct": 1.81
+   },
+   "new_over_base": 1.0791,
+   "change_pct": 7.91,
+   "resolution_pct": 4.62
+  },
+  "reading": "570 MB receiving blocks against 528 MB ingesting the same events over OTLP -- about 42 MB more, +7.9%. The percentage is close to the OTLP side's own 4.62% spread, so read the megabytes rather than the percentage. The DIRECTION is settled even so, and not by that ratio: the two sides' runs do not overlap at all -- the heaviest OTLP run reached 543 MB and the lightest reseal run 567 MB. Whole process, in bytes on both platforms.",
+  "the_senders_rss_is_not_a_deployment_figure": "The forwarding sender peaked at 677 MB, which is an artefact of how the receive side was isolated: it was made to hold the entire corpus's sealed blocks in its send queue. A sender forwarding to a live collector holds max_queued_bytes at most, 64 MiB by default."
+ },
+ "m5_what_the_collector_stored": {
+  "reading": "Free from the same runs, and nothing in the tree had put the two stores side by side before.",
+  "sender_stored_bytes": 136753125,
+  "collector_stored_bytes": 137393544,
+  "collector_over_sender_pct": 0.468,
+  "global_dict_chunks": {
+   "sender": 196738,
+   "collector": 0
+  },
+  "templates": {
+   "sender": 8154,
+   "collector": 8009
+  },
+  "the_control": {
+   "what": "The OTLP arm's collector: the same binary, the same events, no forwarding. If its store matched the reseal collector's, the difference would be the collector and not the reseal path.",
+   "stored_bytes": [
+    136753125
+   ],
+   "global_dict": [
+    196738
+   ],
+   "templates": [
+    8154
+   ],
+   "reading": "Identical to the sender's in all three, and identical across all six runs -- these figures are deterministic here. The reseal collector differs from both."
+  },
+  "the_finding": "The collector's store of the resealed events is +0.47% larger than the sender's store of the same events, and it holds 0 global-dictionary chunks against the sender's 196,738. The global dictionary does not survive the reseal path on this run. ARCHITECTURE.md:381-384 expects a collector to compress BETTER than any one sender; with one sender it compresses very slightly worse, and the missing global dictionary is the visible difference. Not investigated here -- it is a finding for whoever owns the write path, and it is recorded because the run produced it, not because this harness set out to test it. The OTLP arm is the control: fed the same events the same collector binary builds a store byte-identical in these aggregates to the sender's, so this is the reseal path and not the collector."
+ },
+ "the_issues_description_of_the_code": {
+  "why_this_section_exists": "The crate was reorganised after the issue was written, so its descriptions were checked against the source before anything was measured. All four are right about what the code does. Two are wrong about WHERE it does it, which matters, because both send a reader to a function that does not contain the thing being complained about.",
+  "four_full_peer_table_clones": {
+   "verdict": "Correct, wrong function.",
+   "detail": "They are in reseal_peer_block itself, at crates/agent/src/ingest/writer.rs:2722-2725 -- peer.templates.clone(), peer.gdict.clone(), peer.stacks.clone(), peer.keys.clone() -- before repack is called. repack (:2782) takes borrows and clones no table. The issue reads 'reseal_peer_block -> repack does four full peer-table clones'.",
+   "sized_by_the_connection": "Confirmed. PeerTables (:710-723) holds the tables the connection has accumulated, not what the block cites, and all four fields are cloned whole."
+  },
+  "a_fifth_clone_into_decode_block": {
+   "verdict": "Correct.",
+   "detail": "writer.rs:2738, PeerTemplates(templates.clone()) -- a second full copy of the template map, alive at the same time as the first, because :2738 needs an owned map and Repack::Peer at :2792 needs a borrow of one."
+  },
+  "a_keydict_rebuilt_from_scratch": {
+   "verdict": "Correct, and understated.",
+   "detail": "writer.rs:2730-2734. KeyDict::restore is handed keys.iter().map(|(k, v)| (v.clone(), *k)).collect::<Vec<_>>() -- so every key string is allocated a SECOND time, and the copy taken at :2725 exists only to be iterated and dropped. The key table is therefore copied twice per block, not once. On corpus30 this costs nothing because the table has one entry."
+  },
+  "local_template_id_builds_two_strings_and_hashes": {
+   "verdict": "Correct in effect, wrong file.",
+   "detail": "local_template_id (writer.rs:3910) allocates nothing. It calls Miner::intern_template, and the two Strings and the hash are there: crates/codec/src/drain.rs:354 builds scope_key(service, severity), itself a format! at :1073-1075, and :355 builds format!(\"{scope}\\x02{text}\") -- so the second String holds the scope plus the FULL template text, and :356 hashes it to probe self.authored. Exactly as described, in a different crate. Anyone opening writer.rs to fix it finds nothing to fix.",
+   "one_qualification": "It is paid per REPACKABLE event -- repack:2842, reached only when body.repackable() is Some. Overflow sinks, non-text bodies and stack-joined templates take the None arm at :2856 and go through the miner instead, which is more expensive, not less."
+  },
+  "architecture_md_380": {
+   "verdict": "Not supported as a comparison, and now measurable.",
+   "detail": "'Reseal is a full decode plus a full encode -- the most expensive thing a collector does.' The decode-plus-encode description is accurate. The cost claim, read against the only other thing a collector does with the same events, is backwards: reseal is +59.3% on throughput against ordinary OTLP ingest in the same process."
+  }
+ },
+ "what_this_does_not_show": [
+  "It does not split the receive side into named functions. No timer can be added from outside the process, so what is measured is the whole receive path per block and per event; the four peer-table clones, the fifth into decode_block and the KeyDict rebuild are inside the per-block term along with decode_block's own per-block work and the builder's per-block interning, and nothing here separates them from each other.",
+  "Nothing about the per-event cost of local_template_id on its own. It is paid once per repackable event and is inside the per-event term, which no external instrument can subdivide.",
+  "Nothing about many senders. One forwarder feeds one collector here, so the compression gain ARCHITECTURE.md:386-389 asks about -- merging N hosts into one block -- is still unmeasured.",
+  "Nothing about a network. Both hops are loopback, so the wire is not the bottleneck and a real deployment's may be.",
+  "Nothing about the forwarding handshake as it will be after a8cc7b3. That adds a round trip inside handshake_timeout_ms and a per-connection auth step; this measures one connection carrying the whole corpus, so a per-connection cost is divided by the whole run here and would not be in a fleet of short-lived senders.",
+  "The OTLP arm is driven by one synchronous HTTP connection: a request goes out, the agent fsyncs, the 200 comes back, and only then does the next go out. Any per-request round trip is inside its number. The forward protocol has a four-block window and is not exposed the same way, so the OTLP side is a floor rather than that path's ceiling. otlp_ingest_cross_check is the check on how much that costs.",
+  "Nothing about storage efficiency against another store. corpus30 is synthetic -- see bench/corpus30/README.md.",
+  "Nothing about a corpus with dynamic attribute keys. corpus30 ends the run with 1 attribute key, so the key-table clone and the KeyDict rebuild are free here. On a corpus with thousands of dynamic keys they would not be, and the per-block term would be larger than the one measured.",
+  "Nothing about whether the missing global dictionary in m5 costs anything at scale. One sender, ten days, 0.5% -- that is what was seen, not what it is.",
+  "It cannot separate the collector's own variation from the machine's. The tightest series here holds to about 1%, which is the floor this arrangement reaches on a quiet stretch; the wider ones are the machine. Take the median of several runs and read block_interval.secs before quoting any single one."
+ ],
+ "machine_load_during_the_run": {
+  "available": true,
+  "one_minute_load": {
+   "n": 177,
+   "every_secs": 5.0,
+   "min": 1.32,
+   "median": 2.64,
+   "max": 14.65,
+   "samples": [
+    14.65,
+    13.64,
+    12.55,
+    11.62,
+    10.85,
+    10.06,
+    9.34,
+    8.67,
+    8.05,
+    8.05,
+    7.49,
+    6.97,
+    6.49,
+    6.05,
+    5.65,
+    5.27,
+    4.93,
+    4.62,
+    4.33,
+    4.06,
+    3.81,
+    3.59,
+    4.34,
+    4.07,
+    3.83,
+    3.6,
+    3.47,
+    3.27,
+    3.81,
+    3.59,
+    3.38,
+    3.19,
+    3.01,
+    2.85,
+    2.7,
+    2.65,
+    2.51,
+    2.47,
+    2.35,
+    2.25,
+    2.15,
+    2.05,
+    1.97,
+    1.89,
+    1.82,
+    1.83,
+    1.77,
+    2.75,
+    2.69,
+    2.71,
+    2.65,
+    2.6,
+    2.47,
+    2.35,
+    2.25,
+    2.15,
+    2.05,
+    1.97,
+    1.89,
+    1.82,
+    1.75,
+    1.69,
+    1.72,
+    2.78,
+    3.76,
+    3.7,
+    3.64,
+    3.43,
+    3.88,
+    4.69,
+    4.63,
+    4.26,
+    6.08,
+    6.07,
+    6.71,
+    6.25,
+    5.91,
+    5.6,
+    5.23,
+    4.97,
+    4.65,
+    4.36,
+    4.01,
+    3.93,
+    4.81,
+    4.51,
+    4.15,
+    3.98,
+    3.98,
+    3.74,
+    3.52,
+    3.56,
+    4.07,
+    3.91,
+    3.75,
+    3.53,
+    3.33,
+    3.06,
+    2.9,
+    2.83,
+    2.84,
+    2.69,
+    2.64,
+    2.5,
+    2.46,
+    2.51,
+    2.39,
+    2.27,
+    2.17,
+    2.32,
+    2.21,
+    2.11,
+    2.03,
+    1.94,
+    1.87,
+    1.72,
+    1.66,
+    1.61,
+    1.56,
+    1.59,
+    1.54,
+    1.5,
+    1.38,
+    1.35,
+    1.32,
+    1.54,
+    2.45,
+    2.34,
+    2.23,
+    2.13,
+    2.04,
+    1.96,
+    1.88,
+    1.97,
+    1.97,
+    1.89,
+    2.06,
+    2.22,
+    2.12,
+    2.11,
+    2.18,
+    2.09,
+    2.32,
+    3.17,
+    3.24,
+    3.38,
+    3.35,
+    3.32,
+    3.22,
+    3.04,
+    2.87,
+    2.8,
+    2.58,
+    2.45,
+    2.34,
+    2.31,
+    2.12,
+    2.27,
+    2.17,
+    2.08,
+    2.31,
+    2.45,
+    2.33,
+    2.22,
+    2.04,
+    2.44,
+    2.33,
+    2.22,
+    2.12,
+    1.95,
+    1.88,
+    1.88,
+    1.81,
+    1.83,
+    1.76,
+    1.7,
+    1.72
+   ]
+  },
+  "cores": 12,
+  "reading": "Sampled across the whole schedule. A median well below the core count does not mean the machine was idle -- a single competing build lands on one run and not the others, which is what the per-block seal intervals are recorded for."
+ }
+}

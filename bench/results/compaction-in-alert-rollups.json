@@ -1,0 +1,25 @@
+{
+  "question": "bench/alert-rollups turned compaction off because it was said to duplicate data. Does it?",
+  "answer": "No, and it cannot on this corpus: it never runs. The benchmark is back to the product default.",
+  "caveat_that_must_appear_beside_any_number_measured_here": "Measured on bench/data/corpus30, which is SYNTHETIC -- see bench/corpus30/README.md. One load per arm, because the quantity under test is an event count and a block count, not a duration. The two wall times are reported only to show the switch is not expensive; a single pair cannot resolve a timing difference, and bench/results/ab-harness-bias.json explains why.",
+  "why_it_cannot_run_here": "A block is a compaction candidate only below storage.block_events / 8. block_events is 262144, so the threshold is 32768 events. This load seals 44 blocks for 11351504 events, about 258000 each. Nothing is ever a candidate.",
+  "arms": {
+    "compaction_off": {
+      "config": "bench/alert-rollups/logpress.toml as it was",
+      "events_stored": 11351504,
+      "blocks": 44,
+      "wall_seconds": 85.3
+    },
+    "compaction_on_interval_forced_to_20s": {
+      "config": "the same file with enabled = true and check_interval_secs = 20, so a pass had every chance to fire inside an 84 second load",
+      "events_stored": 11351504,
+      "blocks": 44,
+      "compaction_passes_in_agent_log": 0,
+      "wall_seconds": 84.1
+    }
+  },
+  "events_posted": 11351504,
+  "surplus_events": 0,
+  "the_original_reading_and_what_actually_caused_it": "18246560 events stored for 11351504 posted, in 71 blocks. Real, and not compaction. flock locks an open file rather than a path, so an agent kept its lock after rm -rf removed the directory; a second agent created a fresh lock, took it, and both wrote day files into the same place. Fixed in ae61df7. The original store's agent also lived only 76 seconds against a 300 second check interval, so no pass could have run in it either.",
+  "consequence_for_published_numbers": "bench/results/red-rollups.json and bench/results/day-file-atomicity.json were measured through this config with compaction off. They stay comparable with runs made now, because the switch changes neither the event count nor the block count on this corpus. Both files carry a note saying so."
+}

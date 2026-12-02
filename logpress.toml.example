@@ -1,0 +1,849 @@
+# logpress configuration.
+#
+# Copy to ./logpress.toml or /etc/logpress/logpress.toml, or point at it with
+# `logpress --config <path>`. Every key below is shown at its built-in default,
+# so a file with everything commented out behaves exactly like no file at all.
+#
+# Discovery order, first hit wins:
+#
+#   1. --config <path>            (must exist; a missing file is an error)
+#   2. ./logpress.toml
+#   3. /etc/logpress/logpress.toml
+#   4. no file: all defaults
+#
+# Precedence for a single setting, highest first:
+#
+#   1. a command-line flag         --data, --log-level, --socket, --listen
+#   2. an environment variable     LOGPRESS_*, noted per key below
+#   3. this file
+#   4. the built-in default
+#
+# Environment variables outrank this file on purpose: they were the only way to
+# tune the agent before this file existed, so an existing unit file keeps
+# winning over a logpress.toml someone later drops next to the binary.
+#
+# Unknown keys and unknown sections are errors, not warnings. A typo that
+# silently left a setting at its default is the failure this file exists to
+# prevent.
+#
+# Full reference, including the measurements behind the experimental section:
+# docs/CONFIGURATION.md
+
+# ---------------------------------------------------------------------------
+# [profile] -- a named starting point for the latency/compression tradeoff.
+#
+# A profile is a BASE LAYER: it is applied underneath this file's own keys, so
+# a profile plus one explicit setting uses the profile for everything else.
+# Environment variables and flags still beat both.
+#
+#   logpress profile              list them
+#   logpress profile realtime     show exactly what one sets
+#
+# Why this exists: a log line is not queryable until its block seals, so
+# freshness and compression are the same dial. What it costs is entirely
+# rate-dependent, and measured -- bytes/event on real Spark logs, from
+# bench/results/realtime-profiles.json:
+#
+#     events/sec   5s blocks   1s blocks
+#            100        7.54       11.29
+#          1,000        2.43        4.70
+#         10,000        1.69        2.07
+#         50,000        1.57        1.69
+#       262,144+        1.57        1.57
+#
+# Above ~262,144 events/sec the block fills on the count trigger inside a
+# second and this choice stops mattering. Below ~10,000 it matters a lot.
+#
+#   max-compression   60s blocks. For quiet services, which the default
+#                     actually serves badly: at 100 events/sec a 5s block
+#                     stores 7.54 bytes/event against an achievable 1.57.
+#   balanced          the default, 5s.
+#   realtime          1s. Costs 3-8% above 50,000 events/sec, 32% at 10,000.
+#   max-realtime      200ms, at 20x the fsync rate. Only for a busy service.
+#
+# [profile]
+# name = "balanced"
+
+
+
+[server]
+
+# Where the server accepts connections. One agent per host serves every process
+# on it, so this does not vary by service.
+#
+# A bare path is a Unix socket, which is what it has always meant. The scheme
+# forms `unix:/path` and `tcp:host:port` are also accepted, and `tcp:` is what a
+# collector normally wants -- it receives from other machines. A forwarder must
+# authenticate before a collector accepts a block, so a `tcp:` listener is not
+# open to anyone who can reach it -- but it is unencrypted, and nothing proves
+# the collector to the sender. The agent logs a warning at startup when it binds
+# one. See SECURITY.md and docs/TOPOLOGY.md.
+# Flag: --socket (on `logpress run`), --listen (on `logpress collector`)
+# Env: LOGPRESS_SOCKET, LOGPRESS_COLLECTOR_LISTEN
+socket = "/tmp/logpress.sock"
+
+# Directory holding meta.db and the per-day block files. Retention is deleting
+# a day file, so this wants to be on a filesystem you can grow.
+#
+# Held under an exclusive lock for as long as a writer is open: two writers on
+# one directory corrupt it, and the second to start fails with a clear error
+# rather than racing.
+# Flag: --data   Env: LOGPRESS_DATA
+data_dir = "./logpress-data"
+
+# `logpress collector` substitutes its own defaults for these two, so a
+# collector and an agent can share a host without colliding on that lock:
+#
+#   socket    /tmp/logpress-collector.sock
+#   data_dir  ./logpress-collector-data
+#
+# Substituted only where no layer said anything. Anything this file, the
+# environment or a flag set is left exactly as written -- including the two
+# values written above, which are the agent's defaults spelled out. Writing a
+# setting down is the act that counts, not the value it was given.
+#
+# The substitution belongs to the `collector` subcommand alone: `logpress query`
+# and `logpress stats` do not know they are looking at a collector, so on a host
+# running both they read ./logpress-data and report an empty store rather than an
+# error. Pass --data, or set data_dir here and stop guessing.
+
+# Also accept OTLP/HTTP logs here. Unset -- the default -- does not listen at
+# all.
+#
+# This is the way in that needs nothing on the sending side to know what
+# logpress is: an OpenTelemetry SDK or collector already speaks it, and
+# tcp:0.0.0.0:4318 is OTLP's own HTTP port. `unix:/path` is accepted too, for a
+# collector on the same host.
+#
+# Off by default because it is a network listener and there is no
+# authentication in front of it -- see SECURITY.md. Turning it on is a decision
+# about who can reach the host, not a convenience.
+# Flag: --otlp-listen (on `logpress run` and `logpress collector`)
+# Env: LOGPRESS_OTLP_LISTEN -- an empty value turns it off again, so a container
+# can drop an inherited endpoint without a second config file.
+# otlp_listen = "tcp:0.0.0.0:4318"
+
+# Also accept OTLP/gRPC logs here. Unset -- the default -- does not listen at
+# all. tcp:0.0.0.0:4317 is OTLP's own gRPC port.
+#
+# A separate key rather than a scheme on the one above, because gRPC is HTTP/2
+# and OTLP/HTTP is HTTP/1.1: one socket cannot serve both without sniffing the
+# protocol, and OTLP's own convention is already two ports. Set both to accept
+# both.
+# Flag: --otlp-grpc-listen   Env: LOGPRESS_OTLP_GRPC_LISTEN
+# otlp_grpc_listen = "tcp:0.0.0.0:4317"
+
+# Serve /healthz, /readyz and /metrics for THIS agent here. Unset -- the
+# default -- does not listen at all.
+#
+# This is the only thing that can tell you whether the writer is still turning.
+# It is a different question from the /healthz on `logpress query-server`: that
+# is a separate process which opens the store read-only, so it stays green over
+# a writer that has been dead for a day. The probe answers out of this
+# process's own memory and one statvfs, so it keeps answering under exactly the
+# conditions it exists to report -- a wedged writer, an exhausted connection
+# budget, a full disk.
+#
+#   /healthz   the writer has not answered for 30s. A restart fixes this.
+#   /readyz    the writer is behind its queue, or the store is refusing
+#              writes. Stop sending records here; it recovers on its own.
+#   /metrics   Prometheus exposition: writer progress, queue latency, free
+#              space on data_dir, and whether the store is stalled.
+#
+# 127.0.0.1 rather than 0.0.0.0: there is no authentication in front of it, and
+# a probe wants loopback or the supervisor's own network rather than the
+# address an exporter fleet points at. It is deliberately NOT a route on the
+# OTLP listener -- it must not share an accept loop and a connection budget
+# with the ingest it is watching. In a container, 0.0.0.0 is the only address
+# reachable from outside, which is what deploy/docker/logpress.toml uses.
+#
+# Off by default because opening a port by default is a collision an upgrade
+# discovers on somebody's host -- and this is one that would take down the
+# agent it was added to watch.
+# Flag: --probe-listen (on `logpress run` and `logpress collector`)
+# Env: LOGPRESS_PROBE_LISTEN -- an empty value turns it off again.
+# probe_listen = "tcp:127.0.0.1:9110"
+
+
+[storage]
+
+# Events per block: the main trade between disk size and query speed.
+#
+# A block is the unit a query opens. A query that needs only a few rows -- the
+# newest lines, an error filter, a rare word -- decodes whole blocks, so smaller
+# blocks answer it sooner. Larger blocks compress better and cost less for a
+# query that reads every block. On the 3M-line Spark corpus, 65,536 stores 4%
+# more bytes and answers a paged search 3.3x faster; 131,072 stores 1% more and
+# answers it 1.9x faster (docs/DEFERRED.md, "The `storage.block_events`
+# sweep"). An open block holds about 200 bytes an event in memory, so 262,144
+# is about 50 MB per open block. `logpress advise <logfile>` measures the
+# stored size of each value on a sample of your own logs.
+# Env: LOGPRESS_BLOCK_EVENTS
+block_events = 262144
+
+# zstd level every column is compressed at, 1..=22.
+#
+# Past 7, compression time grows much faster than the ratio. `logpress advise
+# <logfile>` sweeps both this and block_events end to end on a sample of your
+# own logs and prints what each would actually save.
+# Env: LOGPRESS_ZSTD_LEVEL
+zstd_level = 7
+
+# Seal a partial block after this long even if it is not full, so a quiet
+# service becomes queryable instead of sitting in memory until its 262,144th
+# event. This is the ceiling on how stale a query can be; it is not a
+# durability setting (the WAL covers that, on ingest.fsync_interval_ms).
+# Env: LOGPRESS_BLOCK_MAX_AGE_MS
+block_max_age_ms = 5000
+
+# Entries per stored chunk of the database-wide string dictionary. Chunk
+# boundaries are recorded per row, so changing this is safe on an existing
+# store: old chunks stay readable. Larger chunks compress better and rewrite
+# more on each append.
+global_dict_chunk = 8192
+
+# PRAGMA synchronous, for meta.db and every day file: off, normal, full, extra.
+#
+# The databases run in WAL mode, where "normal" means a commit does not fsync;
+# a power loss can lose recent commits but cannot corrupt the file. logpress
+# does not depend on that fsync for durability — the ingest WAL does, and it is
+# flushed on ingest.fsync_interval_ms — which is why normal is the default.
+# Raise to "full" if you would rather pay per commit than replay.
+sqlite_synchronous = "normal"
+
+# PRAGMA cache_size. Positive is a page count, negative is KiB — SQLite's own
+# convention. Unset leaves SQLite's default (-2000, i.e. 2 MB) alone. Worth
+# raising on a query-heavy host: -262144 gives each connection 256 MB.
+# sqlite_cache_size = -262144
+
+# PRAGMA mmap_size, in bytes. Unset leaves SQLite's default alone. Mapping day
+# files instead of read()ing them saves a copy per page on the read path.
+# sqlite_mmap_size = 268435456
+
+# Per-block filters that let --contains skip a block holding no line with the
+# word searched for, instead of decoding it. When on, they take disk space and
+# building them takes ingest time. Applies to blocks written or reindexed after
+# it is set.
+# Env: LOGPRESS_CONTAINS_FILTER
+contains_filter = false
+
+
+[ingest]
+
+# Threads a block's columns are compressed on when the block is sealed. 0 --
+# the default -- means one per available core, resolved at startup, so there is
+# no number here that would be wrong on the next machine.
+#
+# Its own number rather than a share of query.threads: that one is the budget
+# the read path takes FROM the write path, so a single setting for both would
+# mean tuning the reader silently retuned the writer.
+#
+# Only the compression is spread. Which encoding each column gets is decided
+# sequentially first, so the bytes a block stores are identical at every thread
+# count -- bench/ingest-parallel/digest.py checks exactly that. The whole
+# setting is worth 1-2% of a Spark ingest and 0.3% of a Thunderbird one
+# (bench/results/ingest-parallel.json), so it is a knob for a measured problem
+# rather than a default worth changing.
+# Flag: --threads (on `logpress ingest-file`, for one run)
+threads = 0
+
+# How often the writer fsyncs the ingest WAL and sends the ACKs that follow.
+#
+# This is the group-commit interval, and the most operationally significant
+# setting here: it is the floor on end-to-end ACK latency, and inversely it is
+# how large a batch each fsync amortises. Lower it for latency-sensitive
+# producers and pay in fsyncs per second; raise it on a busy host to spend
+# fewer. Data is not acknowledged until it is durable either way, so this
+# trades latency against IOPS, never durability against either.
+fsync_interval_ms = 100
+
+# Minimum length for a value to be considered for the database-wide dictionary.
+# Short values are cheap inline and a dictionary reference costs about three
+# bytes, so below this a global entry cannot pay for itself.
+promote_min_len = 12
+
+# Cap on each of the two sighting sets used to spot values recurring across
+# blocks, so a stream of unique values cannot grow them without limit. Roughly
+# 8 bytes per entry, twice: the default is a ~64 MB ceiling.
+promote_max_seen = 4000000
+
+# Bytes of un-applied frames that may be queued for the writer thread before the
+# connections feeding it are made to wait. This is the agent's only
+# backpressure: full means the reader stops reading, the socket buffer fills,
+# and the pressure reaches the client, which is the only place it can be handled
+# because the SDK's ring drops oldest by design.
+#
+# In bytes rather than messages on purpose. Frames run to 16 MiB, so a
+# 512-message queue would admit 7.5 GB. The minimum accepted is one whole frame
+# (16 MiB); below that a maximum-size frame would wait forever for permits that
+# can never all be free at once, which is a deadlock rather than backpressure.
+max_queued_bytes = 67108864
+
+# Connections the ingest listener holds open at once. One past this is accepted
+# and closed straight away, with a line in the log naming this key.
+#
+# A different bound from max_queued_bytes above, which limits the frames a
+# connection has in flight. This limits the connections themselves, which cost
+# memory before they have sent anything at all: a 64 KiB read buffer each, plus
+# an entry in the writer's map.
+#
+# The default is a division rather than a preference. 64 MiB is what
+# max_queued_bytes above already declares the network path may hold, and 64 MiB
+# / 64 KiB is 1024 -- the buffers a listener holds should not outweigh the queue
+# they feed. Lower it alongside max_queued_bytes on a small host; raise it if
+# you have thousands of quiet SDK clients and the memory for them.
+#
+# Refused rather than left in the kernel's backlog on purpose: a client sitting
+# on a socket it believes is connected learns nothing until it gives up, where
+# a close reaches it at once and an SDK reconnects with its backoff.
+max_connections = 1024
+
+# Use a producer's own {OriginalFormat} message template, when it sends one,
+# instead of mining the body. OTel .NET and Microsoft.Extensions.Logging do, and
+# with IncludeFormattedMessage false -- their default -- the rendered string is
+# not even transmitted, so without this a reader sees the raw
+# `User {UserId} logged in`.
+#
+# Worth 1.25x on stored bytes and a few percent on throughput, measured on an
+# identical payload with the setting flipped
+# (bench/results/otlp-template-fast-path.json). What it removes is the regex
+# mask and the Drain tree, not the protobuf decode, which is why it is not the
+# 8.4x the SDK path gets.
+#
+# Set it false if a producer's template convention ever disagrees with what the
+# receiver expects. It should not -- a record only takes the fast path when
+# re-rendering the template reproduces the transmitted body byte for byte, and a
+# mismatch falls back to mining -- but the escape hatch costs nothing, and
+# flipping it is also how the benchmark above isolates the two variables.
+# Env: LOGPRESS_OTLP_TEMPLATES
+otlp_templates = true
+
+# Traces whose span ids are being renumbered at once.
+#
+# A span id is eight random bytes, which is the one shape the column encodings
+# cannot compress: not repeated, not sequential. So an arriving span id is
+# replaced by a dense counter within its own trace -- 0, 1, 2 -- which is
+# exactly what the delta and frame-of-reference encodings exist for.
+# bench/results/span-as-events.json measures the difference.
+#
+# This is what that costs in memory: one entry per trace still arriving, each
+# holding one id per span seen, at roughly 16 bytes an id. The default is about
+# 13 MB on an eight-span trace, and a backstop on total ids caps it near 50 MB
+# where it is not. Raise it on a collector taking more than
+# span_id_traces / span_id_ttl_secs new traces a second. Too small is not wrong
+# data, only larger data: a trace that falls out keeps its real ids.
+# Env: LOGPRESS_SPAN_ID_TRACES
+span_id_traces = 65536
+
+# How long a trace may go on arriving and still be numbered consistently. Past
+# it its numbering is dropped and later spans keep their real ids.
+#
+# Thirty seconds covers an OpenTelemetry batch processor's five-second default
+# flush several times over, including the spans a second service exports for the
+# same trace.
+# Env: LOGPRESS_SPAN_ID_TTL_SECS
+span_id_ttl_secs = 30
+
+# Also store the span ids that arrived, alongside the numbers that replaced
+# them. Off by default, because it buys exactly one thing: finding a span by an
+# id minted somewhere else -- an application that printed a raw span id into its
+# own log text, and someone who later wants that exact span.
+#
+# Nothing else needs it. The waterfall, the parent links, grouping and
+# fingerprinting all work off the trace id and the number, a log line names its
+# span by number because the receiver renumbers both at the same boundary, and
+# an OTLP export derives a valid, stable span id from those two rather than
+# reading a stored one.
+#
+# It is not free. bench/results/span-as-events.json measures a span at 10.2
+# block bytes with this off and 25.2 with it on -- so the flag costs half again
+# as much as everything else about a span put together. On the same binary both
+# ways, bench/results/log-span-ids.json finds 30 of 30 crashed requests in
+# 71,083 block bytes off, and the same 30 in 505,975 on.
+# Env: LOGPRESS_SPAN_IDS_ORIGINAL
+span_ids_original = false
+
+
+# [capture]
+#
+# THE ONLY SECTION THAT DELETES DATA. Left commented out on purpose: a line
+# dropped here is never written to the write-ahead log and never reaches a
+# block, and no later setting brings it back.
+#
+# Read the `[capture]` section of docs/CONFIGURATION.md before uncommenting
+# this. The short version of what it costs: keeping only errors means a request
+# that succeeded and did the wrong thing leaves nothing behind. The
+# slow-but-no-error case does not log at ERROR, and after a severity filter it
+# is not in the store to find.
+#
+# What it saves, on bench/corpus30 at "warn": 74.2% of the lines and a 2.93x
+# reduction in stored bytes (bench/results/capture-filter.json). That is a fact
+# about that corpus's severity mix, not about yours. Run without it for a day
+# and read your own mix out of the store.
+
+# Drop lines below this severity. Unset -- the default -- keeps every line.
+# A level name (trace, debug, info, warn, error, fatal) or an OTLP severity
+# number 1..=24, so 14 is WARN2 and drops plain WARN while keeping the rest.
+#
+# A line whose severity is outside 1..=24 is never dropped, whatever this says.
+# A producer that leaves the field at zero is not telling you its lines do not
+# matter.
+# min_severity = "warn"
+
+# Keep the first line of each message shape whatever its severity, so a shape
+# that only ever logs below the minimum is still in the store once and still in
+# the template registry. A floor under min_severity, not a filter of its own:
+# setting it without one is a startup error.
+#
+# Measured expensive, not free. On bench/corpus30 it recovered 95% of the
+# template registry and cost 85% more stored bytes and three quarters of the
+# filter's speed advantage, because every malformed line is a shape of its own
+# and gets rescued and stored raw. Usually the better trade is one unfiltered
+# day, which answers the same question once.
+# keep_new_templates = false
+
+# When a line at or above this severity survives the minimum and carries a trace
+# id, keep the other lines of the same trace as well. Unset -- the default --
+# keeps nothing extra. Same spellings as min_severity.
+#
+# This is the opposite of a saving: it puts lines back that min_severity would
+# have deleted, so an incident shows what the request did before it failed
+# rather than only the moment it did. It is worth exactly as much as your
+# fleet's trace coverage, which `logpress stats` reports and nothing else here
+# can guess.
+#
+# Must be at or above min_severity, and setting it without one is a startup
+# error: a trigger line the minimum would itself delete could never fire.
+# Env: LOGPRESS_CAPTURE_TRACE_CONTEXT -- empty turns it off, like the minimum.
+# trace_context = "error"
+
+# Requests that get their context back, per error message shape, per block.
+#
+# The storm governor. When every request is failing, restoring every request's
+# context would put back everything the filter removed, exactly when the machine
+# is least able to afford it. The bound is per shape rather than global so a
+# storm cannot starve the one error that is new: whatever else is happening,
+# each distinct error shape keeps this many whole requests.
+#
+# Sized against a measurement, and the first guess was 8 and wrong. A filtered
+# store fills a block slowly -- most of the lines are gone -- so a block seals on
+# storage.block_max_age_ms and the window is five seconds. At 8 that is 1.6 whole
+# requests a second per shape, which turned down 514 of 530 failures at a 1%
+# error rate. At 64 a healthy service gets essentially all of its failures whole,
+# and a storm of every request failing still holds the store to 1.003x what the
+# filter alone produced, against 1.836x with no governor at all
+# (bench/results/trace-capture.json).
+# Env: LOGPRESS_CAPTURE_TRACE_CONTEXT_REQUESTS
+# trace_context_requests = 64
+
+# Lines held at once while their requests are still undecided. Memory, and the
+# reach backwards in time: a line can only be put back if it is still being held
+# when its request fails, so this is how far into a request's past the feature
+# can see.
+#
+# Roughly 200 bytes a line on the writer thread, so about 13 MB at the default
+# -- a second of a busy service, and far more than one request's lifetime, which
+# is the span that has to be covered for this to do anything at all. Raise it for
+# slow requests or a high line rate.
+# Env: LOGPRESS_CAPTURE_TRACE_CONTEXT_HOLD_LINES
+# trace_context_hold_lines = 65536
+
+
+[mining]
+
+# Drain parse-tree tuning (He et al., ICWS 2017). The defaults are the paper's
+# apart from min_matches, which is measured and explained below, and they are
+# what every measurement in bench/results was taken at. Changing these changes
+# which lines become which templates, so a change applies to newly mined lines
+# only: templates already persisted keep their ids and their text, and blocks
+# written earlier keep decoding.
+
+# Total tree depth, counting root and leaf. Must be at least 3. depth = 4 means
+# one token-keyed layer, which is the paper's figure and its reference
+# implementation. Deeper discriminates on more leading tokens: fewer lines per
+# cluster, more templates, more precise variables.
+depth = 4
+
+# Minimum token similarity for a line to join an existing cluster, in (0, 1].
+# Higher splits more: closer templates, more of them.
+sim_threshold = 0.5
+
+# Maximum distinct children per internal node. Beyond this, new tokens are
+# funnelled into that node's wildcard child instead of branching further. This
+# is what bounds the tree on logs with an unbounded first token.
+max_children = 100
+
+# A cluster whose template has fewer stable (non-wildcard) tokens than this is
+# not a template at all — it becomes an overflow sink and its lines are stored
+# as text. Raising it is the safe direction; setting it above the token count
+# of every line turns mining off entirely.
+min_stable_tokens = 3
+
+# Lines with more tokens than this skip the tree and go straight to overflow.
+# A bound on the per-line parsing cost, so one pathological line cannot make
+# ingest quadratic.
+max_tokens = 512
+
+# How many lines a message shape must recur before it becomes a template. Must
+# be at least 1, and 1 is the paper's behaviour: every new shape is a template.
+#
+# The default is 2 because a cluster that has matched one line describes one
+# line, and calling that a template fills the table with rows nothing cites
+# again -- and makes "a shape nobody has seen before" mean "a line arrived".
+# Measured in bench/results/template-splitting.json: 2 gives 3.79x fewer
+# templates on the corpus30 benchmark, and every real Loghub corpus stores the
+# same or fewer bytes -- Hadoop 3.4% fewer, Thunderbird 2.6%.
+#
+# One thing to know if you raise sim_threshold at the same time: a masked
+# position scores as a non-match, so above roughly 0.9 a short line whose tokens
+# mostly mask stops matching even itself. No shape recurs and nothing is mined
+# at all.
+min_matches = 2
+
+
+[query]
+
+# Threads used to decode blocks. 0 means one per available core.
+#
+# Decoding is about 96% of a query and blocks are independent, so this is the
+# read path's main lever. Set it explicitly to keep queries from taking the
+# whole machine on a host that is also ingesting.
+threads = 0
+
+# Where the query API listens: unix:/path.sock or tcp:host:port.
+#
+# A socket file by default, so nothing is reachable off the host until you ask
+# for it. See docs/QUERY-API.md for what it serves.
+listen = "unix:/tmp/logpress-query.sock"
+
+# File holding the bearer token every query request must present as
+# `Authorization: Bearer <token>`. Surrounding whitespace is trimmed.
+#
+# A file rather than a value here, so the credential is not in a config file
+# anyone commits and not on a command line `ps` will show.
+#
+# Mint one rather than inventing it:
+#
+#     logpress auth token /etc/logpress/query.token
+#
+# 256 bits from the OS, written mode 0600, and refused rather than overwritten
+# if the file already exists. With no path it writes to this key. A token you
+# wrote yourself still works; what the command buys is that its strength is no
+# longer whatever you thought of. Repeated wrong tokens from one address are
+# then slowed on a doubling delay capped at 8s and cleared by one success --
+# docs/QUERY-API.md has the schedule.
+#
+# GET /healthz is the one route this does not cover, so a liveness probe needs
+# no header. /readyz and /metrics still do.
+#
+# Binding `listen` to a tcp: address WITHOUT this is refused at startup: a
+# query returns every stored log line. There is no TLS -- put the API behind a
+# reverse proxy that terminates it.
+# auth_token_file = "/etc/logpress/query.token"
+
+# Queries allowed to run at once. Each uses `threads` cores while it runs.
+max_concurrent = 4
+
+# Connections the query API holds open at once. One past this gets a 503 with
+# Retry-After and is closed.
+#
+# Not the same bound as max_concurrent above, and the difference is why it
+# exists: that one counts queries that are RUNNING, and a request reaches it
+# only after its head has been read and its token checked. A caller that
+# connects and sends nothing never gets that far, and nothing used to limit how
+# many of those there could be.
+#
+# 819 is a division: a connection here holds at most 16 KiB of request head plus
+# a 64 KiB body, and 64 MiB / 80 KiB is 819. The odd number is the evidence that
+# it was derived rather than chosen.
+max_connections = 819
+
+# Refuse a query whose time range covers more blocks than this, with a 422
+# naming the limit. 0 removes the bound.
+#
+# Streaming means a large `limit` costs no memory, but it still costs the whole
+# scan, and over a socket that is somebody else's CPU and disk.
+max_blocks_scanned = 4096
+
+# Keep each sealed block's answer to a question, so the next asking of it reads
+# no block.
+#
+# Env: LOGPRESS_QUERY_CACHE -- the only [query] key with one, because it is also
+# the escape hatch that runs a single query cold without editing this file. It
+# beats this file in both directions: 0 for a cold run, 1 for a warm one over a
+# file that has the cache off.
+#
+# On, because the shape it serves is the shape a store spends its life
+# answering: a dashboard or an alert rule re-asking one question on a timer over
+# a window that is almost all immutable. What is cached is one block's
+# contribution to one question, not a whole query's answer, so a window that has
+# moved still hits on every block the two askings share.
+#
+# A sealed block never changes and its identity is in the key, so a hit is
+# provably the same answer a rescan would give rather than a fresh-enough one --
+# there is no invalidation to get wrong. On the thirty-day corpus in bench/data,
+# repeat latency falls from 211 ms to 1.1 ms for a substring page and from
+# 1,681 ms to 8.3 ms for a filtered hourly histogram
+# (bench/results/query-cache.json).
+result_cache = true
+
+# Bytes the cache may occupy under <data_dir>/query-cache/. A ceiling enforced
+# by eviction, not by refusing to store: the least-recently-used entries go when
+# a write takes the total past it. 0 turns the cache off, which is what
+# result_cache = false does, and is here so a size of nothing cannot mean an
+# unbounded cache.
+#
+# 256 MiB is small next to what a store of any size holds -- the thirty-day
+# corpus is 415 MB of blocks -- and large next to what it caches, because an
+# entry is a page of rendered text or a handful of counts rather than a block.
+# Separate from retention.max_disk_bytes, which bounds stored data; the two add
+# up, and `logpress stats` reports them apart.
+result_cache_max_bytes = 268435456
+
+# The one web origin a browser may read the query API from, sent verbatim as
+# `Access-Control-Allow-Origin`. "*" means any origin.
+#
+# Unset, which is the default, sends no CORS headers at all and a browser
+# refuses the preflight -- which is the right answer until someone decides
+# otherwise, because a query returns every stored log line and the documented
+# deployment is behind a reverse proxy that may be supplying the Authorization
+# header itself. With a wildcard origin in that deployment, any page the
+# operator visits can read the whole corpus out of their browser.
+#
+# One origin, not a list: a deployment serving two of them already has the
+# reverse proxy the TLS story requires, and that is where the list belongs.
+# curl and the SDK do not send an Origin and are unaffected either way.
+# cors_allow_origin = "https://logs.example.com"
+
+
+[logging]
+
+# The agent's own diagnostics, not the telemetry it stores. A `tracing`
+# env-filter directive: a bare level like "info", or something targeted like
+# "logpress_agent::ingest=debug,warn".
+# Flag: --log-level   Env: LOGPRESS_LOG
+level = "info"
+
+# How each of those lines is written. "text" is the human-readable line this
+# has always printed, and stays the default: a person watching a terminal
+# should see what they saw before. "json" writes one object per line —
+# {"ts":…,"level":…,"target":…,"msg":…} — so a collector can index the time,
+# the severity and the emitting module instead of matching a regex on prose.
+#
+# What json does NOT do, because it is worth knowing before you rely on it:
+# every log line in this agent is one formatted sentence, so the numbers an
+# alert would want (records dropped, connections refused) are inside "msg" as
+# text and not fields of their own. Alerting on "any WARN from
+# logpress_agent::net::forward" works today; alerting on "more than 500
+# dropped" does not.
+# Flag: --log-format   Env: LOGPRESS_LOG_FORMAT
+format = "text"
+
+
+[experimental]
+
+# Everything here is off, and everything here has been measured. These are not
+# knobs waiting to be turned on: each one was implemented, benchmarked against
+# real corpora, and kept only so the result can be reproduced and so a corpus
+# unlike the ones already measured can be tried. The numbers are in
+# docs/CONFIGURATION.md.
+
+# Compress candidate encodings before choosing between them, for columns whose
+# smallest candidate is at least this many bytes. Unset compares uncompressed,
+# which is a biased proxy — but measuring is *worse*, because the block
+# dictionary is shared and each locally optimal choice cascades into the next
+# column. Measured totals, stored bytes: OpenStack 2,871,296 off vs 2,973,696
+# at 64 KiB; Hadoop 1,028,096 off vs 1,007,616 at 64 KiB. No threshold wins on
+# both, and Hadoop is not monotonic in the threshold.
+# Env: LOGPRESS_MEASURE_ABOVE
+# measure_above_bytes = 65536
+
+# How many candidates to compress when the above is on. Unset means all of
+# them, which is the point: uncompressed size ranks the real winner low. On one
+# Hadoop column frame-of-reference is the smallest uncompressed and stores
+# 5,724 bytes, where front coding stores 334.
+# Env: LOGPRESS_MEASURE_TOP_K
+# measure_top_k = 4
+
+# Charge the dictionary candidate for its new entries at compressed rather than
+# raw size. More accurate in isolation, and it feeds the same cascade: Hadoop
+# 1,028,096 -> 987,136, OpenStack 2,871,296 -> 2,940,928. No single setting is
+# right for both corpora.
+# Env: LOGPRESS_DICT_COMPRESSED_COST
+# dict_cost_compressed = false
+
+# Freeze block-dictionary membership after the block-wide pre-intern pass, so
+# no column can add entries while being encoded. This removes the cascade
+# above, and it is net negative on four corpora out of five: HDFS 72,204,288 ->
+# 100,343,808, Thunderbird 72,159,232 -> 83,288,064, OpenStack 2,867,200 ->
+# 3,117,056, Hadoop 1,024,000 -> 1,101,824, Spark 24,629,248 -> 24,170,496.
+# The prerequisite is a better membership rule, not freezing.
+# Env: LOGPRESS_FREEZE_DICT
+# freeze_dict = false
+
+# Collect column samples and train per-role zstd dictionaries. Costs a full
+# extra copy of every block while sampling. Column-level estimates said +0.41%;
+# the real end-to-end answer was -0.8%, which is the reason it is retained and
+# the reason it is off.
+# Env: LOGPRESS_TRAIN_ZDICTS
+# train_zdicts = false
+
+# ---------------------------------------------------------------------------
+# [retention] -- when old data is deleted. Both limits apply, whichever is hit
+# first, oldest day first. The day being written is never removed.
+#
+# Expiry is by whole day file (rm logs-20260818.db), which is why the store is
+# split one SQLite file per UTC day. Note that meta.db -- templates, attribute
+# keys, the global dictionary -- is append-only and is never pruned.
+#
+# max_disk_bytes is the one that actually protects a disk, and it is off by
+# default: a default byte limit would delete data on a schedule nobody chose.
+
+[retention]
+max_age_days = 30          # 0 disables the age limit
+# Env: LOGPRESS_RETENTION_MAX_AGE_DAYS
+# max_disk_bytes = 53687091200   # 50 GiB
+check_interval_secs = 300
+
+# Delete the minute alert counters older than this many days. 0 keeps them
+# forever. A year: long enough for the year-on-year comparison a rollup exists
+# to make possible, short enough that an unattended store still stops growing.
+#
+# Longer than max_age_days on purpose. The counters exist to outlive the raw
+# they summarise, which is why they live in meta.db rather than in a day file
+# retention unlinks whole -- so a value below max_age_days is refused at startup,
+# naming both keys. A rollup that expires before its raw does is worse than no
+# rollup: the blocks are still there, and a query silently reads the ones the
+# rollup was built to avoid.
+rollup_max_age_days = 365
+
+# One trap worth knowing about before you point an agent at a store built with
+# `logpress ingest-file`: that command stamps events from a fixed synthetic base
+# (1700000000000000000 ns, i.e. 2023-11-14T22:13:20Z) incrementing 1ms per
+# record, rather than parsing timestamps out of the lines. It is deliberate --
+# ingesting the same corpus twice then produces identical bytes, which is what
+# makes the numbers in docs/BENCHMARKS.md reproducible -- but it means every such
+# store is already years older than the 30-day default, so an agent opened over
+# that directory deletes the whole thing at its first retention check. Set
+# `max_age_days = 0` on a benchmark store, or set
+# LOGPRESS_RETENTION_MAX_AGE_DAYS=0 where there is no config file to edit.
+
+
+# ---------------------------------------------------------------------------
+# [compaction] -- merging small blocks back into full ones.
+#
+# A block that seals on its age trigger rather than its count pays the same
+# fixed cost as a full one -- header, column directory, block dictionary, and a
+# zstd frame per column -- spread over a fraction of the events. That is the
+# price of freshness, and it is why `realtime` costs 32% at 10,000 events/sec.
+# Compaction takes it back afterwards, when nobody is waiting: it decodes a
+# bounded set of small blocks and re-seals them as one, atomically per pass.
+#
+# It is deliberately unhurried. A pass runs on the writer thread, so its cost is
+# ingest latency, and a timer that fires again in five minutes is a better place
+# to do more work than a loop that holds the thread now.
+
+[compaction]
+
+# On by default. The cost is bounded and the alternative is that a low-latency
+# profile quietly stores several times what it needs to.
+# Env: LOGPRESS_COMPACTION_ENABLED
+enabled = true
+
+# Blocks below this many events are candidates. Unset means an eighth of
+# storage.block_events, resolved at startup -- anything larger and a merged
+# block would immediately be a candidate itself, which is how a compactor ends
+# up rewriting the same data forever. Resolved from block_events rather than
+# fixed, so lowering the block size does not silently make every block a
+# candidate.
+# Env: LOGPRESS_COMPACTION_MIN_BLOCK_EVENTS
+# min_block_events = 32768
+
+# Candidates merged in one pass. A pass decodes all of them into memory at once,
+# so this bounds the transient cost. Must be at least 2: merging one block with
+# nothing is not compaction.
+# Env: LOGPRESS_COMPACTION_MAX_BLOCKS_PER_PASS
+max_blocks_per_pass = 16
+
+# How often a pass is considered. Each pass takes at most one day file and does
+# at most one merge.
+# Env: LOGPRESS_COMPACTION_CHECK_INTERVAL_SECS
+check_interval_secs = 300
+
+
+# ---------------------------------------------------------------------------
+# [forward] -- send sealed blocks to another logpress instance.
+#
+# Off unless `upstream` is set. Setting it turns this agent into a forwarder:
+# it keeps storing everything locally exactly as before, and a sealed block is
+# additionally offered to the upstream. Forwarding is a second consumer of the
+# same sealed blocks, never a replacement for storing them.
+#
+# It is best-effort by construction, and that is the point. The block is durable
+# here before it is offered, the send queue drops the oldest rather than waiting,
+# and a collector that is down, slow or refusing has no effect on the SDK clients
+# connected to this agent. Read docs/CONFIGURATION.md before relying on the
+# upstream as a complete copy: dropped, skipped and in-flight-at-disconnect
+# blocks are not re-sent.
+#
+# The receiving side is `logpress collector`, which is the same server with its
+# own defaults, normally bound to TCP:
+#
+#   logpress collector --listen tcp:0.0.0.0:4317
+#
+# There is no environment variable for any of these; forwarding is file-only.
+
+[forward]
+
+# `tcp:host:port` or `unix:/path`. Unset disables forwarding entirely, which is
+# the default and the standalone agent's code path.
+# upstream = "tcp:collector.internal:4317"
+
+# The credential this agent forwards under. Both are required whenever
+# `upstream` is set, and the agent refuses to start without them: from protocol
+# version 5 a collector authenticates every forwarder, so an agent with no
+# credential would connect and be turned away.
+#
+# Mint them on the COLLECTOR, not here:
+#
+#   logpress auth add --label "web tier, eu-west-1"
+#
+# It prints a sender id and a secret, once. The id is public -- it travels in
+# the handshake in the clear and only names which secret to check -- so it lives
+# here. The secret never crosses the wire and never lives in this file: it goes
+# in a file of its own, for the same reason `query.auth_token_file` does, so it
+# cannot land in a commit or in `ps`. `chmod 600` it; the agent does not set its
+# permissions.
+#
+# What the collector stores is a hash from which no proof can be made, so a
+# backup of its meta.db does not hand anyone a working credential. Rotation
+# needs no downtime: add a second credential, move agents onto it, revoke the
+# first.
+# sender_id = "0123456789abcdef"
+# secret_file = "/etc/logpress/forward.secret"
+
+# Blocks sent but not yet acknowledged. The receiver advertises its own limit in
+# its capability frame and the smaller of the two applies. Four default blocks
+# is roughly 5.6 MB and up to a million events in flight, which covers a round
+# trip without letting a stalled receiver accumulate unbounded work here.
+max_inflight_blocks = 4
+
+# Bytes of sealed blocks queued for sending before the oldest are dropped.
+# Bounded in bytes rather than blocks because block size is configurable and a
+# count would bound the wrong thing.
+max_queued_bytes = 67108864
+
+# Reconnect backoff, doubling from the first to the second.
+reconnect_initial_ms = 100
+reconnect_max_ms = 30000
+
+# How long to wait for the upstream's capability frame before giving up on the
+# connection.
+#
+# The case this exists for is a receiver too old to know what a forwarder is.
+# Older builds ignore frame types they do not recognise, so such a receiver
+# accepts the connection, reads the hello, and answers nothing -- and without a
+# deadline the forwarder waits on it forever while its queue silently drops the
+# oldest block. Generous enough that a slow link is not mistaken for an old
+# build.
+handshake_timeout_ms = 10000

@@ -1,0 +1,387 @@
+{
+  "question": "Can a request's shape be rebuilt from stored events, including the request that died before it produced a span?",
+  "answer": "103.2 ms to rebuild one trace out of the 30-day store, decoding 3 of 44 blocks. The tree is exact: 390 of 390 spans placed where the request put them, against 270 for the rule a store with no stored parent would be forced into. Crashed requests: 30 of 30 found with the arriving ids kept, 0 of 30 without. Log lines reach their span 100% of the time with ingest.span_ids_original on and 0% with it off, which costs 12.8082 block bytes a span against a whole row of 2.602. Span numbers do not collide across services in one trace (0 collisions in 60 traces); across an agent restart they collide in 100% of traces, and the rebuild reports every one.",
+  "date": "2026-08-22",
+  "machine": "darwin, arm64",
+  "harness": "bench/waterfall/measure.py",
+  "synthetic": true,
+  "caveat_that_must_appear_beside_any_number_measured_here": "The trace shape here is bench/span-form/measure.py's -- a gateway into two services and two datastores, with sibling spans that overlap on purpose. It was chosen to be awkward for a rebuild, not to be typical of production, so the timings are facts about this generator at this size. The 30-day figures are over the corpus documented in bench/results/corpus30.json and carry that file's caveat as well. What is NOT sensitive to the generator: the tree is compared against the request that was generated, span by span, so 'the tree is right' is a count and not an impression.",
+  "settings": {
+    "agent_config": "bench/waterfall/logpress.toml",
+    "env": {
+      "LOGPRESS_LOG": "warn"
+    }
+  },
+  "corpus": {
+    "traces": 4000,
+    "spans_per_trace": 8,
+    "shape": "gateway -> orders-api -> {postgres, redis, payments -> postgres}",
+    "concurrency": "spans 2, 3 and 4 overlap, so the brackets cross",
+    "log_lines_per_trace": 2,
+    "crash_rate": 0.05,
+    "crashed_requests": "the span the lines were written inside never finished, so it was never exported and only the lines are stored",
+    "seed": 11
+  },
+  "measured": {
+    "one_trace_from_the_30_day_store": {
+      "store": {
+        "path": "bench/data/corpus30-store",
+        "rows": 11351504,
+        "blocks": 44,
+        "stored_bytes": 415336580,
+        "day_files": 30,
+        "rows_with_a_trace_id": 7435935
+      },
+      "traces_measured": 20,
+      "repeat": 3,
+      "median_wall_ms": 103.2,
+      "slowest_wall_ms": 121.3,
+      "median_in_process_ms": 93.8,
+      "median_blocks_decoded": 3,
+      "median_blocks_holding_a_row": 1,
+      "median_blocks_pruned_bloom": 41,
+      "per_trace": [
+        {
+          "trace_id": "0bad5b403c63dcac7567fd8bced1842c",
+          "rows": 7,
+          "log_lines": 7,
+          "spans": 0,
+          "blocks_decoded": 3,
+          "blocks_with_a_row": 1,
+          "blocks_pruned_bloom": 41,
+          "events_scanned": 786432,
+          "mib_decoded": 27.3,
+          "in_process_ms": 95.7,
+          "wall_ms": 107.7
+        },
+        {
+          "trace_id": "a678cf689cbb5fa3de808dec8e6d46c5",
+          "rows": 7,
+          "log_lines": 7,
+          "spans": 0,
+          "blocks_decoded": 3,
+          "blocks_with_a_row": 1,
+          "blocks_pruned_bloom": 41,
+          "events_scanned": 786432,
+          "mib_decoded": 27.3,
+          "in_process_ms": 90.2,
+          "wall_ms": 101.1
+        },
+        {
+          "trace_id": "04fc4b2442129b898a9b8c5372cdbca0",
+          "rows": 6,
+          "log_lines": 6,
+          "spans": 0,
+          "blocks_decoded": 1,
+          "blocks_with_a_row": 1,
+          "blocks_pruned_bloom": 43,
+          "events_scanned": 262144,
+          "mib_decoded": 9.2,
+          "in_process_ms": 70.2,
+          "wall_ms": 75.7
+        },
+        {
+          "trace_id": "e6046471ad0bb3e7a98928b752c007ee",
+          "rows": 7,
+          "log_lines": 7,
+          "spans": 0,
+          "blocks_decoded": 4,
+          "blocks_with_a_row": 1,
+          "blocks_pruned_bloom": 40,
+          "events_scanned": 1048576,
+          "mib_decoded": 36.5,
+          "in_process_ms": 99.2,
+          "wall_ms": 110.6
+        },
+        {
+          "trace_id": "bbc795e3217b35ffaa91d486f208d9d1",
+          "rows": 4,
+          "log_lines": 4,
+          "spans": 0,
+          "blocks_decoded": 4,
+          "blocks_with_a_row": 1,
+          "blocks_pruned_bloom": 40,
+          "events_scanned": 1048576,
+          "mib_decoded": 36.6,
+          "in_process_ms": 126.4,
+          "wall_ms": 121.3
+        },
+        {
+          "trace_id": "183a29248943278b9d1f600b739beeec",
+          "rows": 6,
+          "log_lines": 6,
+          "spans": 0,
+          "blocks_decoded": 3,
+          "blocks_with_a_row": 1,
+          "blocks_pruned_bloom": 41,
+          "events_scanned": 786432,
+          "mib_decoded": 27.2,
+          "in_process_ms": 93.2,
+          "wall_ms": 104.4
+        },
+        {
+          "trace_id": "afa96941779ef4a93b6e54891d4e7eb8",
+          "rows": 6,
+          "log_lines": 6,
+          "spans": 0,
+          "blocks_decoded": 5,
+          "blocks_with_a_row": 1,
+          "blocks_pruned_bloom": 39,
+          "events_scanned": 1127888,
+          "mib_decoded": 39.9,
+          "in_process_ms": 104.4,
+          "wall_ms": 114.0
+        },
+        {
+          "trace_id": "6923b88f331c7be71b5211f627cffd29",
+          "rows": 3,
+          "log_lines": 3,
+          "spans": 0,
+          "blocks_decoded": 2,
+          "blocks_with_a_row": 1,
+          "blocks_pruned_bloom": 42,
+          "events_scanned": 524288,
+          "mib_decoded": 18.6,
+          "in_process_ms": 81.4,
+          "wall_ms": 91.5
+        },
+        {
+          "trace_id": "58f75512e7f2ef79679cebd4b7a5131b",
+          "rows": 4,
+          "log_lines": 4,
+          "spans": 0,
+          "blocks_decoded": 3,
+          "blocks_with_a_row": 1,
+          "blocks_pruned_bloom": 41,
+          "events_scanned": 786432,
+          "mib_decoded": 27.7,
+          "in_process_ms": 91.2,
+          "wall_ms": 98.3
+        },
+        {
+          "trace_id": "3684e0f7fcc3a11212afc26215ffdc33",
+          "rows": 6,
+          "log_lines": 6,
+          "spans": 0,
+          "blocks_decoded": 5,
+          "blocks_with_a_row": 1,
+          "blocks_pruned_bloom": 39,
+          "events_scanned": 1310720,
+          "mib_decoded": 46.2,
+          "in_process_ms": 112.4,
+          "wall_ms": 121.0
+        },
+        {
+          "trace_id": "949dff2bfa3f00b4a5a7d00c22a90809",
+          "rows": 5,
+          "log_lines": 5,
+          "spans": 0,
+          "blocks_decoded": 2,
+          "blocks_with_a_row": 1,
+          "blocks_pruned_bloom": 42,
+          "events_scanned": 524288,
+          "mib_decoded": 18.6,
+          "in_process_ms": 82.6,
+          "wall_ms": 93.1
+        },
+        {
+          "trace_id": "599631cc628d07a4dfcfdd18433fc8bb",
+          "rows": 7,
+          "log_lines": 7,
+          "spans": 0,
+          "blocks_decoded": 3,
+          "blocks_with_a_row": 1,
+          "blocks_pruned_bloom": 41,
+          "events_scanned": 786432,
+          "mib_decoded": 27.4,
+          "in_process_ms": 90.1,
+          "wall_ms": 98.7
+        },
+        {
+          "trace_id": "a236592f495065a55068a934f7cd91f0",
+          "rows": 7,
+          "log_lines": 7,
+          "spans": 0,
+          "blocks_decoded": 5,
+          "blocks_with_a_row": 1,
+          "blocks_pruned_bloom": 39,
+          "events_scanned": 1310720,
+          "mib_decoded": 45.3,
+          "in_process_ms": 105.5,
+          "wall_ms": 115.2
+        },
+        {
+          "trace_id": "fb3188553129b46386aa09f95cdef4aa",
+          "rows": 8,
+          "log_lines": 8,
+          "spans": 0,
+          "blocks_decoded": 3,
+          "blocks_with_a_row": 1,
+          "blocks_pruned_bloom": 41,
+          "events_scanned": 786432,
+          "mib_decoded": 28.1,
+          "in_process_ms": 97.4,
+          "wall_ms": 105.0
+        },
+        {
+          "trace_id": "575e4295139bc6e63ed45cf6a6803d00",
+          "rows": 7,
+          "log_lines": 7,
+          "spans": 0,
+          "blocks_decoded": 2,
+          "blocks_with_a_row": 1,
+          "blocks_pruned_bloom": 42,
+          "events_scanned": 524288,
+          "mib_decoded": 18.4,
+          "in_process_ms": 84.9,
+          "wall_ms": 93.2
+        },
+        {
+          "trace_id": "254e35737910e528348ae694873db2bf",
+          "rows": 5,
+          "log_lines": 5,
+          "spans": 0,
+          "blocks_decoded": 3,
+          "blocks_with_a_row": 1,
+          "blocks_pruned_bloom": 41,
+          "events_scanned": 786432,
+          "mib_decoded": 27.7,
+          "in_process_ms": 94.4,
+          "wall_ms": 102.1
+        },
+        {
+          "trace_id": "2d85ff8a0e61737a202749942bf32017",
+          "rows": 5,
+          "log_lines": 5,
+          "spans": 0,
+          "blocks_decoded": 4,
+          "blocks_with_a_row": 1,
+          "blocks_pruned_bloom": 40,
+          "events_scanned": 1048576,
+          "mib_decoded": 36.8,
+          "in_process_ms": 99.2,
+          "wall_ms": 107.1
+        },
+        {
+          "trace_id": "94721f2c2a27f05412fa77fb89399ca6",
+          "rows": 8,
+          "log_lines": 8,
+          "spans": 0,
+          "blocks_decoded": 1,
+          "blocks_with_a_row": 1,
+          "blocks_pruned_bloom": 43,
+          "events_scanned": 262144,
+          "mib_decoded": 9.2,
+          "in_process_ms": 67.8,
+          "wall_ms": 74.3
+        },
+        {
+          "trace_id": "f86e8fc169054965986c5c5b4dd1bc48",
+          "rows": 4,
+          "log_lines": 4,
+          "spans": 0,
+          "blocks_decoded": 5,
+          "blocks_with_a_row": 1,
+          "blocks_pruned_bloom": 39,
+          "events_scanned": 1310720,
+          "mib_decoded": 45.7,
+          "in_process_ms": 102.7,
+          "wall_ms": 111.8
+        },
+        {
+          "trace_id": "5cc8b9f8a563a2864e656514186a2b70",
+          "rows": 2,
+          "log_lines": 2,
+          "spans": 0,
+          "blocks_decoded": 3,
+          "blocks_with_a_row": 1,
+          "blocks_pruned_bloom": 41,
+          "events_scanned": 786432,
+          "mib_decoded": 27.8,
+          "in_process_ms": 90.8,
+          "wall_ms": 98.2
+        }
+      ]
+    },
+    "renumbered_ids": {
+      "label": "renumbered",
+      "span_ids_original": false,
+      "store": {
+        "rows": 39421,
+        "spans": 31421,
+        "log_lines": 8000,
+        "blocks": 1,
+        "stored_bytes": 102574,
+        "block_bytes_per_row": 2.602
+      },
+      "traces_rebuilt": 60,
+      "median_wall_ms": 7.7,
+      "slowest_wall_ms": 9.0,
+      "tree": {
+        "spans_checked": 390,
+        "placed_by_the_stored_parent": 390,
+        "placed_by_the_clock": 270,
+        "clock_error_rate": 0.3077
+      },
+      "log_lines": {
+        "span_was_stored": {
+          "attached": 0,
+          "not_attached": 60,
+          "rate": 0.0
+        },
+        "span_never_finished": {
+          "lines": 60
+        }
+      },
+      "crashed_requests": {
+        "injected": 30,
+        "found": 0,
+        "healthy_requests_called_crashed": 0
+      },
+      "index_collisions": 0
+    },
+    "original_ids_kept": {
+      "label": "original ids kept",
+      "span_ids_original": true,
+      "store": {
+        "rows": 39421,
+        "spans": 31421,
+        "log_lines": 8000,
+        "blocks": 1,
+        "stored_bytes": 505021,
+        "block_bytes_per_row": 12.811
+      },
+      "traces_rebuilt": 60,
+      "median_wall_ms": 9.4,
+      "slowest_wall_ms": 15.0,
+      "tree": {
+        "spans_checked": 390,
+        "placed_by_the_stored_parent": 390,
+        "placed_by_the_clock": 270,
+        "clock_error_rate": 0.3077
+      },
+      "log_lines": {
+        "span_was_stored": {
+          "attached": 60,
+          "not_attached": 0,
+          "rate": 1.0
+        },
+        "span_never_finished": {
+          "lines": 60
+        }
+      },
+      "crashed_requests": {
+        "injected": 30,
+        "found": 30,
+        "healthy_requests_called_crashed": 0
+      },
+      "index_collisions": 0
+    },
+    "one_trace_across_an_agent_restart": {
+      "traces": 60,
+      "traces_with_a_collision": 60,
+      "share": 1.0
+    },
+    "cost_of_keeping_original_ids_bytes_per_span": 12.8082
+  }
+}

@@ -1,0 +1,138 @@
+{
+ "question": "What do pre-computed minute counters cost on ingest and on disk, and do they answer an alert query without reading a block?",
+ "what_is_not_here": "A per-minute counter per TEMPLATE was built, measured and removed. It cost 6.20M rows and 80,728,064 bytes on this corpus -- 19.4% of the store against 3.7% for the table that shipped -- and it was most of the ingest cost. Nothing cheaper worked: the busiest 10% of templates are 83% of the rows, and a five-minute grain is still 60.5% of them. `block_templates` answers template questions at block granularity instead, which is exact for ranges holding whole blocks and an estimate for shorter ones -- measured median error 43.5% and p90 150.6% on a five-minute window, because compaction merges to storage.block_events and a steady-state block here spans 17.9 hours. bench/alert-rollups/README.md has the method.",
+ "date": "2026-08-21",
+ "machine": "darwin 25.5.0, arm64",
+ "build": "cargo build --release, both sides from HEAD with only this change applied to one (bench/alert-rollups/build-ab.sh)",
+ "binaries": {
+  "base": "3ca6682802e65e9e059e9bdd5d7c7f1ef008b138455657dd9aa503e6868a0508",
+  "new": "e8497e0ca4fa166476ca365769aec2a776f0656861c49a3115ae8daa02e85922"
+ },
+ "caveat_that_must_appear_beside_any_number_measured_here": "Measured on bench/corpus30, which is SYNTHETIC -- see bench/corpus30/README.md. How much a one-minute bucket aggregates is a direct function of event rate, and the rate here is the generator's choice: 400,000 records a day is 4.6 a second, which is the pessimistic end for a rollup. The 'at_10x_the_rate' and 'at_60x_the_rate' figures re-group the same counters at 10 and 60 minutes, which is the population a deployment 10x and 60x busier produces at one-minute grain. The machine was running other work throughout; each side was loaded 3 times, alternating, and the best of each is reported.",
+ "corpus": "bench/data/corpus30",
+ "ingest": {
+  "gate": "agent CPU per event no more than 2% above the base binary",
+  "why_agent_cpu": "The sender is a Python loop over HTTP. It is close enough to the agent's own cost that end-to-end wall time would hide part of a regression, so the agent's own user+sys CPU is the denominator. Wall time is reported beside it.",
+  "base": {
+   "wall_seconds": 74.89,
+   "agent_cpu_seconds": 71.03,
+   "events": 11351504,
+   "agent_ns_per_event": 6257.1,
+   "db_bytes": 434610180,
+   "blocks": 44
+  },
+  "new": {
+   "wall_seconds": 83.36,
+   "agent_cpu_seconds": 75.87,
+   "events": 11351504,
+   "agent_ns_per_event": 6684.0,
+   "db_bytes": 452190212,
+   "blocks": 44
+  },
+  "all_runs": {
+   "base": [
+    {
+     "wall_seconds": 76.33,
+     "agent_cpu_seconds": 72.68,
+     "events": 11351504,
+     "agent_ns_per_event": 6402.6,
+     "db_bytes": 434610180,
+     "blocks": 44
+    },
+    {
+     "wall_seconds": 76.55,
+     "agent_cpu_seconds": 72.19,
+     "events": 11351504,
+     "agent_ns_per_event": 6359.6,
+     "db_bytes": 434610180,
+     "blocks": 44
+    },
+    {
+     "wall_seconds": 74.89,
+     "agent_cpu_seconds": 71.03,
+     "events": 11351504,
+     "agent_ns_per_event": 6257.1,
+     "db_bytes": 434610180,
+     "blocks": 44
+    }
+   ],
+   "new": [
+    {
+     "wall_seconds": 82.85,
+     "agent_cpu_seconds": 77.56,
+     "events": 11351504,
+     "agent_ns_per_event": 6832.5,
+     "db_bytes": 452190212,
+     "blocks": 44
+    },
+    {
+     "wall_seconds": 82.9,
+     "agent_cpu_seconds": 77.31,
+     "events": 11351504,
+     "agent_ns_per_event": 6810.8,
+     "db_bytes": 452190212,
+     "blocks": 44
+    },
+    {
+     "wall_seconds": 83.36,
+     "agent_cpu_seconds": 75.87,
+     "events": 11351504,
+     "agent_ns_per_event": 6684.0,
+     "db_bytes": 452190212,
+     "blocks": 44
+    }
+   ]
+  },
+  "regression_pct": 6.82,
+  "wall_regression_pct": 11.31
+ },
+ "storage": {
+  "method": "Copy meta.db, VACUUM, record the size; copy again, DROP the rollup tables, VACUUM, record the size. The difference is the pages the tables occupy, not an estimate from row counts.",
+  "meta_db_with_rollup_bytes": 27918336,
+  "meta_db_without_rollup_bytes": 12480512,
+  "rollup_bytes": 15437824,
+  "stored_block_bytes": 415336580,
+  "rollup_pct_of_blocks": 3.72,
+  "rows": {
+   "rollup_1m": 1045835,
+   "rollup_progress": 30,
+   "rolled_up_events": 11351504
+  },
+  "bytes_per_row": 14.8
+ },
+ "measured": {
+  "events": 11351504,
+  "rollup_1m_rows": 1045835,
+  "rows_per_event": 0.0921,
+  "at_10x_the_rate": {
+   "rollup_1m_rows": 163493
+  },
+  "at_60x_the_rate": {
+   "rollup_1m_rows": 31191
+  },
+  "alert_query_us": {
+   "p50": 32,
+   "p99": 178,
+   "worst": 381,
+   "n": 200
+  },
+  "alert_matches": 390,
+  "equality": {
+   "windows": 100,
+   "rows_compared": 61620,
+   "scan_ms": 8395
+  },
+  "ingest_cost_ns_per_event": {
+   "decode_walk": 154,
+   "minute_buckets": 26
+  },
+  "services": 10,
+  "buckets_covered": 43200
+ },
+ "a_harness_defect_found_after_this_was_published": {
+  "measured_in": "bench/results/ab-harness-bias.json",
+  "what": "The loads ran base first every round, which gives the second load of every pair the machine's drift between the two. On a pair of binaries that cannot differ it is worth about half a percent, and how much scatter is left afterwards depends on how quiet the machine was.",
+  "what_it_does_to_this_file": "Nothing. The three adjacent pairs are +6.71%, +7.09% and +6.82% -- a 95% half-width of 0.22%, the tightest ingest A/B in the repo. This run happened on a quiet machine and +6.82% is an order of magnitude clear of both the bias and the scatter.",
+  "the_harness_since": "bench/alert-rollups/measure.py now runs four loads to a block, base new new base."
+ }
+}

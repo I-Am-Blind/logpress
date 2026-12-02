@@ -1,0 +1,466 @@
+{
+  "question": "Do four detectors built on the existing counters produce a list a person will read, and does making the baseline's confidence visible change the order?",
+  "answer": "Yes to the first and almost never to the second, and the second is the finding. On 30.7 weeks of real BGL logs the two counter detectors produce a median of 3 findings an hour and 149 in the worst, which the reducer turns into 1 and 10 cards. They read meta.db and open no day file: on a 441 MB store a month of them costs 347.8 ms and 412,699 rollup rows, with 0 block payloads read. Ranking the same findings with and without the confidence flag changes the order in 0.643% of hours overall -- because within one hour the flag is almost always the same for every finding -- but in 31.579% of the 19 hours whose pile actually mixes a young band with a warm one. The flag's real work is in the sentence, not in the sort.",
+  "date": "2026-08-23",
+  "machine": "darwin 25.5.0, arm64",
+  "build": "cargo build --release && cargo build --release --example detect",
+  "binary_sha256": {
+    "example": "57edf2b2a1c6ab551198137595a2c0a7ce00cb1325415202eaec3fd0aa496f24",
+    "logpress": "ab628a63322f4dcdea58747c88873b07998ee1a8882d56bb11979d11007a2bf6"
+  },
+  "harness": "bench/detect/report.py over crates/agent/examples/detect.rs (the detectors on bench/data/BGL.log) and bench/detect/store.py (the shipped `logpress detect` on bench/data/baseline-store, which bench/baseline/load.py builds)",
+  "caveat_that_must_appear_beside_any_number_measured_here": "The two corpora answer two different questions and neither answers the other's. bench/data/BGL.log is 30.7 weeks of a real supercomputer's RAS log and is the only thing in this tree long enough for warm-up to mean anything -- but it is not a web service: 91.1% of its minutes are empty, its 14 subsystems are not 14 microservices, and its alert labels are hardware faults rather than incidents anybody was paged for. bench/data/baseline-store is SYNTHETIC (bench/corpus30/README.md) and is used here only for what it can honestly say -- what the command reads and what it costs -- never for whether a finding was right. Its request paths are meaningless by construction, which this file reports as a corroboration of bench/results/path-fingerprints.json rather than as a result.",
+  "what_the_brief_got_wrong": [
+    {
+      "said": "Resource drift is buildable because OTLP metrics ingest has shipped since Wave 2, unlike data shape, which is refused because no numeric aggregation exists anywhere and variables decode to strings.",
+      "found": "The refusal's reason applies to both. Ingest exists; read-back does not. A metric value is stored as the text of the row's body and as a template variable, `RenderedEvent` carries no attributes, `GroupBy` has no numeric mode, and every SQL aggregate in store.rs is over a row count. So resource drift needed the numeric read-back built first -- otlp::metrics::name_and_value, plus a per-series quantiser, because baseline.rs bins whole numbers up to 1,048,575 and a gauge is a real number that might be 0.85 or 4.3 billion. It is built and gated, and it costs a full block scan where the other two cost a metadata read. No corpus in this tree carries real resource metrics over enough time to size its warm-up, so there is no number for it here."
+    },
+    {
+      "said": "Invariants are refused because they need the v2 SDK and are always out of scope.",
+      "found": "The premise is false and this is the most valuable correction in this file. docs/ANOMALY-ATTRIBUTES.md is a normative contract for declaring an anomaly over stock OTLP, and the shipped @logpress/otel writes it today: sdk/node/otel/src/logger.ts::expect_ emits an ordinary log record carrying logpress.anomaly.class = 'invariant', logpress.anomaly.name and a typed logpress.anomaly.held, with both outcomes recorded so a violation count has a denominator. No v2 SDK is involved. What is actually missing is on this side: nothing indexes logpress.anomaly.*, so a detector would read those attributes off a decoded row -- the same shape, the same scan and the same cost as resource drift, which the brief called buildable. The cost of adding it is one branch in the loop --metrics already runs: the attributes are decoded either way, so it is about forty lines and no extra read. It is NOT built here, because the instruction was to say so and measure it rather than to expand scope, and because findings::Evidence::Invariant already carries the shape it would take. Whoever schedules the next deliverable should know that the top rung of the certainty ladder is one afternoon away, not one SDK away."
+    },
+    {
+      "said": "Rate shift is buildable because per-block template counts, minute counters and the registry all exist.",
+      "found": "All three exist and only one of them has the grain. store.rs says it outright: there is deliberately no per-minute counter per template, and block_templates answers at a median block width of 17.9 hours with a measured five-minute error of 43.5%. So the rate detector is per service and per severity, which is what rollup_1m is keyed by, and the per-template question stays where it already lives -- `logpress diff`, which tests it properly with a binomial."
+    },
+    {
+      "said": "The three orphan modules wired into main.rs, and the #[path] shims in the test targets removed if they are then redundant.",
+      "found": "They cannot become redundant. crates/agent has no [lib] target, only [[bin]], so an integration test in tests/ cannot reach crate::baseline at all -- the #[path] shim is the only thing that compiles those modules into a test binary. The shims stay and their stale comments are corrected. Turning on real compilation also surfaced what a binary's dead-code analysis makes of a module written ahead of its caller: see modules_wired_in below."
+    },
+    {
+      "said": "Make Confidence visible in the output and in the ranking; a provisional band and an established one rank the same, which is the seam to close.",
+      "found": "Closed, and it moves almost nothing. Over 933 hours of BGL the order changed in 0.643% of them and the best card in 0.107%. The reason is structural rather than a bad weight: an hour-of-week bucket warms on a schedule, so within any one hour every signal is usually at the same stage, and lowering every finding's certainty by the same amount reorders nothing. Restricted to the 19 hours whose pile genuinely mixes the two, it reordered 31.579%. The value of the field is that a reader can tell 'I do not know yet' from 'this is abnormal'; treating it as a ranking lever would be overselling it."
+    },
+    {
+      "said": "Explicit failures are buildable because severity, span status and exception attributes all ship.",
+      "found": "They ship, and they are the wrong shape for a per-template answer. block_severities and block_templates are both per block and there is no join between them, so 'which error message' cannot be asked without decoding. What can be asked at minute grain is 'how many rows at ERROR or above, per service', which rollup_1m is keyed by. That is what the failure detector watches -- and it watches its rate, not its existence, because a service that logs errors continuously and correctly is the normal case."
+    }
+  ],
+  "the_four_classes": {
+    "failures": {
+      "signal": "rows at OTLP severity 17 or above, per service per minute",
+      "read_from": "rollup_1m",
+      "decodes_blocks": false,
+      "findings_on_bgl": 3120,
+      "why_a_rate_and_not_a_count": "An ERROR line is a fact, but plenty of services log errors continuously and correctly, so their existence is not news. The band catches the first error a clean service ever logs anyway: zero to zero puts one outside it."
+    },
+    "rate_shift": {
+      "signal": "rows of any severity, per service per minute",
+      "read_from": "rollup_1m",
+      "decodes_blocks": false,
+      "findings_on_bgl": 4365,
+      "both_directions": "A service that goes quiet is a finding as much as one that spikes. Gated by crates/agent/src/detect/rules.rs::tests::a_signal_that_goes_quiet_is_a_finding_too."
+    },
+    "paths": {
+      "signal": "the canonicalised sequence of template ids one trace left behind",
+      "read_from": "block payloads",
+      "decodes_blocks": true,
+      "the_floor": "A path is reported on its second sighting and never its first. bench/results/path-fingerprints.json measured 40.2% of paths on real Hadoop logs being taken exactly once and together being 0.07% of traffic.",
+      "measured_on_bgl": "Not measurable: BGL carries no trace or request id, so it has no requests to build paths out of. The numbers for this class are in bench/results/path-fingerprints.json, on three real corpora."
+    },
+    "metrics": {
+      "signal": "one OTLP metric series' value, averaged per minute",
+      "read_from": "block payloads",
+      "decodes_blocks": true,
+      "what_had_to_be_built_first": "otlp::metrics::name_and_value, because a metric's value is stored as text and nothing read it back; and a per-series step, because baseline.rs bins whole numbers and a gauge is a real number. The step keeps three significant figures of the series' own typical reading and every number derived from it is reported back in the series' own units.",
+      "what_it_cannot_watch": "A gauge that goes negative. A baseline counts occurrences and has no bin below zero, so a temperature difference or a clock skew clamps to zero. Gated by crates/agent/src/detect/rules.rs::tests::a_metric_that_never_reads_above_zero_still_has_a_step.",
+      "measured_on": "Nothing here. No corpus in this tree carries real resource metrics over enough time to warm a baseline: bench/data/metrics-corpus-6h is six hours and an hour-of-week bucket is visited once a week. The class is gated end to end by crates/agent/tests/detect.rs::a_gauge_that_climbs_is_reported_and_one_that_sits_still_is_not and has no number of its own, which is the honest state of it."
+    },
+    "refused": {
+      "latency": "Duration is summarised nowhere. A span is one event whose timestamp is its start and whose observed time is its end, and nothing counted at seal time is keyed by a route, so there is no per-minute duration to baseline. bench/results/red-rollups.json has what adding one would cost.",
+      "data_shape": "A template's variables decode to strings whatever they were encoded as, and no numeric aggregation over them exists. Unlike a metric, a log variable carries nothing that says which of them is a number worth comparing, so there is no cheap version of this the way there was for resource drift.",
+      "invariants": "Not refused for the reason the brief gave. The declaring SDK exists and ships (docs/ANOMALY-ATTRIBUTES.md, @logpress/otel), so this class is buildable at the cost of one branch in the block scan --metrics already runs. Left out because it is not what this deliverable was asked for; see what_the_brief_got_wrong."
+    }
+  },
+  "no_block_decoded": {
+    "gate": "the detectors that run on a timer open no day file and read no block",
+    "pinned_by": "crates/agent/tests/detect.rs::the_detectors_that_run_on_a_timer_open_no_block_and_no_day_file",
+    "measured_on": "bench/data/baseline-store",
+    "store_bytes": {
+      "day_files": 441352192,
+      "meta_db": 30093312
+    },
+    "counted": {
+      "a_month_of_counters": {
+        "flags": "--since 2026-07-01T00:00:00Z --until 2026-07-31T00:00:00Z --history 60d",
+        "wall_seconds": 0.3522,
+        "in_process_ms": 347.8,
+        "rollup_rows_read": 412699,
+        "day_files_opened": 0,
+        "block_payloads_read": 0,
+        "block_mib_read": 0.0,
+        "events_decoded": 0,
+        "requests_seen": 0,
+        "metric_points_seen": 0,
+        "findings": 663,
+        "cards": 10,
+        "deduplicated": 429,
+        "cards_printed": 10,
+        "untemplated_rows_skipped": 0
+      },
+      "a_day_of_counters": {
+        "flags": "--since 2026-07-29T00:00:00Z --until 2026-07-30T00:00:00Z --history 1d",
+        "wall_seconds": 0.0225,
+        "in_process_ms": 19.5,
+        "rollup_rows_read": 27714,
+        "day_files_opened": 0,
+        "block_payloads_read": 0,
+        "block_mib_read": 0.0,
+        "events_decoded": 0,
+        "requests_seen": 0,
+        "metric_points_seen": 0,
+        "findings": 15,
+        "cards": 10,
+        "deduplicated": 9,
+        "cards_printed": 10,
+        "untemplated_rows_skipped": 0
+      }
+    },
+    "verdict": "0 block payloads and 0 events for a month of two detectors over 441 MB of day files. The whole answer comes out of 412,699 rows of one index in meta.db."
+  },
+  "what_the_other_two_cost": {
+    "why_they_are_behind_a_flag": "A request's code path is the sequence of template ids one trace left behind and a metric's value is the text of a row's body. Neither is summarised anywhere, so neither can be answered without decoding rows. One scan serves both, so --paths and --metrics together cost what either costs alone.",
+    "the_same_day": {
+      "counters_only_ms": 19.5,
+      "with_paths_ms": 996.9,
+      "times_more_expensive": 51.123,
+      "block_payloads_read": 4,
+      "block_mib_read": 38.7,
+      "events_decoded": 1048576,
+      "requests_rebuilt": 136089,
+      "rows_with_no_template_and_therefore_in_no_path": 15611
+    },
+    "corroborating_the_negative_control": {
+      "distinct_paths": 118818,
+      "top_ten_share_pct": 1.7,
+      "reading": "bench/results/path-fingerprints.json calls bench/data/corpus30 a negative control: its generator draws every line of a session independently, so a session has no code path in it and the ten busiest fingerprints cover 1.79% of requests. The shipped detector reads 1.7% on the store built from that corpus. The two agree, which is the check that the detector is computing the fingerprint the harness measured -- and it is also why no path number here comes from corpus30."
+    }
+  },
+  "how_much_of_it_there_is": {
+    "corpus": {
+      "empty_minutes_pct": 91.051,
+      "labelled_share_of_busy_minutes_pct": 6.643,
+      "lines": 4747963,
+      "lines_the_corpus_labelled_as_an_alert": 348460,
+      "minutes_holding_a_labelled_alert": 1838,
+      "minutes_spanned": 309199,
+      "minutes_with_any_line": 27670,
+      "path": "bench/data/BGL.log",
+      "services": 14,
+      "weeks": 30.67
+    },
+    "findings_per_hour": {
+      "hours": 933,
+      "max": 149,
+      "median": 3,
+      "p90": 18,
+      "total": 7485
+    },
+    "cards_per_hour": {
+      "hours": 933,
+      "max": 10,
+      "median": 1,
+      "p90": 4,
+      "total": 1738
+    },
+    "hours_that_hit_the_cap": 2,
+    "reading": "A median hour with anything to say produces 3 findings and 1 card; the worst hour produces 149 and 10. The cap of 10 bit in 2 of 933 hours, so the list is short because the reducer made it short and not because it was truncated. Only 933 of the corpus's 5,153 hours produced a card at all."
+  },
+  "what_confidence_did_to_the_order": {
+    "the_seam": "bench/results/findings.json: 'A finding from a provisional band is weaker evidence than one from an established band, and Evidence::Rate has no field for that, so today both rank the same. [...] Close it in deliverable 24, with a measurement.'",
+    "what_was_built": "Evidence::Rate gained a `provisional` flag. It puts the hedge in the sentence and drops the card's certainty term from 2.0 to findings::PROVISIONAL_CERTAINTY, which is 1.5. The A/B ranks the identical findings twice, once as the baseline reported them and once with every finding claiming a warm band.",
+    "every_hour": {
+      "hours_compared": 933,
+      "hours_unchanged": 927,
+      "hours_whose_best_card_changed": 1,
+      "hours_whose_best_card_changed_pct": 0.107,
+      "hours_whose_order_changed": 6,
+      "hours_whose_order_changed_pct": 0.643
+    },
+    "only_hours_that_mix_the_two": {
+      "hours_compared": 19,
+      "hours_unchanged": 13,
+      "hours_whose_best_card_changed": 1,
+      "hours_whose_best_card_changed_pct": 5.263,
+      "hours_whose_order_changed": 6,
+      "hours_whose_order_changed_pct": 31.579
+    },
+    "hours_with_a_mixed_pile": 19,
+    "reading": "Overall it is nearly inert: 6 of 933 hours reordered and 1 changed its best card. That is structural, not a badly chosen weight -- an hour-of-week bucket warms on a schedule, so within one hour every signal is usually at the same stage and lowering them all equally reorders nothing. Every one of the 6 hours that did move is inside the 19 whose pile mixes a young band with a warm one, where the reorder rate is 31.579%. The honest conclusion: the field earns its place in the sentence, where it lets a reader tell 'I do not know yet' from 'this is abnormal', and it is not a ranking lever.",
+    "warm_up": {
+      "by_week": [
+        {
+          "findings": 90,
+          "from_a_provisional_band": 90,
+          "provisional_pct": 100.0,
+          "weeks_of_history": 0
+        },
+        {
+          "findings": 744,
+          "from_a_provisional_band": 744,
+          "provisional_pct": 100.0,
+          "weeks_of_history": 1
+        },
+        {
+          "findings": 66,
+          "from_a_provisional_band": 66,
+          "provisional_pct": 100.0,
+          "weeks_of_history": 2
+        },
+        {
+          "findings": 566,
+          "from_a_provisional_band": 566,
+          "provisional_pct": 100.0,
+          "weeks_of_history": 3
+        },
+        {
+          "findings": 152,
+          "from_a_provisional_band": 152,
+          "provisional_pct": 100.0,
+          "weeks_of_history": 4
+        },
+        {
+          "findings": 211,
+          "from_a_provisional_band": 211,
+          "provisional_pct": 100.0,
+          "weeks_of_history": 5
+        },
+        {
+          "findings": 85,
+          "from_a_provisional_band": 85,
+          "provisional_pct": 100.0,
+          "weeks_of_history": 6
+        },
+        {
+          "findings": 66,
+          "from_a_provisional_band": 66,
+          "provisional_pct": 100.0,
+          "weeks_of_history": 7
+        },
+        {
+          "findings": 1382,
+          "from_a_provisional_band": 636,
+          "provisional_pct": 46.02,
+          "weeks_of_history": 8
+        },
+        {
+          "findings": 499,
+          "from_a_provisional_band": 16,
+          "provisional_pct": 3.206,
+          "weeks_of_history": 9
+        },
+        {
+          "findings": 262,
+          "from_a_provisional_band": 8,
+          "provisional_pct": 3.053,
+          "weeks_of_history": 10
+        },
+        {
+          "findings": 155,
+          "from_a_provisional_band": 0,
+          "provisional_pct": 0.0,
+          "weeks_of_history": 11
+        },
+        {
+          "findings": 382,
+          "from_a_provisional_band": 0,
+          "provisional_pct": 0.0,
+          "weeks_of_history": 12
+        },
+        {
+          "findings": 309,
+          "from_a_provisional_band": 0,
+          "provisional_pct": 0.0,
+          "weeks_of_history": 13
+        },
+        {
+          "findings": 94,
+          "from_a_provisional_band": 0,
+          "provisional_pct": 0.0,
+          "weeks_of_history": 14
+        },
+        {
+          "findings": 306,
+          "from_a_provisional_band": 2,
+          "provisional_pct": 0.654,
+          "weeks_of_history": 15
+        },
+        {
+          "findings": 144,
+          "from_a_provisional_band": 0,
+          "provisional_pct": 0.0,
+          "weeks_of_history": 16
+        },
+        {
+          "findings": 80,
+          "from_a_provisional_band": 0,
+          "provisional_pct": 0.0,
+          "weeks_of_history": 17
+        },
+        {
+          "findings": 363,
+          "from_a_provisional_band": 0,
+          "provisional_pct": 0.0,
+          "weeks_of_history": 18
+        },
+        {
+          "findings": 166,
+          "from_a_provisional_band": 0,
+          "provisional_pct": 0.0,
+          "weeks_of_history": 19
+        },
+        {
+          "findings": 92,
+          "from_a_provisional_band": 0,
+          "provisional_pct": 0.0,
+          "weeks_of_history": 20
+        },
+        {
+          "findings": 173,
+          "from_a_provisional_band": 0,
+          "provisional_pct": 0.0,
+          "weeks_of_history": 21
+        },
+        {
+          "findings": 123,
+          "from_a_provisional_band": 0,
+          "provisional_pct": 0.0,
+          "weeks_of_history": 22
+        },
+        {
+          "findings": 186,
+          "from_a_provisional_band": 0,
+          "provisional_pct": 0.0,
+          "weeks_of_history": 23
+        },
+        {
+          "findings": 84,
+          "from_a_provisional_band": 0,
+          "provisional_pct": 0.0,
+          "weeks_of_history": 24
+        },
+        {
+          "findings": 213,
+          "from_a_provisional_band": 0,
+          "provisional_pct": 0.0,
+          "weeks_of_history": 25
+        },
+        {
+          "findings": 335,
+          "from_a_provisional_band": 0,
+          "provisional_pct": 0.0,
+          "weeks_of_history": 26
+        },
+        {
+          "findings": 49,
+          "from_a_provisional_band": 0,
+          "provisional_pct": 0.0,
+          "weeks_of_history": 27
+        },
+        {
+          "findings": 22,
+          "from_a_provisional_band": 0,
+          "provisional_pct": 0.0,
+          "weeks_of_history": 28
+        },
+        {
+          "findings": 83,
+          "from_a_provisional_band": 0,
+          "provisional_pct": 0.0,
+          "weeks_of_history": 29
+        },
+        {
+          "findings": 3,
+          "from_a_provisional_band": 0,
+          "provisional_pct": 0.0,
+          "weeks_of_history": 30
+        }
+      ],
+      "findings_from_a_provisional_band": 2642,
+      "findings_with_a_band_at_all": 7485,
+      "provisional_pct": 35.297
+    },
+    "warm_up_reading": "35.297% of the findings with a band rested on a provisional one. The cut by week is the shape bench/results/baseline.json predicts and this is the first time it has been seen from the detector's side: 100% provisional for the first eight weeks, 46.02% in week eight as the hour-of-week buckets start to warm, and 3.206% by week nine. **A store younger than two months has no opinion about this hour of the week at all**, and every card it prints says so."
+  },
+  "does_the_ranking_land_on_anything": {
+    "what_the_labels_are": "BGL's first field is the corpus's own alert category, `-` for a line it did not flag. 348,460 of 4,747,963 lines are labelled, in 1,838 minutes. They are hardware RAS faults, not incidents anybody was paged for, and they were written by the same people who wrote the log rather than by an operator grading this detector.",
+    "the_circularity_and_what_removes_it": "An alert line is a log line, so a spike made of alert lines is trivially correlated with an alert. The second arm deletes every labelled line from the counts the detector sees, so a card there was produced entirely by the unlabelled traffic around the fault.",
+    "the_control": "Not the share of all busy minutes that are labelled -- cards appear in busy hours and busy hours are where the faults are, so that bar is too low. The control holds the hour fixed: of the busy minutes inside the very hours that produced a card, what share is labelled. Beating it means the ranking picked the right minute within the hour.",
+    "all_lines": {
+      "best_card_in_a_labelled_minute": 353,
+      "control_share_of_busy_minutes_in_the_same_hours_pct": 15.891,
+      "hours_with_a_card": 933,
+      "pct": 37.835
+    },
+    "labelled_lines_removed": {
+      "best_card_in_a_labelled_minute": 261,
+      "control_share_of_busy_minutes_in_the_same_hours_pct": 9.644,
+      "findings": 6473,
+      "hours_with_a_card": 887,
+      "pct": 29.425
+    },
+    "base_rate_over_every_busy_minute_pct": 6.643,
+    "reading": "With the alert lines in, the best card of an hour is in a labelled minute 37.835% of the time against a within-hour control of 15.891% -- 2.381x. With every labelled line deleted from the input it is 29.425% against 9.644% -- 3.051x, a larger ratio than the circular arm. So the unlabelled traffic around a fault does carry a signal, and the ranking finds the minute it is in. This is one corpus of one machine and it is not a claim about web services."
+  },
+  "cost": {
+    "judging": {
+      "minutes_judged": 5447176,
+      "nanoseconds_per_minute_judged": 83.3,
+      "total_seconds": 0.454
+    },
+    "reducing": {
+      "findings": 7485,
+      "nanoseconds_per_finding_reduced": 305.11
+    },
+    "on_a_real_store": {
+      "a_month_of_two_detectors_ms": 347.8,
+      "a_day_of_two_detectors_ms": 19.5
+    },
+    "what_the_run_could_have_resolved": "The per-minute and per-finding figures are one pass over the whole corpus divided by the work in it, so they are averages and not percentiles; nothing here can see a slow individual minute. The store timings are the best of five runs of the shipped binary measured with a wall clock outside the process, and the process also reports its own elapsed time -- the two agree to about a millisecond, which is the floor of what this method can resolve."
+  },
+  "modules_wired_in": {
+    "what_changed": "src/main.rs now declares mod baseline, mod detect, mod detect_cmd, mod findings and mod fingerprint. Before this, baseline.rs, findings.rs and fingerprint.rs shipped in no binary and were compiled only through the #[path] attributes in their test targets and examples.",
+    "the_shims_stay": "crates/agent has no [lib] target, so an integration test cannot reach crate::baseline. The #[path] shims in tests/{baseline,findings,fingerprint}.rs are the only thing that compiles those modules into a test binary and they are not redundant. Giving the crate a library target would make them so, and would also retire the three allows below; it is a structural change to a 1,338-line main.rs and twenty modules, and it is not this deliverable.",
+    "what_real_compilation_surfaced": "Thirteen dead-code warnings on API written ahead of its caller. Ten were closed by using the API where the product genuinely wanted it -- Baseline::options and Baseline::visits in `--explain` and `--bands`, ChangeKind::as_str and Suppressions::{rules, is_empty} in the report, Registry::{top, count_in, first_seen_between, bucket_rows, stats} in the path summary, fingerprint::canonical in the card's own name. Histogram::weight was unreachable from outside baseline.rs and is deleted; its test reads the field directly and asserts the same thing. Three keep a scoped #[allow(dead_code)] with the reason on it: Evidence::Invariant, which is the shape of a class nothing declares, and Registry::{first_seen, iter_buckets}, which are called by a test target and an example that a binary's dead-code analysis cannot see."
+  },
+  "what_is_gated": {
+    "crates/agent/tests/detect.rs": [
+      "the_detectors_that_run_on_a_timer_open_no_block_and_no_day_file",
+      "a_burst_is_found_with_its_arithmetic_and_a_flat_service_is_left_alone",
+      "a_store_too_young_to_know_this_hour_of_the_week_says_so_on_every_card",
+      "a_suppressed_subject_stops_appearing_and_is_counted_instead",
+      "a_request_path_is_reported_once_it_recurs_and_never_on_its_first_sighting",
+      "a_gauge_that_climbs_is_reported_and_one_that_sits_still_is_not",
+      "the_list_is_capped_and_a_shorter_cap_is_obeyed",
+      "a_store_with_no_counters_is_refused_rather_than_answered"
+    ],
+    "crates/agent/tests/findings.rs": [
+      "a_provisional_band_ranks_below_an_established_one_on_identical_numbers"
+    ],
+    "crates/agent/src/detect/rules.rs": [
+      "a_steady_signal_produces_nothing_at_all",
+      "a_spike_lasting_most_of_an_hour_is_reported_for_all_of_it",
+      "a_signal_that_goes_quiet_is_a_finding_too",
+      "a_finding_from_a_young_store_is_marked_provisional_and_a_warm_one_is_not",
+      "a_subject_is_the_same_number_every_run",
+      "the_empty_minutes_between_two_readings_are_filled_in",
+      "a_path_taken_once_is_never_reported_and_the_second_time_it_is",
+      "a_metric_series_is_counted_in_a_step_of_its_own_size",
+      "a_metric_that_never_reads_above_zero_still_has_a_step"
+    ],
+    "crates/agent/src/detect/cmd.rs": [
+      "the_two_minute_clocks_agree",
+      "a_suppression_rule_round_trips_through_the_flag_a_person_types",
+      "a_change_file_reads_as_a_pipeline_would_write_it"
+    ],
+    "one_bug_the_gates_found": "A request's steps were being fingerprinted in the order the blocks stored them rather than in timestamp order. A block keeps rows in the order they arrived, OTLP permits those to be out of order, and a trace can span several blocks -- so one code path taken twice could mint two fingerprints, neither of which ever reaches a second sighting, and the whole class goes silent. Fixed, and the path gate now writes one of its two requests' lines in reverse to hold it.",
+    "every_one_was_bite_checked": "Each gate was broken, watched go red, and put back. The two that did not bite on the first attempt were rewritten rather than kept: the cap test was vacuous because its fixture produced fewer cards than the cap, and the gauge test survived removing the quantiser because both readings landed in the same top bin either way."
+  },
+  "settings": {
+    "coverage": 0.9980000257492065,
+    "decay": 1.0,
+    "error_severity": 17,
+    "max_cards": 10,
+    "warm_visits": 8
+  }
+}

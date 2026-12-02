@@ -1,0 +1,12 @@
+dataset: Apache_2k
+lines: 2000
+templated: 1994
+overflow: 6
+live_templates: 6
+---
+   835  [<*>] [notice] jk2_init() Found child <*> in scoreboard slot <*>
+   568  [<*>] [notice] workerEnv.init() ok <*>
+    31  [<*>] [error] [client <*>] Directory index forbidden by rule: <*>
+    11  [<*>] [error] jk2_init() Can't find child <*> in scoreboard
+    11  [<*>] [error] mod_jk child init <*> <*>
+     1  [<*>] [error] mod_jk child workerEnv in error state <#>

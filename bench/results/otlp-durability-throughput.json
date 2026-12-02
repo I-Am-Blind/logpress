@@ -1,0 +1,106 @@
+{
+  "question": "Was a real exporter limited by logpress's ingest, or by its own durability wait?",
+  "answer": "By the wait, and the fix is worth up to 14.5x. An OTLP 200 is held until the batch is durable, and the fsync used to happen only on the 100 ms tick -- so a serial exporter's throughput was exactly maxExportBatchSize / fsync_interval. OpenTelemetry's own default batch is 512, which meant a stock Node service got about 5,000 events/sec from a receiver that ingests 280,000. Committing as soon as the queue drains removes the ceiling without giving up the durability promise.",
+  "date": "2026-08-20",
+  "machine": "darwin 25.5.0, arm64",
+  "harness": "bench/otlp-node/sweep.sh, real OTel JS SDK, 100,000 Loghub Spark lines per point",
+  "the_prediction": "If the wait dominated, throughput should equal batch / fsync_interval exactly, and should scale with batch size while ingest capacity stayed untouched. Falsifiable, so it was checked rather than asserted -- and it held to within 2% at small batches.",
+  "before": {
+    "note": "fsync only on the 100 ms tick",
+    "by_batch_size": [
+      {
+        "batch": 512,
+        "fsync_ms": 100,
+        "measured": 5099,
+        "predicted": 5120,
+        "ratio": 1.0
+      },
+      {
+        "batch": 2048,
+        "fsync_ms": 100,
+        "measured": 20063,
+        "predicted": 20480,
+        "ratio": 0.98
+      },
+      {
+        "batch": 8192,
+        "fsync_ms": 100,
+        "measured": 72474,
+        "predicted": 81920,
+        "ratio": 0.88
+      },
+      {
+        "batch": 32768,
+        "fsync_ms": 100,
+        "measured": 211352,
+        "predicted": 327680,
+        "ratio": 0.64
+      }
+    ],
+    "by_fsync_interval": [
+      {
+        "batch": 8192,
+        "fsync_ms": 50,
+        "measured": 137561
+      },
+      {
+        "batch": 8192,
+        "fsync_ms": 100,
+        "measured": 72977
+      },
+      {
+        "batch": 8192,
+        "fsync_ms": 400,
+        "measured": 19740
+      }
+    ]
+  },
+  "after": {
+    "note": "adaptive group commit: fsync once the writer's queue is empty and someone is waiting",
+    "by_batch_size": [
+      {
+        "batch": 512,
+        "fsync_ms": 100,
+        "measured": 74066,
+        "gain": 14.5
+      },
+      {
+        "batch": 2048,
+        "fsync_ms": 100,
+        "measured": 167664,
+        "gain": 8.4
+      },
+      {
+        "batch": 8192,
+        "fsync_ms": 100,
+        "measured": 218036,
+        "gain": 3.0
+      },
+      {
+        "batch": 32768,
+        "fsync_ms": 100,
+        "measured": 244443,
+        "gain": 1.16
+      }
+    ],
+    "by_fsync_interval": [
+      {
+        "batch": 8192,
+        "fsync_ms": 50,
+        "measured": 227201
+      },
+      {
+        "batch": 8192,
+        "fsync_ms": 100,
+        "measured": 221818
+      },
+      {
+        "batch": 8192,
+        "fsync_ms": 400,
+        "measured": 229497
+      }
+    ],
+    "the_confirming_result": "throughput is now nearly independent of fsync_interval -- 227k, 222k and 229k at 50, 100 and 400 ms. Before, the same three points were 137k, 73k and 20k. That the interval stopped mattering is the evidence that the interval was the limit."
+  },
+  "what_was_not_given_up": "Group commit is strengthened, not abandoned. Under load the writer's channel is never empty, so requests keep coalescing into one fsync exactly as before; the change only stops us waiting to amortise when there is nothing to amortise against. The 200 still means fsynced -- a_200_survives_a_kill_because_it_meant_fsynced still passes, with the block set never to seal on age so the records exist only in the write-ahead log at the kill."
+}

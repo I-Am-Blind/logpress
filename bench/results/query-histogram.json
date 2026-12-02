@@ -1,0 +1,47 @@
+{
+  "question": "What does a time-histogram cost, against fetching the rows it counts?",
+  "answer": "7.6x on the shape that matters. Counting all 3,000,000 events into 1-minute buckets takes 169 ms against 1,285 ms to fetch them as rows; the row-building phase drops 17.7x, from 1,615 ms to 91 ms. Counts are exact -- verified against a full row scan.",
+  "date": "2026-08-20",
+  "machine": "darwin 25.5.0, arm64",
+  "why_this_shape": "docs/workload_research.md ranks 'filter + time-histogram + first page' at ~50% of query value and calls it THE query: every log UI issues it on every search, every refinement, every zoom. It was the one shape this query surface could not express at all.",
+  "measured": {
+    "errors_all_rows": {
+      "ms": 146,
+      "build_ms": 83,
+      "matched": 1694
+    },
+    "errors_histogram_5m": {
+      "ms": 149,
+      "build_ms": 86,
+      "matched": 1694
+    },
+    "all_events_all_rows": {
+      "ms": 1285,
+      "build_ms": 1615,
+      "matched": 3000000
+    },
+    "all_events_histogram_1m": {
+      "ms": 169,
+      "build_ms": 91,
+      "matched": 3000000
+    },
+    "gain_where_it_matters": 7.6,
+    "note": "no gain on the selective filter, and that is correct: materialising 1,694 rows is already cheap. The win is proportional to how many rows you are counting but not reading."
+  },
+  "how": "RowFilter gained a materialise_limit. The predicate still runs on every row; only `limit` rows are built, and the rest are recorded as (timestamp, resource) -- 12 bytes against roughly 150 for an Event. The query layer buckets both the built and the counted rows.",
+  "the_failure_it_had_to_avoid": "A count that quietly stops at --limit looks completely normal and is wrong. It is this category's characteristic bug -- the prior research documented Loki dropping lines between pages and Grafana reporting 'end of range' while its own histogram disagreed. a_histogram_counts_everything_it_matched_not_everything_it_built checks the total against a full row scan for six filters at three page sizes, and also that the page shown is the same prefix a row query returns.",
+  "two_bugs_caught_by_that_test": [
+    "The decoder's materialisation cap is PER BLOCK, so twelve blocks with --limit 3 yielded 19 rows. The page has to be closed in the query layer, where the count is global.",
+    "A row query counted one match past its page before stopping, so --explain reported 11 matched having printed 10. A small lie that reads exactly like a truncation bug."
+  ],
+  "what_is_still_slow": [
+    "The predicate is unchanged and is still ~74% of decode; the histogram avoids materialisation, not filtering.",
+    "No group-by yet. Priority 2 (~20% of value) is group-by instance/version/template, and the dictionary codes it needs are already decoded.",
+    "Buckets are computed at query time from raw, with no pre-aggregation. That is deliberate -- see the market note -- but it means cost scales with the range scanned."
+  ],
+  "market_context": {
+    "everyone_else_pre_aggregates": "Cloudflare needed exactly this workload -- 365-day aggregates at 6M req/s -- and said plainly 'we just cannot afford yet to store non-aggregated data for that long', so they rolled up. OpenMeter never queries raw at all: 1-minute tumbling windows, coarser views for months. Amplitude ladders granularity: 1 day real-time, 365 days daily, 36 months monthly. PCI DSS 10.5.1 writes the tiering into the regulation -- 12 months retained, 3 months 'immediately available'.",
+    "why_that_matters_here": "Their reason for rolling up is storage cost, not query speed. We store ~32x smaller, which is the constraint they hit. And ClickHouse's own critique of rollups applies to them and not to us: 'they require you to decide in advance what questions you will want to ask later... Once data has been rolled up, the original fidelity is gone.' Computing buckets at query time from retained raw needs no such decision.",
+    "the_honest_limit": "Nobody promises interactive latency on a year of raw. Orb -- whose entire pitch is billing on raw events -- caps its interactive explorer at 90 days and 1,000 rows. ClickHouse's own LogHouse full-scans 6 months of 37 trillion rows and reports 'query latency just over a minute', and accepts it. Sub-minute for a month is the front of the field, not seconds."
+  }
+}

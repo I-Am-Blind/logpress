@@ -1,0 +1,132 @@
+{
+ "what": "Every probe in bench/common/probes.py, run against a binary from before the crate-splitting refactor and one from the tree as it stands. Binaries interleaved round by round.",
+ "base": "logpress 0.1.0 (6c514e9b82f0 2026-09-03)",
+ "new": "logpress 0.1.0 (60b5d25ef7a9 2026-09-03)",
+ "store": "spark3m-store",
+ "rounds": 8,
+ "timed": {
+  "query:INFO": {
+   "base_ms": 21.835,
+   "new_ms": 21.948,
+   "ratio": 1.005
+  },
+  "query:BlockManager": {
+   "base_ms": 35.873,
+   "new_ms": 36.151,
+   "ratio": 1.008
+  },
+  "query:miss": {
+   "base_ms": 0.729,
+   "new_ms": 0.669,
+   "ratio": 0.918
+  },
+  "diff": {
+   "base_ms": 1.809,
+   "new_ms": 1.716,
+   "ratio": 0.949
+  },
+  "facets": {
+   "base_ms": 0.428,
+   "new_ms": 0.41,
+   "ratio": 0.958
+  },
+  "first-seen": {
+   "base_ms": 0.249,
+   "new_ms": 0.251,
+   "ratio": 1.008
+  }
+ },
+ "answers": {
+  "count": {
+   "base_sha256": "d724d4c34b68b79e5a5961768765447b65bba9ce193ec1bb0b3fe03766cfae6c",
+   "new_sha256": "d724d4c34b68b79e5a5961768765447b65bba9ce193ec1bb0b3fe03766cfae6c",
+   "identical": true
+  },
+  "rate": {
+   "base_sha256": "d860412b19fbcd8e4239b10b39fae02d73205e4f86f0dd5de2159bb901b9dbe6",
+   "new_sha256": "d860412b19fbcd8e4239b10b39fae02d73205e4f86f0dd5de2159bb901b9dbe6",
+   "identical": true
+  },
+  "detect": {
+   "base_sha256": "b8dff07a8559afa8b3a2f4bac66f1c0f1e7d512fc71bbe8c548e7ab4fb391a17",
+   "new_sha256": "b8dff07a8559afa8b3a2f4bac66f1c0f1e7d512fc71bbe8c548e7ab4fb391a17",
+   "identical": true
+  }
+ },
+ "ratio_note": "new / base on the median. Below 1.00 is faster than before the refactor. The ratio is the number worth quoting; the absolute milliseconds are this machine's.",
+ "run_context": {
+  "taken_on": "2026-09-03T10:00:57Z",
+  "host": {
+   "os": "darwin",
+   "release": "25.5.0",
+   "arch": "arm64",
+   "cpu": "Apple M4 Pro",
+   "cores": 12,
+   "memory_bytes": 25769803776,
+   "machine": "darwin 25.5.0, arm64, 12 cores"
+  },
+  "cpu_state": {
+   "page_size": 16384,
+   "governor": null,
+   "mhz": null,
+   "smt": null,
+   "why": {
+    "mhz": "sysctl hw.cpufrequency is absent on Apple silicon; the SoC does not expose it",
+    "governor": "darwin has no cpufreq governor; the kernel owns DVFS and exposes no policy to read",
+    "smt": "darwin exposes no SMT flag; compare hw.physicalcpu against hw.logicalcpu instead"
+   },
+   "physical_cores": 12
+  },
+  "azure": {
+   "available": false,
+   "why": "no Azure instance metadata service; not running on an Azure VM"
+  },
+  "toolchain": {
+   "rustc": "rustc 1.95.0 (59807616e 2026-04-14)",
+   "cargo": "cargo 1.95.0 (f2d3ce0bd 2026-03-21)"
+  },
+  "scratch": {
+   "path": "/Users/amjadali/Desktop/logpress/bench/out/scratch",
+   "fstype": null,
+   "from_env": false,
+   "why": "could not determine the filesystem type; on darwin there is no /proc/mounts to parse. The tmpfs guard cannot fire here, so a Linux host is the one that can prove this."
+  },
+  "warmth": {
+   "verdict": "warm",
+   "first_over_best": 1.064,
+   "probe_secs": [
+    0.1791,
+    0.1683,
+    0.1684
+   ],
+   "probe_iterations": 8000000,
+   "how": "a fixed single-threaded loop, run 3 times; the first divided by the fastest. A parked CPU makes the first several times slower and the load average does not show it."
+  },
+  "warmup_discarded": 4,
+  "sampled": {
+   "one_minute_load": {
+    "n": 2,
+    "every_secs": 2.0,
+    "min": 2.87,
+    "median": 2.87,
+    "max": 2.87
+   },
+   "process_cores_used": {
+    "n": 1,
+    "every_secs": 2.0,
+    "min": 0.96,
+    "median": 0.96,
+    "max": 0.96
+   }
+  },
+  "elapsed_secs": 3.06,
+  "load_per_core_median": 0.239,
+  "provisional": false
+ },
+ "date": "2026-09-03",
+ "binary": {
+  "path": "/Users/amjadali/Desktop/logpress/target/ab/new/logpress",
+  "sha256": "fb247270a223ce6955db60c02be2d1d4d1d773e069501c0a79201b0d8b30d85b",
+  "version": "logpress 0.1.0 (60b5d25ef7a9 2026-09-03)"
+ }
+}

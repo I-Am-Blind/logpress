@@ -1,0 +1,1 @@
+{"since":"2023-11-14T22:13:00.000Z","until":"2023-11-14T23:04:59.999Z","minutes":52,"events":3000000,"errors":1694,"error_severity":17,"counters_cover_the_whole_range":true,"raw_still_here":true,"services":[{"service":"corpus","events":3000000,"errors":1694,"per_second":961.5385,"error_fraction":0.000565}]}

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>logpress</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/shell.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/views.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="masthead">
+      <span class="wordmark">logpress</span>
+      <nav class="tabs" aria-label="Views">
+        <a class="tab" href="#logs" data-view="logs">Logs</a>
+        <a class="tab" href="#patterns" data-view="patterns">Patterns</a>
+        <a class="tab" href="#overview" data-view="overview">Overview</a>
+        <a class="tab" href="#trace" data-view="trace">Trace</a>
+      </nav>
+      <div class="masthead-end">
+        <button class="store-button" id="store-button" type="button" aria-haspopup="true" aria-expanded="false" title="Choose a store">
+          <span class="store-name" id="store-name">No store</span>
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="icon-button" id="theme-button" type="button">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="theme-fill" d="M8 2.75a5.25 5.25 0 0 1 0 10.5Z" fill="currentColor"/></svg>
+          <span class="visually-hidden" id="theme-label">Theme</span>
+        </button>
+      </div>
+      <div class="popover store-menu" id="store-menu" hidden>
+        <p class="sc">Stores</p>
+        <ul class="store-list" id="store-list"></ul>
+        <div class="popover-actions">
+          <button class="quiet" type="button" id="store-choose">Choose folder</button>
+        </div>
+      </div>
+    </header>
+
+    <section class="querybar" id="querybar" aria-label="Filters">
+      <div class="qb-row">
+        <label class="search" id="search-field">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m10.25 10.25 3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <span class="visually-hidden">Search lines</span>
+          <input id="search" class="search-input mono" type="text" placeholder="Search lines" spellcheck="false" autocomplete="off" autocapitalize="off">
+          <kbd class="key-hint">/</kbd>
+        </label>
+        <div class="seg" id="presets" role="group" aria-label="Time range">
+          <button type="button" data-preset="15m" aria-pressed="false">15m</button>
+          <button type="button" data-preset="1h" aria-pressed="false">1h</button>
+          <button type="button" data-preset="24h" aria-pressed="false">24h</button>
+          <button type="button" data-preset="7d" aria-pressed="false">7d</button>
+          <button type="button" data-preset="all" aria-pressed="false">All</button>
+        </div>
+        <button class="quiet range-button" type="button" id="range-button" aria-haspopup="dialog" aria-expanded="false">Custom</button>
+      </div>
+      <div class="qb-row qb-filters" id="qb-filters">
+        <div class="chips" id="chips" role="group" aria-label="Lowest severity shown"></div>
+        <label class="inline-field">
+          <span class="sc">Service</span>
+          <span class="select-wrap">
+            <select id="service"><option value="">Any</option></select>
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+        </label>
+        <label class="inline-field">
+          <span class="sc">Host</span>
+          <span class="select-wrap">
+            <select id="host"><option value="">Any</option></select>
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+        </label>
+        <label class="inline-field trace-field">
+          <span class="sc">Trace id</span>
+          <input id="trace-id" class="text-input mono" type="text" placeholder="32 hex characters" spellcheck="false" autocomplete="off">
+        </label>
+        <div class="shape-filter" id="shape-filter" hidden>
+          <span class="sc">Shape</span>
+          <span class="shape" id="shape-filter-text"></span>
+          <button class="icon-button" type="button" id="shape-clear" title="Show every shape">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 4.5 7 7m0-7-7 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <span class="visually-hidden">Show every shape</span>
+          </button>
+        </div>
+      </div>
+      <div class="popover range-popover" id="range-popover" role="dialog" aria-label="Custom time range" hidden>
+        <form id="range-form" class="range-form" novalidate>
+          <label class="stack-field"><span class="sc">From</span><input id="range-from" class="text-input mono" type="text" spellcheck="false" autocomplete="off"></label>
+          <label class="stack-field"><span class="sc">To</span><input id="range-to" class="text-input mono" type="text" spellcheck="false" autocomplete="off"></label>
+          <p class="hint" id="range-hint"></p>
+          <p class="field-error" id="range-error" hidden></p>
+          <div class="popover-actions">
+            <button class="primary" type="submit">Apply</button>
+            <button class="quiet" type="button" id="range-cancel">Cancel</button>
+          </div>
+        </form>
+      </div>
+      <div class="progress" id="progress" aria-hidden="true"></div>
+    </section>
+
+    <main class="views" id="views">
+      <section class="view view-welcome" id="view-welcome" hidden></section>
+      <section class="view view-logs" id="view-logs" hidden></section>
+      <section class="view view-patterns" id="view-patterns" hidden></section>
+      <section class="view view-overview" id="view-overview" hidden></section>
+      <section class="view view-trace" id="view-trace" hidden></section>
+    </main>
+
+    <footer class="status" id="status">
+      <span class="status-main" id="status-main" role="status" aria-live="polite"></span>
+      <span class="status-extra" id="status-extra"></span>
+      <span class="status-end" id="status-engine"></span>
+    </footer>
+  </div>
+</body>
+</html>

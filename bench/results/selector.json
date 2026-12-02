@@ -1,0 +1,36 @@
+{
+  "tool": "logpress advise <logfile> — measures every candidate encoding by really compressing it, and reports where the selector's choice was not the smallest.",
+  "what_it_found": {
+    "selector_missed_on": { "OpenStack": "224 of 754 columns (29.7%)", "Hadoop": "634 of 1386 (45.7%)", "HDFS_64MiB": "199 of 407 (48.9%)" },
+    "worth": { "OpenStack": "0.41% of analysed column bytes", "Hadoop": "3.18%", "HDFS_64MiB": "6.36%" },
+    "restricted_to_columns_over_1KiB": { "OpenStack": "8 of 107", "Hadoop": "20 of 114", "HDFS_64MiB": "31 of 56" },
+    "systematic_bias": "frame-of-reference over-chosen. Bit packing wins on uncompressed size, which is all the selector looked at, but straddles byte boundaries and destroys the redundancy zstd feeds on. Worst single column: int_for stored 5,724 bytes where front coding stores 334.",
+    "note": "The raw miss count is inflated by hundreds of tiny const columns where the comparison is decided by zstd frame overhead; the >1 KiB row is the number to quote."
+  },
+  "what_shipped": {
+    "change": "The dictionary candidate is now built with the ids interning would assign and costed by its real bytes, instead of an id-width estimate, and is only interned if it wins.",
+    "OpenStack": { "before": 2904064, "after": 2871296, "delta_pct": -1.1 },
+    "Hadoop":    { "before": 1040384, "after": 1028096, "delta_pct": -1.2 }
+  },
+  "what_did_not_ship_and_why": {
+    "per_column_compressed_measurement": {
+      "status": "implemented, off by default behind LOGPRESS_MEASURE_ABOVE",
+      "expectation": "strictly better, since it replaces a proxy with a measurement",
+      "reality": "worse on OpenStack at every threshold tried",
+      "measured_total_bytes": {
+        "off":     { "OpenStack": 2871296, "Hadoop": 1028096 },
+        "64KiB":   { "OpenStack": 2973696, "Hadoop": 1007616 },
+        "16KiB":   { "OpenStack": 2973696, "Hadoop": 1036288 },
+        "1KiB":    { "OpenStack": 2977792, "Hadoop": 1028096 }
+      },
+      "why": "The block dictionary is a shared resource. A column that chooses it interns strings which later columns then see as already present and therefore free, so they cascade into dictionary references too. Every decision is locally optimal and the total is worse — on OpenStack the paths and timestamps that cascade into the dictionary lose the front coding they were exploiting. Hadoop's response is not monotonic in the threshold, which is the signature of the interaction rather than of a tunable optimum.",
+      "principled_fix": "Decide dictionary membership once for the whole block, before any column is encoded, which removes the cascade. Not built."
+    },
+    "compressed_dictionary_entry_pricing": {
+      "status": "implemented, off by default behind LOGPRESS_DICT_COMPRESSED_COST",
+      "measured": { "helps_Hadoop": "1,028,096 -> 987,136", "hurts_OpenStack": "2,871,296 -> 2,940,928" },
+      "why_off": "No single setting is right for both corpora, and the default must not regress anyone."
+    }
+  },
+  "implication_for_adaptive_layout": "The best configuration is demonstrably data-dependent: OpenStack wants measurement off and raw dictionary pricing, Hadoop wants both on, and the gap is 3-5% either way. That is the concrete case for choosing per corpus or per block rather than shipping one static answer, and `logpress advise` is what makes the choice measurable."
+}

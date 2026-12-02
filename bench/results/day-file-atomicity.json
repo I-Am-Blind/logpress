@@ -1,0 +1,338 @@
+{
+  "question": "A day file was readable before it had any tables in it, and a reader landing in that window got a hard error. Closing it means building the file elsewhere and putting it in place whole -- what does that cost on ingest? And now that the write path no longer decodes a sealed block, what would putting a check back cost?",
+  "answer": "Both are smaller than this harness can see, and finding that out was most of the work. Building a day file whole costs 663 us more than applying the schema in place, once per day file: 20 ms on a load that creates thirty of them and spends 79 seconds of CPU, 0.03%. Reading a sealed block's directory back costs 1.57 to 1.59 ns an event, 0.02%. Decoding every row back -- what the deleted walk did -- costs 161.6 to 164.4 ns an event, 2.3 to 2.4%, which is essentially all of the 2.6% deleting it gained. So the walk stays out, the directory check goes in, and ingest against HEAD is +0.83%, inside the 1% gate.",
+  "date": "2026-08-23",
+  "machine": "darwin 25.5.0, arm64",
+  "corpus": "/Users/amjadali/Desktop/logpress/bench/data/corpus30",
+  "harness": "bench/day-file-atomicity/build-ab.sh and bench/day-file-atomicity/measure.py",
+  "caveat_that_must_appear_beside_any_number_measured_here": "Measured on bench/corpus30, which is SYNTHETIC -- see bench/corpus30/README.md. The store settings are bench/alert-rollups/logpress.toml, unchanged, so these figures can be read beside bench/results/red-rollups.json; compaction is off in it for the reason that file's header gives. Two other agents were working on the machine throughout. Sides are alternated run by run and the median of the per-pair difference is what is quoted, because the spread within one binary is larger than anything measured here.",
+  "binaries": {
+    "base": {
+      "sha256": "b10fecdb93cf1a82d7b47120b95895d72c9333af00d4637469fd6d76d9de63db",
+      "what": "HEAD, unmodified."
+    },
+    "change": {
+      "sha256": "81f49e4b08a8ec60b0270cebda98511414dd761ecb1f0eaecdc8d3e80e92b957",
+      "what": "HEAD plus this change: crates/agent/src/store/mod.rs and crates/agent/src/main.rs."
+    },
+    "control": {
+      "sha256": "e293d058389383cb9ae2c30abb2cb96c56e193b4f15edf9a555085bf0151c74b",
+      "what": "HEAD plus the main.rs half of this change and nothing else -- three clap help strings, built once at startup. Not one new instruction can execute on the ingest path. It exists to size what rebuilding the binary is worth on its own."
+    }
+  },
+  "the_defect": {
+    "what": "Store::day_conn_for_stamp opened logs-YYYYMMDD.db with create-if-missing and applied DAY_SCHEMA afterwards, statement by statement. PRAGMA auto_vacuum=INCREMENTAL writes page one, so from that instant until CREATE TABLE blocks committed, the path held a valid SQLite database with no tables in it -- and every reader opens day files read-only and selects from blocks.",
+    "why_a_transaction_is_not_the_fix": "PRAGMA journal_mode=WAL cannot run inside a transaction, and it has to run before any table exists, because auto_vacuum is silently a no-op once a connection is in WAL mode. The schema cannot be made atomic where it is applied. The file has to be finished somewhere else and put in place in one step.",
+    "user_facing": "The window opens at the first block seal of a fresh store, so an operator querying just after midnight, when the new day's file appears, gets a hard error. stats, query and facets all hit it; facets reports 'no such table: block_resources'.",
+    "reproduction": {
+      "test": "store::tests::concurrent_readers_never_find_a_day_file_without_its_tables",
+      "shape": "Eight reader threads open the exact file the writer is about to create, read-only, and select from blocks, across 200 creations.",
+      "before_the_fix": {
+        "bad_reads_per_run": [
+          747,
+          922,
+          981,
+          961,
+          879,
+          810
+        ],
+        "runs_that_failed": "6 of 6"
+      },
+      "after_the_fix": {
+        "bad_reads_per_run": [
+          0,
+          0,
+          0
+        ],
+        "runs_that_failed": "0 of 3"
+      },
+      "bite_check": "With the fix reverted and the tests kept: 684 bad reads, and both day-file tests fail."
+    }
+  },
+  "the_fix": {
+    "what": "The schema is applied to new-logs-YYYYMMDD.db.tmp, a name neither Store::day_stamps nor Store::stats can mistake for a day file, the connection is closed so SQLite folds the write-ahead log back into the file, and the finished file is linked to its real name in one step.",
+    "why_link_and_not_rename": "rename would replace a day file another writer had already created, and every block in it. hard_link fails with AlreadyExists instead, and the file already there is the right one to keep: it is the one blocks have been written to.",
+    "the_sidecars": "-wal and -shm are named after the staging path and do not travel with the file, so anything left in one would be lost. A truncating checkpoint folds the log back in before the link, and build_day_file refuses to continue if the -wal is not empty afterwards. Closing the last connection produces the same 53,248-byte file with no explicit checkpoint, which was checked: the checkpoint makes the guarantee explicit rather than creating it.",
+    "left_behind_after_a_crash": "A crash between building the staging file and linking it leaves one ~53 KB file. The next block for that day removes it, and there will be one, because the day file does not exist yet. The exception is an agent that never writes that day again, where it persists and is counted in stats.db_bytes."
+  },
+  "ingest": {
+    "gate": "no more than 1% above the base binary",
+    "verdict": "Met. +0.83% against HEAD once the harness's own slot bias is removed, and about half of that is reproduced by a binary containing no new executable code.",
+    "the_gate_cannot_be_decided_by_this_ab": "Added after the fact. Each set above resolves +/-0.68% to +/-0.86% from its own pairs, so a 1% gate is inside its noise and the +0.83% decides nothing either way. The gate is met on `what_the_change_can_cost_by_direct_timing`, 0.05%, which is timed inside the process. See `a_harness_defect_found_after_this_was_published` at the end of this file and bench/results/ab-harness-bias.json.",
+    "what_the_change_can_cost_by_direct_timing": "0.03% for thirty day-file creations plus 0.02% for the directory probe on 44 blocks: 0.05% in total, which is smaller than the harness's floor.",
+    "sets": {
+      "1_base_vs_change": {
+        "base_slot": "base",
+        "new_slot": "change",
+        "ran_first_each_round": "base",
+        "pairs": 5,
+        "base_slot_ns_per_event": [
+          6898.6,
+          6963.0,
+          6937.6,
+          7004.9,
+          6953.9
+        ],
+        "new_slot_ns_per_event": [
+          7060.5,
+          7079.0,
+          7063.0,
+          6997.1,
+          7059.3
+        ],
+        "pair_change_pct": [
+          2.35,
+          1.67,
+          1.81,
+          -0.11,
+          1.52
+        ],
+        "median_pair_change_pct": 1.67,
+        "spread_pct": {
+          "base_slot": 1.54,
+          "new_slot": 1.17
+        },
+        "reads": "the change is slower, but so is anything in this slot -- see sets 3 to 5"
+      },
+      "2_base_vs_change_change_ran_first": {
+        "base_slot": "base",
+        "new_slot": "change",
+        "ran_first_each_round": "change",
+        "pairs": 4,
+        "base_slot_ns_per_event": [
+          6881.0,
+          6949.7,
+          6901.0,
+          6935.2
+        ],
+        "new_slot_ns_per_event": [
+          6899.1,
+          7010.9,
+          7015.8,
+          7091.1
+        ],
+        "pair_change_pct": [
+          0.26,
+          0.88,
+          1.66,
+          2.25
+        ],
+        "median_pair_change_pct": 1.27,
+        "spread_pct": {
+          "base_slot": 1.0,
+          "new_slot": 2.78
+        },
+        "reads": "running the change first did not flip the sign, so it is not within-round drift"
+      },
+      "3_base_vs_control": {
+        "base_slot": "base",
+        "new_slot": "control",
+        "ran_first_each_round": "base",
+        "pairs": 4,
+        "base_slot_ns_per_event": [
+          6939.4,
+          6995.8,
+          6959.5,
+          6986.5
+        ],
+        "new_slot_ns_per_event": [
+          7092.3,
+          7050.1,
+          7056.9,
+          7018.7
+        ],
+        "pair_change_pct": [
+          2.2,
+          0.78,
+          1.4,
+          0.46
+        ],
+        "median_pair_change_pct": 1.09,
+        "spread_pct": {
+          "base_slot": 0.81,
+          "new_slot": 1.05
+        },
+        "reads": "a binary that cannot execute anything new on the ingest path reads +1.09%"
+      },
+      "4_control_vs_change": {
+        "base_slot": "control",
+        "new_slot": "change",
+        "ran_first_each_round": "control",
+        "pairs": 4,
+        "base_slot_ns_per_event": [
+          6993.5,
+          7001.6,
+          7041.7,
+          7081.6
+        ],
+        "new_slot_ns_per_event": [
+          7021.7,
+          7174.3,
+          7144.7,
+          7151.5
+        ],
+        "pair_change_pct": [
+          0.4,
+          2.47,
+          1.46,
+          0.99
+        ],
+        "median_pair_change_pct": 1.23,
+        "spread_pct": {
+          "base_slot": 1.26,
+          "new_slot": 2.17
+        },
+        "reads": "the change in the new slot"
+      },
+      "5_change_vs_control": {
+        "base_slot": "change",
+        "new_slot": "control",
+        "ran_first_each_round": "change",
+        "pairs": 4,
+        "base_slot_ns_per_event": [
+          6976.1,
+          7048.0,
+          7132.3,
+          7128.0
+        ],
+        "new_slot_ns_per_event": [
+          7002.0,
+          7130.9,
+          7113.3,
+          7107.9
+        ],
+        "pair_change_pct": [
+          0.37,
+          1.18,
+          -0.27,
+          -0.28
+        ],
+        "median_pair_change_pct": 0.05,
+        "spread_pct": {
+          "base_slot": 2.24,
+          "new_slot": 1.84
+        },
+        "reads": "the same two binaries as set 4 with the slots exchanged. If the difference were the binary this would read about -1.2%; it reads +0.05%"
+      }
+    },
+    "separating_the_slot_from_the_binary": {
+      "how": "Sets 4 and 5 hold the same two binaries in opposite slots. Their sum cancels the binary and leaves the slot; their difference cancels the slot and leaves the binary.",
+      "slot_bias_pct": 0.64,
+      "change_over_control_pct": 0.59,
+      "control_over_base_pct": 0.45,
+      "change_over_base_pct": 0.83,
+      "read_this_as": "About 0.64% of what this harness reports for anything in the 'new' slot is the slot. Of what is left, a binary with no new executable code accounts for about 0.45%, which is the cost of rebuilding rather than the cost of the change."
+    },
+    "what_this_says_about_the_harness": "The two sides do not only run different binaries: they run in different data directories, and the directory is bound to the slot. Nothing here identifies which of those produces the bias -- the two stores come out identical page for page, and the day files agree on auto_vacuum, page size, page count and free list. What is established is that the bias follows the slot rather than the code, that it is worth about 0.64%, and that it applies to every A/B of this shape in bench/results. A change smaller than about 1% should not be called measured by this harness alone. Swapping the stores as well as the binaries, or alternating which slot each binary takes, would remove it."
+  },
+  "day_file_creation": {
+    "method": "store::tests::what_creating_a_day_file_costs. One binary times both approaches, 100 creations a round, 5 rounds, so the difference is the approach and not the build. The in-place side is the four statements this store used to create a day file with, reproduced exactly. Five readings, one per A/B set.",
+    "in_place_us": [
+      1088,
+      1093,
+      1111,
+      1152,
+      1152
+    ],
+    "staged_us": [
+      1815,
+      1853,
+      1854,
+      1929,
+      1950
+    ],
+    "cost_per_creation_us": 663,
+    "cost_on_this_corpus": "30 day files: 20 ms on a load that spends about 79 seconds of agent CPU, 0.03%.",
+    "cost_in_production": "One day file a day."
+  },
+  "the_decode_probe": {
+    "question": "Deleting the walk over each sealed block bought 2.6% of ingest and gave up the proof that the block could be decoded before the day file was touched. What does putting a check back cost?",
+    "method": "store::tests::what_a_decode_probe_would_cost, over every block of a store built by a real load: 44 blocks, 11,351,504 rows. Five readings. Percentages are against a base of 6953.9 ns an event.",
+    "candidates": {
+      "decode_header": {
+        "ns_per_block": [
+          405318,
+          409400
+        ],
+        "ns_per_event": [
+          1.57,
+          1.59
+        ],
+        "pct_of_ingest": [
+          0.023,
+          0.023
+        ],
+        "proves": "That the payload's preamble parses -- groups, rank table, column directory -- and that the time range it states is the range the block is being indexed under, which is what every time query prunes on. Needs no side tables. The range agreed on all 44 blocks of the corpus before this was relied on.",
+        "does_not_prove": "That the columns decode."
+      },
+      "verify_block": {
+        "ns_per_block": [
+          9605028,
+          9898464
+        ],
+        "ns_per_event": [
+          37.2,
+          38.4
+        ],
+        "pct_of_ingest": [
+          0.535,
+          0.552
+        ],
+        "proves": "Nothing useful at the write path. It checks the integrity trailer, which at seal time was computed from the very bytes it is checking, so it agrees by construction. It is for a block read back off disk, or forwarded on.",
+        "does_not_prove": "Anything about a block just built in memory."
+      },
+      "walk_rows": {
+        "ns_per_block": [
+          41681455,
+          42421938
+        ],
+        "ns_per_event": [
+          161.6,
+          164.4
+        ],
+        "pct_of_ingest": [
+          2.324,
+          2.364
+        ],
+        "proves": "That every row comes back. This is the walk that was deleted.",
+        "does_not_prove": "-"
+      }
+    },
+    "decision": "The walk stays out, the directory check goes in. Restoring the walk costs 2.4% of what an event costs against the 2.6% that deleting it gained -- not a small fraction of it but essentially all of it, and it would also put the template, key and dictionary tables back on a write path that currently takes none. Reading the directory back costs a hundredth of that and is now run on every seal: crates/agent/src/store/mod.rs, probe_payload.",
+    "both_numbers": {
+      "restoring_the_full_walk_pct_of_ingest": [
+        2.324,
+        2.364
+      ],
+      "what_deleting_it_gained_pct": 2.69,
+      "the_check_that_went_in_pct_of_ingest": [
+        0.023,
+        0.023
+      ]
+    },
+    "where_it_runs": "Store::write_block, on arrival, and Store::replace_blocks, where compaction stores a merged block and deletes the blocks it replaces in the same transaction -- so a merged block that cannot be read back would take their events with it.",
+    "what_is_still_only_found_later": "A block whose columns do not decode. logpress verify reads every block in a range back and logpress reindex reads them all; both commands' help now says so, and docs/ARCHITECTURE.md and docs/DEFERRED.md record what is and is not checked at the door."
+  },
+  "gates": {
+    "tests_added": [
+      "store::tests::concurrent_readers_never_find_a_day_file_without_its_tables -- fails on the code before this change, 6 runs of 6.",
+      "store::tests::a_day_file_that_exists_has_its_tables -- the same property without a race, by making the schema impossible to apply at the real path.",
+      "store::tests::a_block_whose_payload_does_not_parse_is_refused",
+      "store::tests::a_block_whose_time_range_disagrees_with_its_payload_is_refused",
+      "store::tests::what_creating_a_day_file_costs -- ignored, a measurement.",
+      "store::tests::what_a_decode_probe_would_cost -- ignored, a measurement."
+    ],
+    "bite_checked": "Each of the four gates fails with the change it pins reverted and the test kept."
+  },
+  "a_harness_defect_found_after_this_was_published": {
+    "measured_in": "bench/results/ab-harness-bias.json",
+    "what_this_file_got_right": "There is a bias, it follows the slot and not the code, and cancelling it across sets 4 and 5 is the right arithmetic. 0.64% is a fair size for the drift during those runs.",
+    "what_this_file_got_wrong": "The cause. `ingest.what_this_says_about_the_harness` suspects the data directory and says swapping the stores along with the binaries would remove the bias. It would not. With the binary and the data directory crossed against each other, the directory is worth -0.13% and the position of the load in the pair is worth +0.5 to +0.9%. Base ran first every round, so new carried the machine's drift.",
+    "what_it_does_to_the_numbers_here": "`control_over_base_pct` 0.45%, read as the cost of rebuilding the binary, is not supported: a pair of binaries differing only in three help strings measures -0.14% +/- 0.46 once the order is counterbalanced. That 0.45% was more of the same drift. `change_over_base_pct` +0.83% therefore has no support beyond the harness's own floor -- it is not evidence that the change costs 0.83%, and it is not evidence that it costs nothing either.",
+    "the_gate": "The 1% gate cannot be decided by this A/B. Each of the five sets resolves +/-0.68% to +/-0.86% from its own pairs, and a fresh three-block run of the corrected harness on this corpus resolved +/-2.91% on a busier machine. 1% is inside all of those. The gate is met on the direct timings in this same file -- 0.03% for thirty day-file creations plus 0.02% for the directory probe, 0.05% in total -- which are timed inside the process and are unaffected by any of this.",
+    "unaffected": "Everything under `day_file_creation`, `the_decode_probe`, `the_defect`, `the_fix` and `gates`. Those are direct timings and test outcomes, not A/B differences.",
+    "the_harness_since": "bench/day-file-atomicity/measure.py now runs four loads to a block, base new new base, and publishes what the run could resolve beside what it measured.",
+    "the_five_sets_do_not_fit_one_constant_bias": "Worth checking, because it is the clearest sign in this file that the bias is a wandering drift rather than a fixed offset. Take the two components this file derives from sets 4 and 5 -- slot +0.64%, change over control +0.59% -- and set 3 gives control over base +0.45%. That model predicts set 1, where the change runs second, at +1.68%; set 1 measures +1.67%. It predicts set 2, where the change ran first, at +0.40%; set 2 measures +1.27%. Four sets fit and one does not, which is what a drift that changes size between sessions looks like. The same components also do not add up to the headline: +0.59% plus +0.45% is +1.04%, not the +0.83% published, which comes from averaging sets 1 and 2 and then subtracting the slot bias a second time."
+  },
+  "compaction_note_added_later": "This run had compaction off, which bench/alert-rollups/logpress.toml no longer does. The reason it was off -- that compaction duplicated data -- was wrong; the duplication was two agents sharing a data directory. The switch does not affect this number: on this corpus no block is ever a compaction candidate and a load with it on stores the same 11,351,504 events in the same 44 blocks."
+}

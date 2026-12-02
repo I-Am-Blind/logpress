@@ -1,0 +1,2788 @@
+{
+  "question": "Does a canonicalised sequence of mined template ids name a code path that real traffic concentrates on, or does it name the request?",
+  "answer": "It names a path. On 11,175,629 lines of real production HDFS logs, 580,406 requests take 968 distinct paths; the ten busiest cover 85.6% of all requests and 0.07% of requests are on a path of their own. Even the naive hash -- no loop collapse, no concurrency handling -- gives 17,178 paths, top ten 54.8%, 1.73% unique. The premise holds, and it holds before the canonicalisation rather than because of it.",
+  "harness": "bench/path-fingerprints/report.py over crates/agent/examples/path-fingerprints.rs",
+  "module": "crates/agent/src/detect/fingerprint.rs",
+  "date": "2026-08-22",
+  "machine": "darwin 25.5.0, arm64",
+  "build": "cargo build --release --example path-fingerprints",
+  "binary_sha256": "c9b4e76fba5856adce965282aba1f1a320308c4e1d28753a2453f59023162437",
+  "caveat_that_must_appear_beside_any_number_measured_here": "Three of the four corpora are real production logs and one is synthetic and marked as a negative control. The real ones are still not a microservice fleet: HDFS is one storage system performing one operation, OpenStack's median request is a single line, and Hadoop has 110 requests. Concentration measured on a workload with little variety is the optimistic end of the range. What the numbers support is 'a fingerprint names a path, not a request' -- they do not predict a specific path count for any particular service. Separately, no raw log corpus carries the (service.name, host.name) pair a logpress event does, so the emitter that Canon::Regions partitions on is measured through two proxies, fine and coarse, and the gap between them is up to 7x. Any single-emitter figure quoted from here has to say which.",
+  "the_canonicalisation": {
+    "ladder": [
+      "sequence -- the raw template id sequence. The baseline.",
+      "runs -- adjacent repeats of one template collapsed to one.",
+      "cycles -- adjacent repeats of a block of up to 4 templates collapsed to one copy, which is what a two-line loop body needs.",
+      "regions -- cycles within each emitter's own lines, combined across emitters as a sorted multiset. The rung that survives concurrency.",
+      "set -- distinct templates, order and multiplicity both gone. Not a path; the floor, included to show how much information the rungs above it are still carrying."
+    ],
+    "proved_on_constructed_cases": {
+      "where": "crates/agent/tests/fingerprint.rs and the tests in crates/agent/src/detect/fingerprint.rs",
+      "loops": "a_loop_is_one_path_however_many_times_it_ran and a_two_line_loop_body_needs_cycle_collapse: three iterations and four are one path, and run-length collapse alone does nothing at all to a two-line loop body because no token is adjacent to a copy of itself.",
+      "concurrency": "a_replicated_write_is_one_path_whichever_replica_won: HDFS's three-replica write, arriving in lock step and arriving ragged. Both the naive hash and the cycle rule mint two paths; the region rule mints one.",
+      "the_limit_found_by_testing": "cycle_collapse_absorbs_a_fan_out_only_by_coincidence: a fan-out that happens to arrive in perfect lock step is indistinguishable from a loop, and the cycle rule collapses it. It is right there by accident. Only the emitter partition is right on purpose.",
+      "what_must_not_collapse": "an_error_branch_keeps_its_own_fingerprint: every rung, including the floor, still separates a request that took the error branch."
+    }
+  },
+  "corpora": {
+    "hdfs": {
+      "records": 11175629,
+      "requests": 580406,
+      "templates_mined": 71,
+      "records_stored_raw": 0,
+      "records_with_no_request_id": 0,
+      "lines_per_request": {
+        "max": 298,
+        "mean": 19.2548,
+        "p50": 19,
+        "p90": 25,
+        "p99": 32
+      },
+      "emitters_per_request": {
+        "fine": {
+          "max": 247,
+          "p50": 12,
+          "p90": 17
+        },
+        "coarse": {
+          "max": 8,
+          "p50": 4,
+          "p90": 5
+        }
+      },
+      "ladder": {
+        "sequence": {
+          "distinct_fingerprints": 17178,
+          "fingerprints_covering_50pct": 8,
+          "fingerprints_covering_90pct": 579,
+          "fingerprints_covering_99pct": 11374,
+          "fingerprints_per_1000_requests": 29.5965,
+          "requests": 580406,
+          "top10_share": 0.5478,
+          "unique_request_share": 0.0173,
+          "unique_requests": 10039
+        },
+        "runs": {
+          "distinct_fingerprints": 7523,
+          "fingerprints_covering_50pct": 6,
+          "fingerprints_covering_90pct": 168,
+          "fingerprints_covering_99pct": 2562,
+          "fingerprints_per_1000_requests": 12.9616,
+          "requests": 580406,
+          "top10_share": 0.5925,
+          "unique_request_share": 0.0071,
+          "unique_requests": 4119
+        },
+        "cycles": {
+          "distinct_fingerprints": 7057,
+          "fingerprints_covering_50pct": 6,
+          "fingerprints_covering_90pct": 136,
+          "fingerprints_covering_99pct": 2257,
+          "fingerprints_per_1000_requests": 12.1587,
+          "requests": 580406,
+          "top10_share": 0.6202,
+          "unique_request_share": 0.0066,
+          "unique_requests": 3844
+        },
+        "regions_fine_emitter": {
+          "distinct_fingerprints": 6650,
+          "fingerprints_covering_50pct": 9,
+          "fingerprints_covering_90pct": 156,
+          "fingerprints_covering_99pct": 2196,
+          "fingerprints_per_1000_requests": 11.4575,
+          "requests": 580406,
+          "top10_share": 0.5228,
+          "unique_request_share": 0.0058,
+          "unique_requests": 3347
+        },
+        "regions_coarse_emitter": {
+          "distinct_fingerprints": 968,
+          "fingerprints_covering_50pct": 1,
+          "fingerprints_covering_90pct": 16,
+          "fingerprints_covering_99pct": 126,
+          "fingerprints_per_1000_requests": 1.6678,
+          "requests": 580406,
+          "top10_share": 0.8562,
+          "unique_request_share": 0.0007,
+          "unique_requests": 389
+        },
+        "set": {
+          "distinct_fingerprints": 134,
+          "fingerprints_covering_50pct": 1,
+          "fingerprints_covering_90pct": 4,
+          "fingerprints_covering_99pct": 13,
+          "fingerprints_per_1000_requests": 0.2309,
+          "requests": 580406,
+          "top10_share": 0.9818,
+          "unique_request_share": 0.0001,
+          "unique_requests": 54
+        }
+      },
+      "by_route": {
+        "note": "A route is the template of the request's first line: the generic form of http.route, available on plain log lines.",
+        "fine_emitter": {
+          "distinct_fingerprints_max": 4432,
+          "distinct_fingerprints_p50": 9,
+          "distinct_fingerprints_p90": 3927,
+          "distinct_fingerprints_total": 8418,
+          "groups": 7
+        },
+        "coarse_emitter": {
+          "distinct_fingerprints_max": 655,
+          "distinct_fingerprints_p50": 7,
+          "distinct_fingerprints_p90": 618,
+          "distinct_fingerprints_total": 1303,
+          "groups": 7
+        }
+      },
+      "by_service": {
+        "fine_emitter": {
+          "distinct_fingerprints_max": 4433,
+          "distinct_fingerprints_p50": 3955,
+          "distinct_fingerprints_p90": 4433,
+          "distinct_fingerprints_total": 8399,
+          "groups": 4
+        },
+        "coarse_emitter": {
+          "distinct_fingerprints_max": 676,
+          "distinct_fingerprints_p50": 619,
+          "distinct_fingerprints_p90": 676,
+          "distinct_fingerprints_total": 1303,
+          "groups": 4
+        }
+      },
+      "registry": {
+        "coarse_emitter_1d": {
+          "bucket_rollup_bytes": 36864,
+          "bucket_rows": 1607,
+          "bytes_per_bucket_row": 22.9396,
+          "bytes_per_path_row": 44.0092,
+          "first_occurrence_lookups": 1303,
+          "first_occurrence_sqlite_ns_p50": 2916,
+          "first_occurrence_sqlite_ns_worst": 4834,
+          "path_registry_bytes": 57344,
+          "path_rows": 1303,
+          "total_bytes": 94208
+        },
+        "coarse_emitter_1h": {
+          "bucket_rollup_bytes": 69632,
+          "bucket_rows": 3011,
+          "bytes_per_bucket_row": 23.1259,
+          "bytes_per_path_row": 44.0092,
+          "first_occurrence_lookups": 1303,
+          "first_occurrence_sqlite_ns_p50": 2875,
+          "first_occurrence_sqlite_ns_worst": 4750,
+          "path_registry_bytes": 57344,
+          "path_rows": 1303,
+          "total_bytes": 126976
+        },
+        "coarse_emitter_1m": {
+          "bucket_rollup_bytes": 540672,
+          "bucket_rows": 24794,
+          "bytes_per_bucket_row": 21.8066,
+          "bytes_per_path_row": 44.0092,
+          "first_occurrence_lookups": 1303,
+          "first_occurrence_sqlite_ns_p50": 2875,
+          "first_occurrence_sqlite_ns_worst": 6083,
+          "path_registry_bytes": 57344,
+          "path_rows": 1303,
+          "total_bytes": 598016
+        },
+        "fine_emitter_1d": {
+          "bucket_rollup_bytes": 204800,
+          "bucket_rows": 10107,
+          "bytes_per_bucket_row": 20.2632,
+          "bytes_per_path_row": 35.5201,
+          "first_occurrence_lookups": 8418,
+          "first_occurrence_sqlite_ns_p50": 2917,
+          "first_occurrence_sqlite_ns_worst": 9958,
+          "path_registry_bytes": 299008,
+          "path_rows": 8418,
+          "total_bytes": 503808
+        },
+        "fine_emitter_1h": {
+          "bucket_rollup_bytes": 331776,
+          "bucket_rows": 15882,
+          "bytes_per_bucket_row": 20.8901,
+          "bytes_per_path_row": 35.5201,
+          "first_occurrence_lookups": 8418,
+          "first_occurrence_sqlite_ns_p50": 2875,
+          "first_occurrence_sqlite_ns_worst": 17667,
+          "path_registry_bytes": 299008,
+          "path_rows": 8418,
+          "total_bytes": 630784
+        },
+        "fine_emitter_1m": {
+          "bucket_rollup_bytes": 1871872,
+          "bucket_rows": 86375,
+          "bytes_per_bucket_row": 21.6715,
+          "bytes_per_path_row": 35.5201,
+          "first_occurrence_lookups": 8418,
+          "first_occurrence_sqlite_ns_p50": 2875,
+          "first_occurrence_sqlite_ns_worst": 17459,
+          "path_registry_bytes": 299008,
+          "path_rows": 8418,
+          "total_bytes": 2170880
+        }
+      },
+      "novelty_per_day": {
+        "coarse_emitter_1d": {
+          "buckets": 3,
+          "new_paths_in_first_bucket": 295,
+          "new_paths_per_bucket_after_the_first": {
+            "max": 798,
+            "mean": 504.0,
+            "median": 798
+          },
+          "series": [
+            {
+              "bucket": 0,
+              "new_paths": 295,
+              "requests": 57032
+            },
+            {
+              "bucket": 1,
+              "new_paths": 798,
+              "requests": 231508
+            },
+            {
+              "bucket": 2,
+              "new_paths": 210,
+              "requests": 291866
+            }
+          ]
+        },
+        "coarse_emitter_1h": {
+          "buckets": 30,
+          "new_paths_in_first_bucket": 150,
+          "new_paths_per_bucket_after_the_first": {
+            "max": 432,
+            "mean": 39.7586,
+            "median": 11
+          },
+          "series": [
+            {
+              "bucket": 0,
+              "new_paths": 150,
+              "requests": 14771
+            },
+            {
+              "bucket": 1,
+              "new_paths": 105,
+              "requests": 21615
+            },
+            {
+              "bucket": 2,
+              "new_paths": 40,
+              "requests": 20646
+            },
+            {
+              "bucket": 3,
+              "new_paths": 7,
+              "requests": 13204
+            },
+            {
+              "bucket": 4,
+              "new_paths": 432,
+              "requests": 34159
+            },
+            {
+              "bucket": 5,
+              "new_paths": 12,
+              "requests": 3121
+            },
+            {
+              "bucket": 6,
+              "new_paths": 1,
+              "requests": 645
+            },
+            {
+              "bucket": 7,
+              "new_paths": 0,
+              "requests": 1
+            },
+            {
+              "bucket": 8,
+              "new_paths": 5,
+              "requests": 10
+            },
+            {
+              "bucket": 9,
+              "new_paths": 3,
+              "requests": 11
+            },
+            {
+              "bucket": 10,
+              "new_paths": 29,
+              "requests": 16470
+            },
+            {
+              "bucket": 11,
+              "new_paths": 127,
+              "requests": 34542
+            },
+            {
+              "bucket": 12,
+              "new_paths": 114,
+              "requests": 22388
+            },
+            {
+              "bucket": 13,
+              "new_paths": 11,
+              "requests": 19451
+            },
+            {
+              "bucket": 14,
+              "new_paths": 1,
+              "requests": 13474
+            },
+            {
+              "bucket": 15,
+              "new_paths": 2,
+              "requests": 140
+            },
+            {
+              "bucket": 16,
+              "new_paths": 10,
+              "requests": 620
+            },
+            {
+              "bucket": 17,
+              "new_paths": 24,
+              "requests": 34132
+            },
+            {
+              "bucket": 18,
+              "new_paths": 14,
+              "requests": 33100
+            },
+            {
+              "bucket": 19,
+              "new_paths": 6,
+              "requests": 6040
+            },
+            {
+              "bucket": 20,
+              "new_paths": 8,
+              "requests": 14373
+            },
+            {
+              "bucket": 21,
+              "new_paths": 67,
+              "requests": 34589
+            },
+            {
+              "bucket": 22,
+              "new_paths": 39,
+              "requests": 32939
+            },
+            {
+              "bucket": 23,
+              "new_paths": 10,
+              "requests": 34931
+            },
+            {
+              "bucket": 24,
+              "new_paths": 25,
+              "requests": 32757
+            },
+            {
+              "bucket": 25,
+              "new_paths": 18,
+              "requests": 34582
+            },
+            {
+              "bucket": 26,
+              "new_paths": 26,
+              "requests": 34845
+            },
+            {
+              "bucket": 27,
+              "new_paths": 11,
+              "requests": 36525
+            },
+            {
+              "bucket": 28,
+              "new_paths": 6,
+              "requests": 35411
+            },
+            {
+              "bucket": 29,
+              "new_paths": 0,
+              "requests": 914
+            }
+          ]
+        },
+        "fine_emitter_1d": {
+          "buckets": 3,
+          "new_paths_in_first_bucket": 2936,
+          "new_paths_per_bucket_after_the_first": {
+            "max": 4575,
+            "mean": 2741.0,
+            "median": 4575
+          },
+          "series": [
+            {
+              "bucket": 0,
+              "new_paths": 2936,
+              "requests": 57032
+            },
+            {
+              "bucket": 1,
+              "new_paths": 4575,
+              "requests": 231508
+            },
+            {
+              "bucket": 2,
+              "new_paths": 907,
+              "requests": 291866
+            }
+          ]
+        },
+        "fine_emitter_1h": {
+          "buckets": 30,
+          "new_paths_in_first_bucket": 1437,
+          "new_paths_per_bucket_after_the_first": {
+            "max": 1638,
+            "mean": 240.7241,
+            "median": 78
+          },
+          "series": [
+            {
+              "bucket": 0,
+              "new_paths": 1437,
+              "requests": 14771
+            },
+            {
+              "bucket": 1,
+              "new_paths": 1137,
+              "requests": 21615
+            },
+            {
+              "bucket": 2,
+              "new_paths": 362,
+              "requests": 20646
+            },
+            {
+              "bucket": 3,
+              "new_paths": 78,
+              "requests": 13204
+            },
+            {
+              "bucket": 4,
+              "new_paths": 1638,
+              "requests": 34159
+            },
+            {
+              "bucket": 5,
+              "new_paths": 63,
+              "requests": 3121
+            },
+            {
+              "bucket": 6,
+              "new_paths": 6,
+              "requests": 645
+            },
+            {
+              "bucket": 7,
+              "new_paths": 1,
+              "requests": 1
+            },
+            {
+              "bucket": 8,
+              "new_paths": 7,
+              "requests": 10
+            },
+            {
+              "bucket": 9,
+              "new_paths": 10,
+              "requests": 11
+            },
+            {
+              "bucket": 10,
+              "new_paths": 314,
+              "requests": 16470
+            },
+            {
+              "bucket": 11,
+              "new_paths": 1060,
+              "requests": 34542
+            },
+            {
+              "bucket": 12,
+              "new_paths": 952,
+              "requests": 22388
+            },
+            {
+              "bucket": 13,
+              "new_paths": 130,
+              "requests": 19451
+            },
+            {
+              "bucket": 14,
+              "new_paths": 39,
+              "requests": 13474
+            },
+            {
+              "bucket": 15,
+              "new_paths": 4,
+              "requests": 140
+            },
+            {
+              "bucket": 16,
+              "new_paths": 39,
+              "requests": 620
+            },
+            {
+              "bucket": 17,
+              "new_paths": 115,
+              "requests": 34132
+            },
+            {
+              "bucket": 18,
+              "new_paths": 104,
+              "requests": 33100
+            },
+            {
+              "bucket": 19,
+              "new_paths": 15,
+              "requests": 6040
+            },
+            {
+              "bucket": 20,
+              "new_paths": 32,
+              "requests": 14373
+            },
+            {
+              "bucket": 21,
+              "new_paths": 245,
+              "requests": 34589
+            },
+            {
+              "bucket": 22,
+              "new_paths": 226,
+              "requests": 32939
+            },
+            {
+              "bucket": 23,
+              "new_paths": 91,
+              "requests": 34931
+            },
+            {
+              "bucket": 24,
+              "new_paths": 82,
+              "requests": 32757
+            },
+            {
+              "bucket": 25,
+              "new_paths": 81,
+              "requests": 34582
+            },
+            {
+              "bucket": 26,
+              "new_paths": 60,
+              "requests": 34845
+            },
+            {
+              "bucket": 27,
+              "new_paths": 50,
+              "requests": 36525
+            },
+            {
+              "bucket": 28,
+              "new_paths": 37,
+              "requests": 35411
+            },
+            {
+              "bucket": 29,
+              "new_paths": 3,
+              "requests": 914
+            }
+          ]
+        }
+      },
+      "first_occurrence_in_memory_ns": {
+        "p50": 7,
+        "probes": 1000,
+        "worst": 7
+      },
+      "harness_seconds": {
+        "mine": 45.3962,
+        "total": 94.985
+      },
+      "notes": [
+        "Real production logs: Loghub HDFS_v1, 1.56 GB, 11,175,629 lines from a 203-node Hadoop cluster.",
+        "A request is one HDFS block's whole life, grouped by the blk_ id the lines carry. 580,406 of them.",
+        "Genuinely concurrent: every block is written to three datanodes at once, and their lines interleave differently every time.",
+        "The corpus is one storage system doing one thing over and over, so its concentration is the optimistic end of the range, not a typical microservice."
+      ]
+    },
+    "openstack": {
+      "records": 207632,
+      "requests": 90406,
+      "templates_mined": 74,
+      "records_stored_raw": 0,
+      "records_with_no_request_id": 15458,
+      "lines_per_request": {
+        "max": 52349,
+        "mean": 2.1257,
+        "p50": 1,
+        "p90": 1,
+        "p99": 12
+      },
+      "emitters_per_request": {
+        "fine": {
+          "max": 2,
+          "p50": 1,
+          "p90": 1
+        },
+        "coarse": {
+          "max": 2,
+          "p50": 1,
+          "p90": 1
+        }
+      },
+      "ladder": {
+        "sequence": {
+          "distinct_fingerprints": 20,
+          "fingerprints_covering_50pct": 1,
+          "fingerprints_covering_90pct": 4,
+          "fingerprints_covering_99pct": 9,
+          "fingerprints_per_1000_requests": 0.2212,
+          "requests": 90406,
+          "top10_share": 0.9934,
+          "unique_request_share": 0.0001,
+          "unique_requests": 6
+        },
+        "runs": {
+          "distinct_fingerprints": 20,
+          "fingerprints_covering_50pct": 1,
+          "fingerprints_covering_90pct": 4,
+          "fingerprints_covering_99pct": 9,
+          "fingerprints_per_1000_requests": 0.2212,
+          "requests": 90406,
+          "top10_share": 0.9934,
+          "unique_request_share": 0.0001,
+          "unique_requests": 6
+        },
+        "cycles": {
+          "distinct_fingerprints": 20,
+          "fingerprints_covering_50pct": 1,
+          "fingerprints_covering_90pct": 4,
+          "fingerprints_covering_99pct": 9,
+          "fingerprints_per_1000_requests": 0.2212,
+          "requests": 90406,
+          "top10_share": 0.9934,
+          "unique_request_share": 0.0001,
+          "unique_requests": 6
+        },
+        "regions_fine_emitter": {
+          "distinct_fingerprints": 20,
+          "fingerprints_covering_50pct": 1,
+          "fingerprints_covering_90pct": 4,
+          "fingerprints_covering_99pct": 9,
+          "fingerprints_per_1000_requests": 0.2212,
+          "requests": 90406,
+          "top10_share": 0.9934,
+          "unique_request_share": 0.0001,
+          "unique_requests": 6
+        },
+        "regions_coarse_emitter": {
+          "distinct_fingerprints": 20,
+          "fingerprints_covering_50pct": 1,
+          "fingerprints_covering_90pct": 4,
+          "fingerprints_covering_99pct": 9,
+          "fingerprints_per_1000_requests": 0.2212,
+          "requests": 90406,
+          "top10_share": 0.9934,
+          "unique_request_share": 0.0001,
+          "unique_requests": 6
+        },
+        "set": {
+          "distinct_fingerprints": 20,
+          "fingerprints_covering_50pct": 1,
+          "fingerprints_covering_90pct": 4,
+          "fingerprints_covering_99pct": 9,
+          "fingerprints_per_1000_requests": 0.2212,
+          "requests": 90406,
+          "top10_share": 0.9934,
+          "unique_request_share": 0.0001,
+          "unique_requests": 6
+        }
+      },
+      "by_route": {
+        "note": "A route is the template of the request's first line: the generic form of http.route, available on plain log lines.",
+        "fine_emitter": {
+          "distinct_fingerprints_max": 5,
+          "distinct_fingerprints_p50": 1,
+          "distinct_fingerprints_p90": 3,
+          "distinct_fingerprints_total": 20,
+          "groups": 12
+        },
+        "coarse_emitter": {
+          "distinct_fingerprints_max": 5,
+          "distinct_fingerprints_p50": 1,
+          "distinct_fingerprints_p90": 3,
+          "distinct_fingerprints_total": 20,
+          "groups": 12
+        }
+      },
+      "by_service": {
+        "fine_emitter": {
+          "distinct_fingerprints_max": 13,
+          "distinct_fingerprints_p50": 5,
+          "distinct_fingerprints_p90": 13,
+          "distinct_fingerprints_total": 20,
+          "groups": 3
+        },
+        "coarse_emitter": {
+          "distinct_fingerprints_max": 13,
+          "distinct_fingerprints_p50": 5,
+          "distinct_fingerprints_p90": 13,
+          "distinct_fingerprints_total": 20,
+          "groups": 3
+        }
+      },
+      "registry": {
+        "coarse_emitter_1d": {
+          "bucket_rollup_bytes": 4096,
+          "bucket_rows": 34,
+          "bytes_per_bucket_row": 120.4706,
+          "bytes_per_path_row": 409.6,
+          "first_occurrence_lookups": 20,
+          "first_occurrence_sqlite_ns_p50": 2875,
+          "first_occurrence_sqlite_ns_worst": 3958,
+          "path_registry_bytes": 8192,
+          "path_rows": 20,
+          "total_bytes": 12288
+        },
+        "coarse_emitter_1h": {
+          "bucket_rollup_bytes": 12288,
+          "bucket_rows": 229,
+          "bytes_per_bucket_row": 53.6594,
+          "bytes_per_path_row": 409.6,
+          "first_occurrence_lookups": 20,
+          "first_occurrence_sqlite_ns_p50": 2875,
+          "first_occurrence_sqlite_ns_worst": 3708,
+          "path_registry_bytes": 8192,
+          "path_rows": 20,
+          "total_bytes": 20480
+        },
+        "coarse_emitter_1m": {
+          "bucket_rollup_bytes": 212992,
+          "bucket_rows": 9531,
+          "bytes_per_bucket_row": 22.3473,
+          "bytes_per_path_row": 409.6,
+          "first_occurrence_lookups": 20,
+          "first_occurrence_sqlite_ns_p50": 2916,
+          "first_occurrence_sqlite_ns_worst": 4208,
+          "path_registry_bytes": 8192,
+          "path_rows": 20,
+          "total_bytes": 221184
+        },
+        "fine_emitter_1d": {
+          "bucket_rollup_bytes": 4096,
+          "bucket_rows": 34,
+          "bytes_per_bucket_row": 120.4706,
+          "bytes_per_path_row": 409.6,
+          "first_occurrence_lookups": 20,
+          "first_occurrence_sqlite_ns_p50": 2875,
+          "first_occurrence_sqlite_ns_worst": 4875,
+          "path_registry_bytes": 8192,
+          "path_rows": 20,
+          "total_bytes": 12288
+        },
+        "fine_emitter_1h": {
+          "bucket_rollup_bytes": 12288,
+          "bucket_rows": 229,
+          "bytes_per_bucket_row": 53.6594,
+          "bytes_per_path_row": 409.6,
+          "first_occurrence_lookups": 20,
+          "first_occurrence_sqlite_ns_p50": 2833,
+          "first_occurrence_sqlite_ns_worst": 3792,
+          "path_registry_bytes": 8192,
+          "path_rows": 20,
+          "total_bytes": 20480
+        },
+        "fine_emitter_1m": {
+          "bucket_rollup_bytes": 212992,
+          "bucket_rows": 9531,
+          "bytes_per_bucket_row": 22.3473,
+          "bytes_per_path_row": 409.6,
+          "first_occurrence_lookups": 20,
+          "first_occurrence_sqlite_ns_p50": 2958,
+          "first_occurrence_sqlite_ns_worst": 15958,
+          "path_registry_bytes": 8192,
+          "path_rows": 20,
+          "total_bytes": 221184
+        }
+      },
+      "novelty_per_day": {
+        "coarse_emitter_1d": {
+          "buckets": 3,
+          "new_paths_in_first_bucket": 11,
+          "new_paths_per_bucket_after_the_first": {
+            "max": 9,
+            "mean": 4.5,
+            "median": 9
+          },
+          "series": [
+            {
+              "bucket": 0,
+              "new_paths": 11,
+              "requests": 8641
+            },
+            {
+              "bucket": 1,
+              "new_paths": 9,
+              "requests": 57273
+            },
+            {
+              "bucket": 2,
+              "new_paths": 0,
+              "requests": 24492
+            }
+          ]
+        },
+        "coarse_emitter_1h": {
+          "buckets": 32,
+          "new_paths_in_first_bucket": 11,
+          "new_paths_per_bucket_after_the_first": {
+            "max": 6,
+            "mean": 0.2903,
+            "median": 0
+          },
+          "series": [
+            {
+              "bucket": 0,
+              "new_paths": 11,
+              "requests": 1325
+            },
+            {
+              "bucket": 1,
+              "new_paths": 0,
+              "requests": 3754
+            },
+            {
+              "bucket": 2,
+              "new_paths": 0,
+              "requests": 3562
+            },
+            {
+              "bucket": 3,
+              "new_paths": 6,
+              "requests": 3777
+            },
+            {
+              "bucket": 4,
+              "new_paths": 0,
+              "requests": 3792
+            },
+            {
+              "bucket": 5,
+              "new_paths": 0,
+              "requests": 3784
+            },
+            {
+              "bucket": 6,
+              "new_paths": 0,
+              "requests": 3806
+            },
+            {
+              "bucket": 7,
+              "new_paths": 0,
+              "requests": 3786
+            },
+            {
+              "bucket": 8,
+              "new_paths": 0,
+              "requests": 3789
+            },
+            {
+              "bucket": 9,
+              "new_paths": 2,
+              "requests": 1573
+            },
+            {
+              "bucket": 10,
+              "new_paths": 1,
+              "requests": 2773
+            },
+            {
+              "bucket": 11,
+              "new_paths": 0,
+              "requests": 3772
+            },
+            {
+              "bucket": 12,
+              "new_paths": 0,
+              "requests": 3781
+            },
+            {
+              "bucket": 13,
+              "new_paths": 0,
+              "requests": 3759
+            },
+            {
+              "bucket": 14,
+              "new_paths": 0,
+              "requests": 3777
+            },
+            {
+              "bucket": 15,
+              "new_paths": 0,
+              "requests": 3780
+            },
+            {
+              "bucket": 16,
+              "new_paths": 0,
+              "requests": 3755
+            },
+            {
+              "bucket": 17,
+              "new_paths": 0,
+              "requests": 3781
+            },
+            {
+              "bucket": 18,
+              "new_paths": 0,
+              "requests": 3788
+            },
+            {
+              "bucket": 19,
+              "new_paths": 0,
+              "requests": 3769
+            },
+            {
+              "bucket": 20,
+              "new_paths": 0,
+              "requests": 3790
+            },
+            {
+              "bucket": 21,
+              "new_paths": 0,
+              "requests": 3790
+            },
+            {
+              "bucket": 22,
+              "new_paths": 0,
+              "requests": 3755
+            },
+            {
+              "bucket": 23,
+              "new_paths": 0,
+              "requests": 3804
+            },
+            {
+              "bucket": 24,
+              "new_paths": 0,
+              "requests": 3764
+            },
+            {
+              "bucket": 25,
+              "new_paths": 0,
+              "requests": 1612
+            },
+            {
+              "bucket": 26,
+              "new_paths": 0,
+              "requests": 42
+            },
+            {
+              "bucket": 27,
+              "new_paths": 0,
+              "requests": 41
+            },
+            {
+              "bucket": 28,
+              "new_paths": 0,
+              "requests": 41
+            },
+            {
+              "bucket": 29,
+              "new_paths": 0,
+              "requests": 42
+            },
+            {
+              "bucket": 30,
+              "new_paths": 0,
+              "requests": 41
+            },
+            {
+              "bucket": 31,
+              "new_paths": 0,
+              "requests": 1
+            }
+          ]
+        },
+        "fine_emitter_1d": {
+          "buckets": 3,
+          "new_paths_in_first_bucket": 11,
+          "new_paths_per_bucket_after_the_first": {
+            "max": 9,
+            "mean": 4.5,
+            "median": 9
+          },
+          "series": [
+            {
+              "bucket": 0,
+              "new_paths": 11,
+              "requests": 8641
+            },
+            {
+              "bucket": 1,
+              "new_paths": 9,
+              "requests": 57273
+            },
+            {
+              "bucket": 2,
+              "new_paths": 0,
+              "requests": 24492
+            }
+          ]
+        },
+        "fine_emitter_1h": {
+          "buckets": 32,
+          "new_paths_in_first_bucket": 11,
+          "new_paths_per_bucket_after_the_first": {
+            "max": 6,
+            "mean": 0.2903,
+            "median": 0
+          },
+          "series": [
+            {
+              "bucket": 0,
+              "new_paths": 11,
+              "requests": 1325
+            },
+            {
+              "bucket": 1,
+              "new_paths": 0,
+              "requests": 3754
+            },
+            {
+              "bucket": 2,
+              "new_paths": 0,
+              "requests": 3562
+            },
+            {
+              "bucket": 3,
+              "new_paths": 6,
+              "requests": 3777
+            },
+            {
+              "bucket": 4,
+              "new_paths": 0,
+              "requests": 3792
+            },
+            {
+              "bucket": 5,
+              "new_paths": 0,
+              "requests": 3784
+            },
+            {
+              "bucket": 6,
+              "new_paths": 0,
+              "requests": 3806
+            },
+            {
+              "bucket": 7,
+              "new_paths": 0,
+              "requests": 3786
+            },
+            {
+              "bucket": 8,
+              "new_paths": 0,
+              "requests": 3789
+            },
+            {
+              "bucket": 9,
+              "new_paths": 2,
+              "requests": 1573
+            },
+            {
+              "bucket": 10,
+              "new_paths": 1,
+              "requests": 2773
+            },
+            {
+              "bucket": 11,
+              "new_paths": 0,
+              "requests": 3772
+            },
+            {
+              "bucket": 12,
+              "new_paths": 0,
+              "requests": 3781
+            },
+            {
+              "bucket": 13,
+              "new_paths": 0,
+              "requests": 3759
+            },
+            {
+              "bucket": 14,
+              "new_paths": 0,
+              "requests": 3777
+            },
+            {
+              "bucket": 15,
+              "new_paths": 0,
+              "requests": 3780
+            },
+            {
+              "bucket": 16,
+              "new_paths": 0,
+              "requests": 3755
+            },
+            {
+              "bucket": 17,
+              "new_paths": 0,
+              "requests": 3781
+            },
+            {
+              "bucket": 18,
+              "new_paths": 0,
+              "requests": 3788
+            },
+            {
+              "bucket": 19,
+              "new_paths": 0,
+              "requests": 3769
+            },
+            {
+              "bucket": 20,
+              "new_paths": 0,
+              "requests": 3790
+            },
+            {
+              "bucket": 21,
+              "new_paths": 0,
+              "requests": 3790
+            },
+            {
+              "bucket": 22,
+              "new_paths": 0,
+              "requests": 3755
+            },
+            {
+              "bucket": 23,
+              "new_paths": 0,
+              "requests": 3804
+            },
+            {
+              "bucket": 24,
+              "new_paths": 0,
+              "requests": 3764
+            },
+            {
+              "bucket": 25,
+              "new_paths": 0,
+              "requests": 1612
+            },
+            {
+              "bucket": 26,
+              "new_paths": 0,
+              "requests": 42
+            },
+            {
+              "bucket": 27,
+              "new_paths": 0,
+              "requests": 41
+            },
+            {
+              "bucket": 28,
+              "new_paths": 0,
+              "requests": 41
+            },
+            {
+              "bucket": 29,
+              "new_paths": 0,
+              "requests": 42
+            },
+            {
+              "bucket": 30,
+              "new_paths": 0,
+              "requests": 41
+            },
+            {
+              "bucket": 31,
+              "new_paths": 0,
+              "requests": 1
+            }
+          ]
+        }
+      },
+      "first_occurrence_in_memory_ns": {
+        "p50": 8,
+        "probes": 20,
+        "worst": 16
+      },
+      "harness_seconds": {
+        "mine": 2.1485,
+        "total": 4.4137
+      },
+      "notes": [
+        "Real production logs: Loghub OpenStack, 61 MB, 207,632 lines from nova-api, nova-compute and nova-scheduler.",
+        "A request is a req-<uuid> API request context. 90,406 of them, but the median one is a single line, so most fingerprints here are one template and the path structure is thin.",
+        "Two ids are not requests at all: req-addc1839... carries 52,349 lines and req-3ea4052c... carries 12,248, together 34% of all grouped lines. They are the shared context periodic tasks log under. A production deployment would have the same problem with any id that is reused, and a detector has to be able to exclude one."
+      ]
+    },
+    "hadoop": {
+      "records": 179993,
+      "requests": 110,
+      "templates_mined": 292,
+      "records_stored_raw": 0,
+      "records_with_no_request_id": 178116,
+      "lines_per_request": {
+        "max": 69,
+        "mean": 17.0636,
+        "p50": 16,
+        "p90": 25,
+        "p99": 35
+      },
+      "emitters_per_request": {
+        "fine": {
+          "max": 2,
+          "p50": 1,
+          "p90": 1
+        },
+        "coarse": {
+          "max": 2,
+          "p50": 1,
+          "p90": 1
+        }
+      },
+      "ladder": {
+        "sequence": {
+          "distinct_fingerprints": 43,
+          "fingerprints_covering_50pct": 11,
+          "fingerprints_covering_90pct": 32,
+          "fingerprints_covering_99pct": 42,
+          "fingerprints_per_1000_requests": 390.9091,
+          "requests": 110,
+          "top10_share": 0.4818,
+          "unique_request_share": 0.1182,
+          "unique_requests": 13
+        },
+        "runs": {
+          "distinct_fingerprints": 5,
+          "fingerprints_covering_50pct": 2,
+          "fingerprints_covering_90pct": 2,
+          "fingerprints_covering_99pct": 4,
+          "fingerprints_per_1000_requests": 45.4545,
+          "requests": 110,
+          "top10_share": 1.0,
+          "unique_request_share": 0.0273,
+          "unique_requests": 3
+        },
+        "cycles": {
+          "distinct_fingerprints": 5,
+          "fingerprints_covering_50pct": 2,
+          "fingerprints_covering_90pct": 2,
+          "fingerprints_covering_99pct": 4,
+          "fingerprints_per_1000_requests": 45.4545,
+          "requests": 110,
+          "top10_share": 1.0,
+          "unique_request_share": 0.0273,
+          "unique_requests": 3
+        },
+        "regions_fine_emitter": {
+          "distinct_fingerprints": 4,
+          "fingerprints_covering_50pct": 2,
+          "fingerprints_covering_90pct": 2,
+          "fingerprints_covering_99pct": 3,
+          "fingerprints_per_1000_requests": 36.3636,
+          "requests": 110,
+          "top10_share": 1.0,
+          "unique_request_share": 0.0091,
+          "unique_requests": 1
+        },
+        "regions_coarse_emitter": {
+          "distinct_fingerprints": 4,
+          "fingerprints_covering_50pct": 2,
+          "fingerprints_covering_90pct": 2,
+          "fingerprints_covering_99pct": 3,
+          "fingerprints_per_1000_requests": 36.3636,
+          "requests": 110,
+          "top10_share": 1.0,
+          "unique_request_share": 0.0091,
+          "unique_requests": 1
+        },
+        "set": {
+          "distinct_fingerprints": 4,
+          "fingerprints_covering_50pct": 2,
+          "fingerprints_covering_90pct": 2,
+          "fingerprints_covering_99pct": 3,
+          "fingerprints_per_1000_requests": 36.3636,
+          "requests": 110,
+          "top10_share": 1.0,
+          "unique_request_share": 0.0091,
+          "unique_requests": 1
+        }
+      },
+      "by_route": {
+        "note": "A route is the template of the request's first line: the generic form of http.route, available on plain log lines.",
+        "fine_emitter": {
+          "distinct_fingerprints_max": 2,
+          "distinct_fingerprints_p50": 1,
+          "distinct_fingerprints_p90": 2,
+          "distinct_fingerprints_total": 4,
+          "groups": 3
+        },
+        "coarse_emitter": {
+          "distinct_fingerprints_max": 2,
+          "distinct_fingerprints_p50": 1,
+          "distinct_fingerprints_p90": 2,
+          "distinct_fingerprints_total": 4,
+          "groups": 3
+        }
+      },
+      "by_service": {
+        "fine_emitter": {
+          "distinct_fingerprints_max": 4,
+          "distinct_fingerprints_p50": 4,
+          "distinct_fingerprints_p90": 4,
+          "distinct_fingerprints_total": 4,
+          "groups": 1
+        },
+        "coarse_emitter": {
+          "distinct_fingerprints_max": 4,
+          "distinct_fingerprints_p50": 4,
+          "distinct_fingerprints_p90": 4,
+          "distinct_fingerprints_total": 4,
+          "groups": 1
+        }
+      },
+      "registry": {
+        "coarse_emitter_1d": {
+          "bucket_rollup_bytes": 4096,
+          "bucket_rows": 8,
+          "bytes_per_bucket_row": 512.0,
+          "bytes_per_path_row": 2048.0,
+          "first_occurrence_lookups": 4,
+          "first_occurrence_sqlite_ns_p50": 3584,
+          "first_occurrence_sqlite_ns_worst": 4875,
+          "path_registry_bytes": 8192,
+          "path_rows": 4,
+          "total_bytes": 12288
+        },
+        "coarse_emitter_1h": {
+          "bucket_rollup_bytes": 4096,
+          "bucket_rows": 27,
+          "bytes_per_bucket_row": 151.7037,
+          "bytes_per_path_row": 2048.0,
+          "first_occurrence_lookups": 4,
+          "first_occurrence_sqlite_ns_p50": 3250,
+          "first_occurrence_sqlite_ns_worst": 4916,
+          "path_registry_bytes": 8192,
+          "path_rows": 4,
+          "total_bytes": 12288
+        },
+        "coarse_emitter_1m": {
+          "bucket_rollup_bytes": 4096,
+          "bucket_rows": 51,
+          "bytes_per_bucket_row": 80.3137,
+          "bytes_per_path_row": 2048.0,
+          "first_occurrence_lookups": 4,
+          "first_occurrence_sqlite_ns_p50": 3083,
+          "first_occurrence_sqlite_ns_worst": 3917,
+          "path_registry_bytes": 8192,
+          "path_rows": 4,
+          "total_bytes": 12288
+        },
+        "fine_emitter_1d": {
+          "bucket_rollup_bytes": 4096,
+          "bucket_rows": 8,
+          "bytes_per_bucket_row": 512.0,
+          "bytes_per_path_row": 2048.0,
+          "first_occurrence_lookups": 4,
+          "first_occurrence_sqlite_ns_p50": 3083,
+          "first_occurrence_sqlite_ns_worst": 4083,
+          "path_registry_bytes": 8192,
+          "path_rows": 4,
+          "total_bytes": 12288
+        },
+        "fine_emitter_1h": {
+          "bucket_rollup_bytes": 4096,
+          "bucket_rows": 27,
+          "bytes_per_bucket_row": 151.7037,
+          "bytes_per_path_row": 2048.0,
+          "first_occurrence_lookups": 4,
+          "first_occurrence_sqlite_ns_p50": 2959,
+          "first_occurrence_sqlite_ns_worst": 3792,
+          "path_registry_bytes": 8192,
+          "path_rows": 4,
+          "total_bytes": 12288
+        },
+        "fine_emitter_1m": {
+          "bucket_rollup_bytes": 4096,
+          "bucket_rows": 51,
+          "bytes_per_bucket_row": 80.3137,
+          "bytes_per_path_row": 2048.0,
+          "first_occurrence_lookups": 4,
+          "first_occurrence_sqlite_ns_p50": 3459,
+          "first_occurrence_sqlite_ns_worst": 6709,
+          "path_registry_bytes": 8192,
+          "path_rows": 4,
+          "total_bytes": 12288
+        }
+      },
+      "novelty_per_day": {
+        "coarse_emitter_1d": {
+          "buckets": 3,
+          "new_paths_in_first_bucket": 4,
+          "new_paths_per_bucket_after_the_first": {
+            "max": 0,
+            "mean": 0.0,
+            "median": 0
+          },
+          "series": [
+            {
+              "bucket": 0,
+              "new_paths": 4,
+              "requests": 61
+            },
+            {
+              "bucket": 1,
+              "new_paths": 0,
+              "requests": 19
+            },
+            {
+              "bucket": 2,
+              "new_paths": 0,
+              "requests": 30
+            }
+          ]
+        },
+        "coarse_emitter_1h": {
+          "buckets": 12,
+          "new_paths_in_first_bucket": 3,
+          "new_paths_per_bucket_after_the_first": {
+            "max": 1,
+            "mean": 0.0909,
+            "median": 0
+          },
+          "series": [
+            {
+              "bucket": 0,
+              "new_paths": 3,
+              "requests": 11
+            },
+            {
+              "bucket": 1,
+              "new_paths": 0,
+              "requests": 6
+            },
+            {
+              "bucket": 2,
+              "new_paths": 0,
+              "requests": 4
+            },
+            {
+              "bucket": 3,
+              "new_paths": 0,
+              "requests": 10
+            },
+            {
+              "bucket": 4,
+              "new_paths": 1,
+              "requests": 10
+            },
+            {
+              "bucket": 5,
+              "new_paths": 0,
+              "requests": 10
+            },
+            {
+              "bucket": 6,
+              "new_paths": 0,
+              "requests": 10
+            },
+            {
+              "bucket": 7,
+              "new_paths": 0,
+              "requests": 10
+            },
+            {
+              "bucket": 8,
+              "new_paths": 0,
+              "requests": 9
+            },
+            {
+              "bucket": 9,
+              "new_paths": 0,
+              "requests": 10
+            },
+            {
+              "bucket": 10,
+              "new_paths": 0,
+              "requests": 10
+            },
+            {
+              "bucket": 11,
+              "new_paths": 0,
+              "requests": 10
+            }
+          ]
+        },
+        "fine_emitter_1d": {
+          "buckets": 3,
+          "new_paths_in_first_bucket": 4,
+          "new_paths_per_bucket_after_the_first": {
+            "max": 0,
+            "mean": 0.0,
+            "median": 0
+          },
+          "series": [
+            {
+              "bucket": 0,
+              "new_paths": 4,
+              "requests": 61
+            },
+            {
+              "bucket": 1,
+              "new_paths": 0,
+              "requests": 19
+            },
+            {
+              "bucket": 2,
+              "new_paths": 0,
+              "requests": 30
+            }
+          ]
+        },
+        "fine_emitter_1h": {
+          "buckets": 12,
+          "new_paths_in_first_bucket": 3,
+          "new_paths_per_bucket_after_the_first": {
+            "max": 1,
+            "mean": 0.0909,
+            "median": 0
+          },
+          "series": [
+            {
+              "bucket": 0,
+              "new_paths": 3,
+              "requests": 11
+            },
+            {
+              "bucket": 1,
+              "new_paths": 0,
+              "requests": 6
+            },
+            {
+              "bucket": 2,
+              "new_paths": 0,
+              "requests": 4
+            },
+            {
+              "bucket": 3,
+              "new_paths": 0,
+              "requests": 10
+            },
+            {
+              "bucket": 4,
+              "new_paths": 1,
+              "requests": 10
+            },
+            {
+              "bucket": 5,
+              "new_paths": 0,
+              "requests": 10
+            },
+            {
+              "bucket": 6,
+              "new_paths": 0,
+              "requests": 10
+            },
+            {
+              "bucket": 7,
+              "new_paths": 0,
+              "requests": 10
+            },
+            {
+              "bucket": 8,
+              "new_paths": 0,
+              "requests": 9
+            },
+            {
+              "bucket": 9,
+              "new_paths": 0,
+              "requests": 10
+            },
+            {
+              "bucket": 10,
+              "new_paths": 0,
+              "requests": 10
+            },
+            {
+              "bucket": 11,
+              "new_paths": 0,
+              "requests": 10
+            }
+          ]
+        }
+      },
+      "first_occurrence_in_memory_ns": {
+        "p50": 10,
+        "probes": 4,
+        "worst": 62
+      },
+      "harness_seconds": {
+        "mine": 0.5461,
+        "total": 1.1061
+      },
+      "notes": [
+        "Real production logs: Loghub Hadoop, 32 MB, 179,993 lines.",
+        "Only 1,877 lines carry a YARN application id, so there are 110 requests. Too small to carry a conclusion; included because it is real and it agrees with the others."
+      ]
+    },
+    "corpus30_negative_control": {
+      "records": 11351504,
+      "requests": 1470059,
+      "templates_mined": 10461,
+      "records_stored_raw": 140223,
+      "records_with_no_request_id": 4006117,
+      "lines_per_request": {
+        "max": 96,
+        "mean": 4.9967,
+        "p50": 5,
+        "p90": 8,
+        "p99": 8
+      },
+      "emitters_per_request": {
+        "fine": {
+          "max": 2,
+          "p50": 1,
+          "p90": 2
+        },
+        "coarse": {
+          "max": 2,
+          "p50": 1,
+          "p90": 2
+        }
+      },
+      "ladder": {
+        "sequence": {
+          "distinct_fingerprints": 1128655,
+          "fingerprints_covering_50pct": 393626,
+          "fingerprints_covering_90pct": 981650,
+          "fingerprints_covering_99pct": 1113955,
+          "fingerprints_per_1000_requests": 767.7617,
+          "requests": 1470059,
+          "top10_share": 0.0117,
+          "unique_request_share": 0.7271,
+          "unique_requests": 1068888
+        },
+        "runs": {
+          "distinct_fingerprints": 1075872,
+          "fingerprints_covering_50pct": 340843,
+          "fingerprints_covering_90pct": 928867,
+          "fingerprints_covering_99pct": 1061172,
+          "fingerprints_per_1000_requests": 731.8563,
+          "requests": 1470059,
+          "top10_share": 0.0173,
+          "unique_request_share": 0.6893,
+          "unique_requests": 1013242
+        },
+        "cycles": {
+          "distinct_fingerprints": 1073833,
+          "fingerprints_covering_50pct": 338804,
+          "fingerprints_covering_90pct": 926828,
+          "fingerprints_covering_99pct": 1059133,
+          "fingerprints_per_1000_requests": 730.4693,
+          "requests": 1470059,
+          "top10_share": 0.0174,
+          "unique_request_share": 0.6877,
+          "unique_requests": 1010918
+        },
+        "regions_fine_emitter": {
+          "distinct_fingerprints": 1053958,
+          "fingerprints_covering_50pct": 318929,
+          "fingerprints_covering_90pct": 906953,
+          "fingerprints_covering_99pct": 1039258,
+          "fingerprints_per_1000_requests": 716.9495,
+          "requests": 1470059,
+          "top10_share": 0.0179,
+          "unique_request_share": 0.6721,
+          "unique_requests": 988017
+        },
+        "regions_coarse_emitter": {
+          "distinct_fingerprints": 1053958,
+          "fingerprints_covering_50pct": 318929,
+          "fingerprints_covering_90pct": 906953,
+          "fingerprints_covering_99pct": 1039258,
+          "fingerprints_per_1000_requests": 716.9495,
+          "requests": 1470059,
+          "top10_share": 0.0179,
+          "unique_request_share": 0.6721,
+          "unique_requests": 988017
+        },
+        "set": {
+          "distinct_fingerprints": 784029,
+          "fingerprints_covering_50pct": 75716,
+          "fingerprints_covering_90pct": 637024,
+          "fingerprints_covering_99pct": 769329,
+          "fingerprints_per_1000_requests": 533.3317,
+          "requests": 1470059,
+          "top10_share": 0.0232,
+          "unique_request_share": 0.4637,
+          "unique_requests": 681598
+        }
+      },
+      "by_route": {
+        "note": "A route is the template of the request's first line: the generic form of http.route, available on plain log lines.",
+        "fine_emitter": {
+          "distinct_fingerprints_max": 88490,
+          "distinct_fingerprints_p50": 6,
+          "distinct_fingerprints_p90": 757,
+          "distinct_fingerprints_total": 1062052,
+          "groups": 1898
+        },
+        "coarse_emitter": {
+          "distinct_fingerprints_max": 88490,
+          "distinct_fingerprints_p50": 6,
+          "distinct_fingerprints_p90": 757,
+          "distinct_fingerprints_total": 1062052,
+          "groups": 1898
+        }
+      },
+      "by_service": {
+        "fine_emitter": {
+          "distinct_fingerprints_max": 992021,
+          "distinct_fingerprints_p50": 4150,
+          "distinct_fingerprints_p90": 38018,
+          "distinct_fingerprints_total": 1062221,
+          "groups": 11
+        },
+        "coarse_emitter": {
+          "distinct_fingerprints_max": 992021,
+          "distinct_fingerprints_p50": 4150,
+          "distinct_fingerprints_p90": 38018,
+          "distinct_fingerprints_total": 1062221,
+          "groups": 11
+        }
+      },
+      "registry": {
+        "coarse_emitter_1d": {
+          "bucket_rollup_bytes": 24944640,
+          "bucket_rows": 1271456,
+          "bytes_per_bucket_row": 19.619,
+          "bytes_per_path_row": 34.7912,
+          "first_occurrence_lookups": 1062052,
+          "first_occurrence_sqlite_ns_p50": 3750,
+          "first_occurrence_sqlite_ns_worst": 102750,
+          "path_registry_bytes": 36950016,
+          "path_rows": 1062052,
+          "total_bytes": 61894656
+        },
+        "coarse_emitter_1h": {
+          "bucket_rollup_bytes": 28897280,
+          "bucket_rows": 1404243,
+          "bytes_per_bucket_row": 20.5785,
+          "bytes_per_path_row": 34.7912,
+          "first_occurrence_lookups": 1062052,
+          "first_occurrence_sqlite_ns_p50": 3708,
+          "first_occurrence_sqlite_ns_worst": 91708,
+          "path_registry_bytes": 36950016,
+          "path_rows": 1062052,
+          "total_bytes": 65847296
+        },
+        "coarse_emitter_1m": {
+          "bucket_rollup_bytes": 31289344,
+          "bucket_rows": 1450713,
+          "bytes_per_bucket_row": 21.5683,
+          "bytes_per_path_row": 34.7912,
+          "first_occurrence_lookups": 1062052,
+          "first_occurrence_sqlite_ns_p50": 3667,
+          "first_occurrence_sqlite_ns_worst": 107750,
+          "path_registry_bytes": 36950016,
+          "path_rows": 1062052,
+          "total_bytes": 68239360
+        },
+        "fine_emitter_1d": {
+          "bucket_rollup_bytes": 24944640,
+          "bucket_rows": 1271456,
+          "bytes_per_bucket_row": 19.619,
+          "bytes_per_path_row": 34.7912,
+          "first_occurrence_lookups": 1062052,
+          "first_occurrence_sqlite_ns_p50": 3709,
+          "first_occurrence_sqlite_ns_worst": 71917,
+          "path_registry_bytes": 36950016,
+          "path_rows": 1062052,
+          "total_bytes": 61894656
+        },
+        "fine_emitter_1h": {
+          "bucket_rollup_bytes": 28897280,
+          "bucket_rows": 1404243,
+          "bytes_per_bucket_row": 20.5785,
+          "bytes_per_path_row": 34.7912,
+          "first_occurrence_lookups": 1062052,
+          "first_occurrence_sqlite_ns_p50": 3708,
+          "first_occurrence_sqlite_ns_worst": 105042,
+          "path_registry_bytes": 36950016,
+          "path_rows": 1062052,
+          "total_bytes": 65847296
+        },
+        "fine_emitter_1m": {
+          "bucket_rollup_bytes": 31289344,
+          "bucket_rows": 1450713,
+          "bytes_per_bucket_row": 21.5683,
+          "bytes_per_path_row": 34.7912,
+          "first_occurrence_lookups": 1062052,
+          "first_occurrence_sqlite_ns_p50": 3708,
+          "first_occurrence_sqlite_ns_worst": 871875,
+          "path_registry_bytes": 36950016,
+          "path_rows": 1062052,
+          "total_bytes": 68239360
+        }
+      },
+      "novelty_per_day": {
+        "coarse_emitter_1d": {
+          "buckets": 30,
+          "new_paths_in_first_bucket": 45567,
+          "new_paths_per_bucket_after_the_first": {
+            "max": 42889,
+            "mean": 35051.2069,
+            "median": 36696
+          },
+          "series": [
+            {
+              "bucket": 0,
+              "new_paths": 45567,
+              "requests": 52933
+            },
+            {
+              "bucket": 1,
+              "new_paths": 42889,
+              "requests": 52857
+            },
+            {
+              "bucket": 2,
+              "new_paths": 41540,
+              "requests": 52767
+            },
+            {
+              "bucket": 3,
+              "new_paths": 29494,
+              "requests": 38372
+            },
+            {
+              "bucket": 4,
+              "new_paths": 29236,
+              "requests": 38324
+            },
+            {
+              "bucket": 5,
+              "new_paths": 40042,
+              "requests": 52989
+            },
+            {
+              "bucket": 6,
+              "new_paths": 39579,
+              "requests": 52888
+            },
+            {
+              "bucket": 7,
+              "new_paths": 39131,
+              "requests": 52982
+            },
+            {
+              "bucket": 8,
+              "new_paths": 39115,
+              "requests": 52950
+            },
+            {
+              "bucket": 9,
+              "new_paths": 38538,
+              "requests": 52800
+            },
+            {
+              "bucket": 10,
+              "new_paths": 27691,
+              "requests": 38320
+            },
+            {
+              "bucket": 11,
+              "new_paths": 27396,
+              "requests": 38408
+            },
+            {
+              "bucket": 12,
+              "new_paths": 37990,
+              "requests": 52917
+            },
+            {
+              "bucket": 13,
+              "new_paths": 37844,
+              "requests": 52911
+            },
+            {
+              "bucket": 14,
+              "new_paths": 37809,
+              "requests": 53025
+            },
+            {
+              "bucket": 15,
+              "new_paths": 37383,
+              "requests": 52831
+            },
+            {
+              "bucket": 16,
+              "new_paths": 37363,
+              "requests": 52804
+            },
+            {
+              "bucket": 17,
+              "new_paths": 26681,
+              "requests": 38227
+            },
+            {
+              "bucket": 18,
+              "new_paths": 26621,
+              "requests": 38354
+            },
+            {
+              "bucket": 19,
+              "new_paths": 36887,
+              "requests": 52898
+            },
+            {
+              "bucket": 20,
+              "new_paths": 36877,
+              "requests": 52902
+            },
+            {
+              "bucket": 21,
+              "new_paths": 36696,
+              "requests": 52736
+            },
+            {
+              "bucket": 22,
+              "new_paths": 36450,
+              "requests": 52755
+            },
+            {
+              "bucket": 23,
+              "new_paths": 36592,
+              "requests": 52795
+            },
+            {
+              "bucket": 24,
+              "new_paths": 26247,
+              "requests": 38326
+            },
+            {
+              "bucket": 25,
+              "new_paths": 26154,
+              "requests": 38294
+            },
+            {
+              "bucket": 26,
+              "new_paths": 36229,
+              "requests": 52849
+            },
+            {
+              "bucket": 27,
+              "new_paths": 36099,
+              "requests": 53004
+            },
+            {
+              "bucket": 28,
+              "new_paths": 36085,
+              "requests": 53027
+            },
+            {
+              "bucket": 29,
+              "new_paths": 35827,
+              "requests": 52814
+            }
+          ]
+        },
+        "coarse_emitter_1h": {
+          "buckets": 720,
+          "new_paths_in_first_bucket": 1109,
+          "new_paths_per_bucket_after_the_first": {
+            "max": 2967,
+            "mean": 1475.5814,
+            "median": 1441
+          },
+          "series": [
+            {
+              "bucket": 0,
+              "new_paths": 1109,
+              "requests": 1132
+            },
+            {
+              "bucket": 1,
+              "new_paths": 974,
+              "requests": 1016
+            },
+            {
+              "bucket": 2,
+              "new_paths": 848,
+              "requests": 1106
+            },
+            {
+              "bucket": 3,
+              "new_paths": 805,
+              "requests": 866
+            },
+            {
+              "bucket": 4,
+              "new_paths": 916,
+              "requests": 990
+            },
+            {
+              "bucket": 5,
+              "new_paths": 1060,
+              "requests": 1169
+            },
+            {
+              "bucket": 6,
+              "new_paths": 1276,
+              "requests": 1402
+            },
+            {
+              "bucket": 7,
+              "new_paths": 1509,
+              "requests": 1657
+            },
+            {
+              "bucket": 8,
+              "new_paths": 1807,
+              "requests": 2223
+            },
+            {
+              "bucket": 9,
+              "new_paths": 2117,
+              "requests": 2386
+            },
+            {
+              "bucket": 10,
+              "new_paths": 2340,
+              "requests": 2681
+            },
+            {
+              "bucket": 11,
+              "new_paths": 2595,
+              "requests": 2959
+            },
+            {
+              "bucket": 12,
+              "new_paths": 2804,
+              "requests": 3220
+            },
+            {
+              "bucket": 13,
+              "new_paths": 2921,
+              "requests": 3358
+            },
+            {
+              "bucket": 14,
+              "new_paths": 2967,
+              "requests": 3431
+            },
+            {
+              "bucket": 15,
+              "new_paths": 2950,
+              "requests": 3451
+            },
+            {
+              "bucket": 16,
+              "new_paths": 2822,
+              "requests": 3323
+            },
+            {
+              "bucket": 17,
+              "new_paths": 2700,
+              "requests": 3403
+            },
+            {
+              "bucket": 18,
+              "new_paths": 2542,
+              "requests": 3018
+            },
+            {
+              "bucket": 19,
+              "new_paths": 2303,
+              "requests": 2741
+            },
+            {
+              "bucket": 20,
+              "new_paths": 1954,
+              "requests": 2345
+            },
+            {
+              "bucket": 21,
+              "new_paths": 1690,
+              "requests": 2026
+            },
+            {
+              "bucket": 22,
+              "new_paths": 1409,
+              "requests": 1664
+            },
+            {
+              "bucket": 23,
+              "new_paths": 1149,
+              "requests": 1366
+            },
+            {
+              "bucket": 24,
+              "new_paths": 965,
+              "requests": 1151
+            },
+            {
+              "bucket": 25,
+              "new_paths": 817,
+              "requests": 978
+            },
+            {
+              "bucket": 26,
+              "new_paths": 717,
+              "requests": 867
+            },
+            {
+              "bucket": 27,
+              "new_paths": 759,
+              "requests": 909
+            },
+            {
+              "bucket": 28,
+              "new_paths": 800,
+              "requests": 967
+            },
+            {
+              "bucket": 29,
+              "new_paths": 932,
+              "requests": 1132
+            },
+            {
+              "bucket": 30,
+              "new_paths": 1179,
+              "requests": 1384
+            },
+            {
+              "bucket": 31,
+              "new_paths": 1428,
+              "requests": 1701
+            },
+            {
+              "bucket": 32,
+              "new_paths": 1695,
+              "requests": 2037
+            },
+            {
+              "bucket": 33,
+              "new_paths": 1949,
+              "requests": 2325
+            },
+            {
+              "bucket": 34,
+              "new_paths": 2206,
+              "requests": 2700
+            },
+            {
+              "bucket": 35,
+              "new_paths": 2461,
+              "requests": 2975
+            },
+            {
+              "bucket": 36,
+              "new_paths": 2631,
+              "requests": 3159
+            },
+            {
+              "bucket": 37,
+              "new_paths": 2738,
+              "requests": 3380
+            },
+            {
+              "bucket": 38,
+              "new_paths": 2798,
+              "requests": 3444
+            },
+            {
+              "bucket": 39,
+              "new_paths": 2827,
+              "requests": 3638
+            },
+            {
+              "bucket": 40,
+              "new_paths": 2745,
+              "requests": 3413
+            },
+            {
+              "bucket": 41,
+              "new_paths": 2632,
+              "requests": 3213
+            },
+            {
+              "bucket": 42,
+              "new_paths": 2431,
+              "requests": 3197
+            },
+            {
+              "bucket": 43,
+              "new_paths": 2174,
+              "requests": 2648
+            },
+            {
+              "bucket": 44,
+              "new_paths": 1875,
+              "requests": 2318
+            },
+            {
+              "bucket": 45,
+              "new_paths": 1629,
+              "requests": 2193
+            },
+            {
+              "bucket": 46,
+              "new_paths": 1357,
+              "requests": 1710
+            },
+            {
+              "bucket": 47,
+              "new_paths": 1144,
+              "requests": 1418
+            }
+          ],
+          "series_note": "first 48 of 720 buckets; the summary above is over all of them"
+        },
+        "fine_emitter_1d": {
+          "buckets": 30,
+          "new_paths_in_first_bucket": 45567,
+          "new_paths_per_bucket_after_the_first": {
+            "max": 42889,
+            "mean": 35051.2069,
+            "median": 36696
+          },
+          "series": [
+            {
+              "bucket": 0,
+              "new_paths": 45567,
+              "requests": 52933
+            },
+            {
+              "bucket": 1,
+              "new_paths": 42889,
+              "requests": 52857
+            },
+            {
+              "bucket": 2,
+              "new_paths": 41540,
+              "requests": 52767
+            },
+            {
+              "bucket": 3,
+              "new_paths": 29494,
+              "requests": 38372
+            },
+            {
+              "bucket": 4,
+              "new_paths": 29236,
+              "requests": 38324
+            },
+            {
+              "bucket": 5,
+              "new_paths": 40042,
+              "requests": 52989
+            },
+            {
+              "bucket": 6,
+              "new_paths": 39579,
+              "requests": 52888
+            },
+            {
+              "bucket": 7,
+              "new_paths": 39131,
+              "requests": 52982
+            },
+            {
+              "bucket": 8,
+              "new_paths": 39115,
+              "requests": 52950
+            },
+            {
+              "bucket": 9,
+              "new_paths": 38538,
+              "requests": 52800
+            },
+            {
+              "bucket": 10,
+              "new_paths": 27691,
+              "requests": 38320
+            },
+            {
+              "bucket": 11,
+              "new_paths": 27396,
+              "requests": 38408
+            },
+            {
+              "bucket": 12,
+              "new_paths": 37990,
+              "requests": 52917
+            },
+            {
+              "bucket": 13,
+              "new_paths": 37844,
+              "requests": 52911
+            },
+            {
+              "bucket": 14,
+              "new_paths": 37809,
+              "requests": 53025
+            },
+            {
+              "bucket": 15,
+              "new_paths": 37383,
+              "requests": 52831
+            },
+            {
+              "bucket": 16,
+              "new_paths": 37363,
+              "requests": 52804
+            },
+            {
+              "bucket": 17,
+              "new_paths": 26681,
+              "requests": 38227
+            },
+            {
+              "bucket": 18,
+              "new_paths": 26621,
+              "requests": 38354
+            },
+            {
+              "bucket": 19,
+              "new_paths": 36887,
+              "requests": 52898
+            },
+            {
+              "bucket": 20,
+              "new_paths": 36877,
+              "requests": 52902
+            },
+            {
+              "bucket": 21,
+              "new_paths": 36696,
+              "requests": 52736
+            },
+            {
+              "bucket": 22,
+              "new_paths": 36450,
+              "requests": 52755
+            },
+            {
+              "bucket": 23,
+              "new_paths": 36592,
+              "requests": 52795
+            },
+            {
+              "bucket": 24,
+              "new_paths": 26247,
+              "requests": 38326
+            },
+            {
+              "bucket": 25,
+              "new_paths": 26154,
+              "requests": 38294
+            },
+            {
+              "bucket": 26,
+              "new_paths": 36229,
+              "requests": 52849
+            },
+            {
+              "bucket": 27,
+              "new_paths": 36099,
+              "requests": 53004
+            },
+            {
+              "bucket": 28,
+              "new_paths": 36085,
+              "requests": 53027
+            },
+            {
+              "bucket": 29,
+              "new_paths": 35827,
+              "requests": 52814
+            }
+          ]
+        },
+        "fine_emitter_1h": {
+          "buckets": 720,
+          "new_paths_in_first_bucket": 1109,
+          "new_paths_per_bucket_after_the_first": {
+            "max": 2967,
+            "mean": 1475.5814,
+            "median": 1441
+          },
+          "series": [
+            {
+              "bucket": 0,
+              "new_paths": 1109,
+              "requests": 1132
+            },
+            {
+              "bucket": 1,
+              "new_paths": 974,
+              "requests": 1016
+            },
+            {
+              "bucket": 2,
+              "new_paths": 848,
+              "requests": 1106
+            },
+            {
+              "bucket": 3,
+              "new_paths": 805,
+              "requests": 866
+            },
+            {
+              "bucket": 4,
+              "new_paths": 916,
+              "requests": 990
+            },
+            {
+              "bucket": 5,
+              "new_paths": 1060,
+              "requests": 1169
+            },
+            {
+              "bucket": 6,
+              "new_paths": 1276,
+              "requests": 1402
+            },
+            {
+              "bucket": 7,
+              "new_paths": 1509,
+              "requests": 1657
+            },
+            {
+              "bucket": 8,
+              "new_paths": 1807,
+              "requests": 2223
+            },
+            {
+              "bucket": 9,
+              "new_paths": 2117,
+              "requests": 2386
+            },
+            {
+              "bucket": 10,
+              "new_paths": 2340,
+              "requests": 2681
+            },
+            {
+              "bucket": 11,
+              "new_paths": 2595,
+              "requests": 2959
+            },
+            {
+              "bucket": 12,
+              "new_paths": 2804,
+              "requests": 3220
+            },
+            {
+              "bucket": 13,
+              "new_paths": 2921,
+              "requests": 3358
+            },
+            {
+              "bucket": 14,
+              "new_paths": 2967,
+              "requests": 3431
+            },
+            {
+              "bucket": 15,
+              "new_paths": 2950,
+              "requests": 3451
+            },
+            {
+              "bucket": 16,
+              "new_paths": 2822,
+              "requests": 3323
+            },
+            {
+              "bucket": 17,
+              "new_paths": 2700,
+              "requests": 3403
+            },
+            {
+              "bucket": 18,
+              "new_paths": 2542,
+              "requests": 3018
+            },
+            {
+              "bucket": 19,
+              "new_paths": 2303,
+              "requests": 2741
+            },
+            {
+              "bucket": 20,
+              "new_paths": 1954,
+              "requests": 2345
+            },
+            {
+              "bucket": 21,
+              "new_paths": 1690,
+              "requests": 2026
+            },
+            {
+              "bucket": 22,
+              "new_paths": 1409,
+              "requests": 1664
+            },
+            {
+              "bucket": 23,
+              "new_paths": 1149,
+              "requests": 1366
+            },
+            {
+              "bucket": 24,
+              "new_paths": 965,
+              "requests": 1151
+            },
+            {
+              "bucket": 25,
+              "new_paths": 817,
+              "requests": 978
+            },
+            {
+              "bucket": 26,
+              "new_paths": 717,
+              "requests": 867
+            },
+            {
+              "bucket": 27,
+              "new_paths": 759,
+              "requests": 909
+            },
+            {
+              "bucket": 28,
+              "new_paths": 800,
+              "requests": 967
+            },
+            {
+              "bucket": 29,
+              "new_paths": 932,
+              "requests": 1132
+            },
+            {
+              "bucket": 30,
+              "new_paths": 1179,
+              "requests": 1384
+            },
+            {
+              "bucket": 31,
+              "new_paths": 1428,
+              "requests": 1701
+            },
+            {
+              "bucket": 32,
+              "new_paths": 1695,
+              "requests": 2037
+            },
+            {
+              "bucket": 33,
+              "new_paths": 1949,
+              "requests": 2325
+            },
+            {
+              "bucket": 34,
+              "new_paths": 2206,
+              "requests": 2700
+            },
+            {
+              "bucket": 35,
+              "new_paths": 2461,
+              "requests": 2975
+            },
+            {
+              "bucket": 36,
+              "new_paths": 2631,
+              "requests": 3159
+            },
+            {
+              "bucket": 37,
+              "new_paths": 2738,
+              "requests": 3380
+            },
+            {
+              "bucket": 38,
+              "new_paths": 2798,
+              "requests": 3444
+            },
+            {
+              "bucket": 39,
+              "new_paths": 2827,
+              "requests": 3638
+            },
+            {
+              "bucket": 40,
+              "new_paths": 2745,
+              "requests": 3413
+            },
+            {
+              "bucket": 41,
+              "new_paths": 2632,
+              "requests": 3213
+            },
+            {
+              "bucket": 42,
+              "new_paths": 2431,
+              "requests": 3197
+            },
+            {
+              "bucket": 43,
+              "new_paths": 2174,
+              "requests": 2648
+            },
+            {
+              "bucket": 44,
+              "new_paths": 1875,
+              "requests": 2318
+            },
+            {
+              "bucket": 45,
+              "new_paths": 1629,
+              "requests": 2193
+            },
+            {
+              "bucket": 46,
+              "new_paths": 1357,
+              "requests": 1710
+            },
+            {
+              "bucket": 47,
+              "new_paths": 1144,
+              "requests": 1418
+            }
+          ],
+          "series_note": "first 48 of 720 buckets; the summary above is over all of them"
+        }
+      },
+      "first_occurrence_in_memory_ns": {
+        "p50": 9,
+        "probes": 1000,
+        "worst": 9
+      },
+      "harness_seconds": {
+        "mine": 174.3515,
+        "total": 422.284
+      },
+      "notes": [
+        "SYNTHETIC. This corpus cannot answer the question and is not being asked to. bench/corpus30/gen_corpus30.py draws every line of a session independently from a per-service Zipf distribution (Corpus.session), so a session contains no code path at all: it is an i.i.d. sample of templates.",
+        "It is here as the negative control -- the shape that 'no structure' makes on this metric -- so that the concentration measured on the real corpora can be told apart from an artifact of the method."
+      ]
+    }
+  },
+  "the_distribution": {
+    "corpus": "bench/data/HDFS.log, real, 11,175,629 records, 580,406 requests",
+    "naive_hash": {
+      "distinct": 17178,
+      "top10_share": 0.5478,
+      "unique_request_share": 0.0173,
+      "fingerprints_covering_90pct": 579
+    },
+    "best_canonicalisation": {
+      "rung": "regions, coarse emitter",
+      "distinct": 968,
+      "top10_share": 0.8562,
+      "unique_request_share": 0.0007,
+      "fingerprints_covering_90pct": 16
+    },
+    "what_each_step_of_the_ladder_buys": {
+      "run_length_collapse": "17178 -> 7523 distinct",
+      "cycle_collapse_on_top": "7523 -> 7057 distinct",
+      "emitter_regions_on_top_fine": "7057 -> 6650 distinct",
+      "emitter_regions_on_top_coarse": "7057 -> 968 distinct"
+    },
+    "per_route": {
+      "distinct_fingerprints_max": 655,
+      "distinct_fingerprints_p50": 7,
+      "distinct_fingerprints_p90": 618,
+      "distinct_fingerprints_total": 1303,
+      "groups": 7
+    },
+    "per_service": {
+      "distinct_fingerprints_max": 676,
+      "distinct_fingerprints_p50": 619,
+      "distinct_fingerprints_p90": 676,
+      "distinct_fingerprints_total": 1303,
+      "groups": 4
+    },
+    "the_emitter_has_to_be_an_identity_that_recurs": "Partitioning by thread id is worse than not partitioning at all on the number that matters. It cuts distinct paths from 7057 to 6650 but drops the top-ten share from 0.6202 to 0.5228, because a thread id is handed out per connection, so the partition it induces is itself noise. A service and a host recur across requests; a thread, a goroutine or a task id does not."
+  },
+  "the_registry": {
+    "shape": "One lifetime row per (route, fingerprint) and one counter per (route, fingerprint, bucket). No fingerprint is stored per request.",
+    "method": "The rows a store would write, written into SQLite with the same WITHOUT ROWID shape the other registries use, then VACUUM and stat the file. Same method as bench/results/alert-rollups.json.",
+    "measured_on_hdfs": {
+      "lifetime_rows_coarse": 1303,
+      "lifetime_bytes_coarse": 57344,
+      "lifetime_rows_fine": 8418,
+      "lifetime_bytes_fine": 299008,
+      "bytes_per_lifetime_row": 35.5201,
+      "bytes_per_bucket_row": 20.2632,
+      "total_at_1d_coarse": 94208,
+      "total_at_1h_coarse": 126976,
+      "total_at_1m_coarse": 598016
+    },
+    "the_293_kb_estimate": "Close, and close for the wrong reason. The lifetime registry measured 299,008 bytes for 8,418 rows under the fine emitter -- within 2% of the guess -- but 57,344 bytes for 1,303 rows under the coarse one. A 5x spread sits inside the estimate, and it comes from the emitter definition, not from the traffic. The numbers to carry forward are the constants, which are stable across both: 36 to 44 bytes per lifetime row and 20 to 23 per bucket counter. A service costs about 40*paths + 22*(paths active per bucket)*buckets.",
+    "the_part_that_can_run_away": "Not the registry -- the counters. On this corpus the same paths cost 36,864 bytes of counters at daily grain and 540,672 at one minute, 14.7x for the same information at a grain no path-rate rule asks for. bench/results/alert-rollups.json removed a per-minute counter per template for exactly this reason -- 19.4% of the store -- and a per-minute counter per path is the same table with a wider key. Recommend one hour, with one minute available only if a rule is shown to need it."
+  },
+  "first_occurrence_query": {
+    "claim": "Answers from the registry with no block opened and no column decoded.",
+    "how": "SELECT first_seen_ts FROM path_registry WHERE route_id=? AND fingerprint=? -- a primary-key seek on a WITHOUT ROWID table in meta.db.",
+    "measured_ns_p50": 2916,
+    "measured_ns_worst": 4834,
+    "lookups": 1303,
+    "in_memory_ns_p50": 7,
+    "why_it_outlives_the_data": "The registry lives in meta.db, which retention never prunes, so 'when did this path first run' still answers after the day file holding that request has been unlinked -- the same argument template_registry is built on."
+  },
+  "what_this_says_about_deliverables_23_to_25": {
+    "the_tail_is_paths_not_traffic": "389 of the 968 distinct paths (40.2%) were taken exactly once, and together they are 0.07% of traffic. A rule of 'at least two requests, ever' therefore deletes 40% of the registry and loses 0.07% of the traffic. That is the rate-not-existence reframe in one number, and it is the cheapest noise control available.",
+    "new_paths_per_hour": {
+      "median_after_the_first_hour": 11,
+      "mean_after_the_first_hour": 39.7586,
+      "worst_hour": 432,
+      "reading": "A first-occurrence alert on this corpus fires a median of 11 times an hour against tens of thousands of requests an hour, with one hour at 432. As a pager that is unusable and as a ranked list it is fine. That is what the brief's two cited findings -- 84.2% of new sequences from one added log line, 48.2% of practitioners dissatisfied, neither verified here -- would predict. Deliverable 24 has to rank, not alert."
+    },
+    "what_no_corpus_here_can_tell_you": "Where the novelty rate settles. HDFS covers 2008-11-09 20:35 to 2008-11-11 11:16 -- 38.7 hours, with requests in 30 distinct hours -- and its hourly new-path count is still falling at the end (150 in the first hour, a median of 11 across the rest, single digits over the last stretch). A baseline engine needs to know how long warm-up takes and what the floor is, and nothing in this tree runs long enough to say. That is the first thing deliverable 23 should measure on a real deployment, and it should be measured before the detector is written rather than after.",
+    "recommendation": "Build 23 to 25. The premise holds on real data by a wide margin: a fingerprint names a path, not a request, and it does so even before the canonicalisation. Build them against rate, against a minimum-count floor, and with the first-occurrence query as a ranking input rather than a trigger."
+  },
+  "corrections_to_the_brief": [
+    {
+      "claimed": "Measure the distribution on the 30-day corpus; that number decides deliverables 23 to 25.",
+      "found": "bench/data/corpus30 cannot answer the question. Its generator draws every line of a session independently from a per-service Zipf distribution (gen_corpus30.py, Corpus.session), so a session has no code path in it at all. Measuring there measures random.choice. It is included as a negative control and the gate was decided on three real corpora instead -- 11.17M lines of production HDFS, 208k of OpenStack, 180k of Hadoop. The control is worth reading beside them: 1,470,059 synthetic requests give 1,128,655 distinct fingerprints naively and 1,053,958 after the full canonicalisation, the ten busiest cover 1.79%, and 67.2% of requests are alone on their path. That is what 'this does not work' looks like, and it is what this deliverable would have reported had it been measured only where the brief said to measure it."
+    },
+    {
+      "claimed": "A naive hash of the template sequence will produce a new fingerprint for nearly every request.",
+      "found": "False on real logs, and this is the most load-bearing correction. The naive hash gives 17,178 distinct paths over 580,406 HDFS requests: 1.73% of requests are alone on their path and the ten busiest paths cover 54.8% of traffic. The canonicalisation is worth 18x on top of that and is worth building, but the gate would have passed without it."
+    },
+    {
+      "claimed": "Loops: run-length collapse before hashing.",
+      "found": "Necessary and not sufficient. Run-length collapse does nothing whatsoever to a two-line loop body -- one line entering an iteration and one leaving it -- because no token is adjacent to a copy of itself. Collapsing a repeated block of up to four tokens handles it. On HDFS the run-length step is worth 17,178 -> 7,523 and the cycle step a further 7,523 -> 7,057."
+    },
+    {
+      "claimed": "Find out whether the data lets you tell a concurrent region from a sequential one.",
+      "found": "It does not, and no amount of data will. A log line carries one timestamp, not an interval, and two lines from different processes are ordered by two clocks that were never synchronised. Concurrency is not detectable. What is available is the opposite move: refuse to order lines from different emitters at all, which needs no detection and no clock comparison. That is what Canon::Regions does. The brief's own suggestion -- order-insensitive within a region, sequence-hash the backbone -- is exactly what falls out, with the busiest emitter's own lines as the backbone."
+    },
+    {
+      "claimed": "Store counts per (route, fingerprint, time bucket).",
+      "found": "Right in shape, and the bucket grain is the whole cost. The lifetime rows are 57 KB; the counters are 37 KB at daily grain and 541 KB at one minute for the same information. alert-rollups.json already deleted a per-minute counter per template at 19.4% of the store, and per-minute-per-path is that table with a wider key."
+    },
+    {
+      "claimed": "A busy service was estimated at ~293 KB.",
+      "found": "Within 2% of the measured lifetime registry under one emitter definition and 5x off under another, so the estimate is the right order of magnitude and the wrong kind of number. Carry the measured constants instead: 35.5 bytes per lifetime row, ~21 bytes per bucket counter."
+    },
+    {
+      "claimed": "Real data will decide it.",
+      "found": "It did, but note what the real data is. HDFS is one storage system performing one operation several hundred thousand times, and it spans 38.7 hours (2008-11-09 20:35 to 2008-11-11 11:16), not 30 days. Its concentration is the optimistic end of the range and its novelty curve is still falling when the corpus ends (295, then 798, then 210 new paths a day). No corpus in this tree can say where the novelty rate settles, and deliverable 23 needs that number."
+    }
+  ]
+}

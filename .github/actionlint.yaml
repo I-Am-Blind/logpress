@@ -1,0 +1,6 @@
+# actionlint's view of the runners. `logpress-vm` is the label of the
+# self-hosted runners on the project's own Linux VM; ci.yml says what a job
+# there may assume.
+self-hosted-runner:
+  labels:
+    - logpress-vm

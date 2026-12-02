@@ -1,0 +1,146 @@
+# The logpress agent as a systemd service.
+#
+# Run from an unpacked Linux release tarball, which holds the binary, this file
+# and logpress.toml.example side by side:
+#
+#   install -m 0755 logpress /usr/local/bin/logpress
+#   install -m 0644 logpress.service /etc/systemd/system/logpress.service
+#   useradd --system --user-group --home-dir /var/lib/logpress --shell /usr/sbin/nologin logpress
+#   install -d -m 0755 /etc/logpress
+#   install -m 0644 logpress.toml.example /etc/logpress/logpress.toml
+#   # then edit it. data_dir and socket are mandatory under this unit, since
+#   # their shipped defaults are unwritable here; probe_listen isn't mandatory
+#   # and you want it anyway (see "The data directory", "The socket" and "The
+#   # probe" below):
+#   #
+#   #     [server]
+#   #     data_dir     = "/var/lib/logpress"
+#   #     socket       = "unix:/run/logpress/agent.sock"
+#   #     probe_listen = "tcp:127.0.0.1:9110"
+#   #
+#   systemctl daemon-reload && systemctl enable --now logpress
+#
+# This unit is `logpress run`: ingest and storage. The HTTP query API is
+# `logpress query-server`, a separate process that neither this unit nor `run`
+# starts. It opens the store read-only, so it can run beside this one on the
+# same data directory as a second unit of your own, with the same User=, the
+# same ProtectSystem=strict, and ReadOnlyPaths=/var/lib/logpress instead of
+# StateDirectory=. docs/QUERY-API.md is the surface.
+
+[Unit]
+Description=logpress agent (telemetry ingest and storage)
+Documentation=https://github.com/logpress/logpress
+Documentation=https://github.com/logpress/logpress/blob/main/docs/CONFIGURATION.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# --config and nothing else, so logpress.toml stays authoritative: a unit
+# that set LOGPRESS_* would quietly outrank it with no way to see why. A
+# missing file is an error rather than a silent fall-back to built-in defaults.
+Type=exec
+ExecStart=/usr/local/bin/logpress run --config /etc/logpress/logpress.toml
+
+User=logpress
+Group=logpress
+
+Restart=on-failure
+RestartSec=5s
+
+# The agent seals and flushes the open block on SIGTERM; this gives it room
+# to finish a large flush before the default 90s timeout would SIGKILL it.
+TimeoutStopSec=120s
+
+# The data directory: meta.db, the per-day block files and the WAL.
+# StateDirectory= creates /var/lib/logpress with the right owner and keeps
+# it writable under ProtectSystem=strict below, but server.data_dir still
+# ships as the relative path "./logpress-data", which resolves against
+# systemd's default working directory `/`, read-only under strict. Fixed in
+# the config file, not here, the same way as "The socket" below:
+#
+#     [server]
+#     data_dir = "/var/lib/logpress"
+#
+# WorkingDirectory= is not set either: pointing it at /var/lib/logpress would
+# make the agent start into /var/lib/logpress/logpress-data instead, a path
+# nobody chose.
+StateDirectory=logpress
+StateDirectoryMode=0750
+
+# ProtectSystem=strict makes /tmp read-only, so the built-in default socket
+# path /tmp/logpress.sock can't be created; /run/logpress is writable via
+# RuntimeDirectory=, so the config file must say:
+#
+#     [server]
+#     socket = "unix:/run/logpress/agent.sock"
+#
+# Every SDK client then needs LOGPRESS_ENDPOINT=unix:/run/logpress/agent.sock.
+RuntimeDirectory=logpress
+RuntimeDirectoryMode=0750
+
+# The probe.
+#
+#     [server]
+#     probe_listen = "tcp:127.0.0.1:9110"
+#
+# Not required to run, but the only thing here that can see a writer that is
+# wedged rather than ended: Restart=on-failure only catches a process that
+# exits. 127.0.0.1, not 0.0.0.0, since it is unauthenticated and serves build
+# version, uptime, writer progress and free space; a node_exporter, Prometheus
+# agent or ExecStartPost curl on this same host reads it over loopback.
+#
+#     curl -fsS http://127.0.0.1:9110/readyz
+#     curl -fsS http://127.0.0.1:9110/metrics
+#
+# No directive here, only a config key, since systemd has no HTTP health
+# check to wire this into; Type=notify would need the agent to speak it.
+
+# The agent doesn't chmod its listening socket, so its mode comes from this
+# umask: 0007 gives a group-writable socket, and connect(2) needs write.
+# Accounts your services run as must be in the `logpress` group:
+#
+#     usermod -aG logpress myapp
+#
+# Not 0000: a world-writable ingest socket is a bigger grant than it looks,
+# since every sender identity is an unverified claim (README, "Status"); this
+# umask also keeps the data files at 0660.
+UMask=0007
+
+# systemd's soft RLIMIT_NOFILE of 1024 caps a host at roughly 341 open WAL
+# stores (~3 fds each); 65536 is headroom under the kernel's 524,288 hard
+# limit, set here so a host running many stores never needs this edited.
+LimitNOFILE=65536
+
+# Hardening. Nothing below is required for the agent to work; all of it is
+# required for it to be a reasonable thing to run as a system service.
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectProc=invisible
+# ProcSubset=pid is not set: it would hide /proc/sys, which jemalloc reads to configure itself.
+ProtectClock=true
+ProtectHostname=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+# No JIT anywhere in the tree, so W^X costs nothing.
+MemoryDenyWriteExecute=true
+# AF_UNIX for the sockets, AF_INET/AF_INET6 for OTLP or forward.upstream,
+# AF_NETLINK since glibc's getaddrinfo needs it to resolve a hostname. Drop
+# the last three on a host that only ever serves local processes over a socket file.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

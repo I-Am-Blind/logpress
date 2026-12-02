@@ -1,0 +1,55 @@
+{
+  "question": "The live OTLP path stored different bytes on every run of the same input. Why, and can it be made reproducible?",
+  "answer": "Span renumbering evicted traces on a wall clock. Eviction now reads the newest event timestamp, and the path is byte-reproducible at default settings.",
+  "date": "2026-08-24",
+  "machine": "darwin 25.5.0, arm64, 8 performance + 4 efficiency cores, 24 GB",
+  "NOT_A_PUBLISHED_NUMBER": "macOS. The throughput figures here are incidental; the byte identity is the result and is machine-independent by construction.",
+
+  "the_symptom": {
+    "what": "bench/otlp-ingest/measure.py over 30 days of bench/data/corpus30 produced four different payload digests from four runs -- including the two single-threaded runs, which have no worker threads at all, so it was never the parallelism.",
+    "invariant_parts": "Same 11,351,504 events, same 44 blocks, same 10,895 templates, identical n_events and raw_bytes and time range per block. Payload differed by ~10 KB in 432 MB.",
+    "scale_threshold": "Identical at 2 and 5 days, differing at 10. The 5-day run took ~17s and the 10-day ~33s, either side of the 30s default TTL."
+  },
+
+  "five_hypotheses_falsified": [
+    "Age-based sealing. Pinned block_max_age_ms past the run length; digests still differed. The arithmetic that appeared to confirm it -- mean events per block matching count-based sealing exactly -- could never have detected it, because a moved boundary shifts records between two adjacent blocks and leaves the mean untouched.",
+    "Compaction. 300s check interval against 64-99s runs, and no block was a merge candidate.",
+    "Record ordering. One client connection, sequential requests, one writer thread on a FIFO channel.",
+    "Block boundaries. n_events identical on the differing blocks, so the same records encoded differently.",
+    "Zstd dictionary training. Off by default, and `sealed.uncompressed` is empty unless it is on."
+  ],
+
+  "what_localised_it": {
+    "tool": "logpress stats --columns --per-column, built in 08a736c",
+    "result": "396 of 222,476 columns differ: 382 ROLE_ATTR, 9 ROLE_ATTREXC, and three that chose a different value type -- VT_ATTR_BYTES -> VT_ATTR_INT. raw_len differs as well as stored_len, so it is the uncompressed content and not the compression.",
+    "note": "One command, after five hypotheses had been falsified without it. The VT_ATTR_BYTES -> VT_ATTR_INT flip was the whole answer in plain sight: a real span id is Bytes, a renumbered one is Int."
+  },
+
+  "the_cause": "crates/agent/src/otlp/spans.rs. `number_log_lines` rewrites `logpress.log.within` on every record (:927-928). Its value comes from the span renumbering table, whose eviction filters rotated on `Instant::now()` every `ingest.span_id_ttl_secs` (default 30). Run length therefore decided how many rotations happened, which decided which traces were evicted, which decided whether a line kept its real span id or got a number.",
+
+  "confirmed_in_both_directions_before_fixing": {
+    "method": "10 days of corpus30, one thread, twice per arm.",
+    "ttl_86400s": {"payload_bytes": [144100179, 144100179], "digests": ["f3ecb3cb7686ca62", "f3ecb3cb7686ca62"], "reading": "pinned past the run length: identical"},
+    "ttl_1s": {"payload_bytes": [136761722, 136763152], "digests": ["8eb1ef212d041085", "58efb10833d4d624"], "reading": "rotating constantly: divergent"}
+  },
+
+  "the_fix": {
+    "what": "The eviction clock is the newest event timestamp the collector has seen, held as a high-water mark so a late batch cannot wind it back and resurrect traces an earlier one aged out.",
+    "why_this_shape": "`span_id_ttl_secs` keeps its meaning -- how long a trace may go on arriving and still be numbered consistently -- and now measures it in the logs' own clock. The capacity bound in `sweep` is untouched and is what actually caps memory, so a producer whose clock is wrong can shift eviction timing but can never blow the table.",
+    "it_also_fixes": "A WAL replay used to renumber differently from the original run, because replaying hours takes seconds. It now reproduces.",
+    "a_test_that_had_to_change": "`a_trace_past_its_ttl_stops_being_numbered` advanced time with `std::thread::sleep`, which says nothing to a data clock. Its intent was right, so the late span is stamped a second later instead -- and the test no longer sleeps."
+  },
+
+  "after": {
+    "method": "bench/otlp-ingest/measure.py, DEFAULT settings, no pinning. one/many/many/one.",
+    "days_10": {"digest": "f97177e61144", "identical_across_all_four": true, "one_s": 31.52, "many_s": 19.93, "speedup": 1.582},
+    "days_30": {"digest": "aa56fad195e7", "identical_across_all_four": true, "one_s": 93.80, "many_s": 59.82, "speedup": 1.568},
+    "ingest_file_unmoved": "Spark 8081e661... / 24,257,056. The mined path has no spans and was never affected."
+  },
+
+  "what_this_does_not_tell_you": [
+    "Nothing on Linux or x86_64.",
+    "Nothing about a producer whose clocks are badly skewed across services. The capacity bound is the backstop and was not exercised here.",
+    "Nothing about `[capture]`'s trace hold/follow table, which is also time-bounded and may have the same defect on a second path. Not yet checked."
+  ]
+}

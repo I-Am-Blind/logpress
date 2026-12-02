@@ -1,0 +1,110 @@
+{
+  "question": "Compaction is on by default and a store was found holding 18,246,560 events for the 11,351,504 that were posted. What stored them twice, is it still happening, and what does a user with such a store do about it?",
+  "answer": "Two different things, and only one of them is compaction. The store that produced the finding was written by two agent processes sharing one data directory, which the directory lock does not prevent once the directory is deleted underneath a running agent -- that is what actually put 27 byte-identical blocks on disk, and it is now refused. Compaction itself has a hole of the same shape that had not fired: `replace_blocks` picked the day file for its insert independently of the file its delete ran in, and checked neither. Both are now refusals rather than assumptions, `logpress reindex` finds and repairs a store that already has copies, and the 30-day corpus stores exactly what is posted with compaction on.",
+  "date": "2026-08-22",
+  "machine": "darwin 25.5.0, arm64",
+  "build": "cargo build --release",
+
+  "the_store_the_finding_came_from": {
+    "note": "Still on disk from the run that found it, and measured here rather than reasoned about.",
+    "posted": 11351504,
+    "stored": 18246560,
+    "blocks": 71,
+    "duplicate_blocks": 27,
+    "duplicate_events": 6895056,
+    "directory_bytes": 690958340,
+    "shape": "Every day file from logs-20260713.db onward holds exactly twice the blocks of the same corpus loaded cleanly. Each copy matches its original on ts_min, ts_max, n_events and payload sha256.",
+    "what_the_store_says_about_itself": {
+      "ingest_counters": "traced_lines 7,435,935 + untraced_lines 3,915,569 = 11,351,504 -- the corpus, observed once.",
+      "template_registry": "6,749 templates, lifetime_count 11,091,174 -- byte for byte what the same corpus produced in a store with no duplicates.",
+      "conclusion": "Neither of the agent's two block-writing paths ran for the extra 27 blocks. `write_block` folds every block into the registry, and `replace_blocks` folds the merged block in after subtracting the blocks it replaced. Both would have moved a number that did not move, so the extra blocks were written by a process whose meta.db is not the one that survived."
+    }
+  },
+
+  "what_did_not_reproduce": [
+    "The finder's own binary (sha256 3ca6682802e65e9e059e9bdd5d7c7f1ef008b138455657dd9aa503e6868a0508, the base recorded in alert-rollups.json) against the same corpus with the same config, twice: 11,351,504 events, 44 blocks, 0 duplicates each time.",
+    "That run could not have compacted at all. The agent lived 76 seconds and compaction.check_interval_secs is 300, so maybe_compact returned at the timer on every tick and compact_once was never called.",
+    "HEAD with compaction merging 56 times during a live load of the same corpus: 11,351,504 events, 0 duplicates."
+  ],
+
+  "cause_1_two_writers_in_one_directory": {
+    "what": "`flock` holds a file, not a path. Every harness in this tree wipes the data directory before a load -- `shutil.rmtree(data, ignore_errors=True)` in bench/corpus30/measure.py, `rm -rf` in the shell ones. If an agent is still running, that unlinks the lock file it holds; the lock is still held, on a file nothing can reach. The next agent creates a new lock, takes it, and both processes write day files into the same directory.",
+    "demonstrated": "Agent A running on a directory refuses agent B, as designed. After `rm -rf` on that directory, agent B starts while A is still writing.",
+    "why_it_looks_like_this": "Two agents loading the same corpus produce byte-identical blocks, because the encoder is deterministic. The losing agent's meta.db was unlinked with everything else, so its counters, registry and rollups never reach the surviving store -- which is exactly what that store shows.",
+    "fix": "Store::still_ours: the inode the lock file had when it was taken is remembered, and checked once per sealed block. A store whose lock is no longer the one this process took refuses to write and says why. One stat per block, nothing per event."
+  },
+
+  "cause_2_the_hole_in_compaction": {
+    "what": "Store::replace_blocks chose the day file for its insert from the merged block's own ts_min, while Writer::compact_once had already read the candidates out of a day file it knew by name. Two independent answers to 'which file', and nothing checked that they agreed or that the delete had matched anything. When they disagree the delete matches nothing, the insert stands, and every merged event is stored a second time.",
+    "why_nothing_would_have_noticed": "This is the one shape that leaves no trace. Writer::merge_blocks refuses a merge whose sealed event count differs from what went in, so the merge is certain it is conserving events -- but that says nothing about the delete. No ingest counter moves, because a repack is not an arrival. The template registry subtracts the replaced blocks and adds the merged one, which nets to zero. The minute rollups are deliberately not touched by a merge. `logpress stats` sums n_events over the blocks table, so it reports the larger number as the truth.",
+    "fix": "replace_blocks takes the day the candidates were read from, refuses a merged block dated to any other file, and rolls the whole transaction back if the delete did not match every id it was given."
+  },
+
+  "gates": {
+    "a_test_that_fails_on_the_unfixed_code": {
+      "store::tests::a_merge_whose_delete_matches_nothing_is_refused": "before: replace_blocks returns Ok with a new block id and the replaced blocks still present. after: refused, store unchanged.",
+      "store::tests::a_merge_filed_in_another_day_is_refused": "before: creates the wrong day file and inserts into it. after: refused before the file is opened.",
+      "store::tests::a_store_whose_lock_was_replaced_refuses_to_write": "before: the first agent keeps writing into a directory a second agent now owns."
+    },
+    "corpus30_with_compaction_on": {
+      "harness": "bench/corpus30/measure.py load(), 612 OTLP/protobuf requests over one connection",
+      "shipped_config": {
+        "config": "bench/corpus30/logpress.toml",
+        "posted": 11351504,
+        "stored": 11351504,
+        "blocks": 44,
+        "stored_bytes": 415336580,
+        "duplicate_blocks": 0,
+        "seconds": 74.97
+      },
+      "compaction_forced_to_run_throughout": {
+        "config": "block_max_age_ms = 200, compaction.check_interval_secs = 2, min_block_events = 60000, so a pass merges on almost every tick while records keep arriving",
+        "posted": 11351504,
+        "stored": 11351504,
+        "blocks": 76,
+        "stored_bytes": 419077991,
+        "duplicate_blocks": 0,
+        "seconds": 105.06
+      }
+    }
+  },
+
+  "detection_and_repair": {
+    "how_a_user_finds_out": "logpress reindex. It is the only command that reads every block, and it now reports and removes blocks that are byte-identical copies of another block in the same day file. Without running anything: per day file, `SELECT count(*) FROM (SELECT 1 FROM blocks GROUP BY ts_min, ts_max, n_events HAVING count(*) > 1)` is non-zero on an affected store and zero on a healthy one.",
+    "why_byte_equality_is_the_test": "Two blocks holding the same events over the same range in the same order encode identically, and nothing else does. Candidates are grouped on the three indexed columns first, so only the handful that agree on all three are read and compared.",
+    "run_on_the_affected_store": {
+      "before": { "events": 18246560, "blocks": 71, "directory_bytes": 690958340 },
+      "after": { "events": 11351504, "blocks": 44, "directory_bytes": 453971972 },
+      "removed": { "blocks": 27, "events": 6895056 },
+      "a_store_that_never_had_the_problem": { "events": 11351504, "blocks": 44, "directory_bytes": 435593220 },
+      "lossless": "The repaired store is block for block identical to the clean one: same count, same ts_min, ts_max, n_events and payload sha256 for all 44."
+    },
+    "cost": "One reindex. It already decodes every block to rebuild the derived tables; finding duplicates adds one grouped query per day file and a byte comparison for the few groups that collide. The pages the copies held are returned with PRAGMA incremental_vacuum, which is why the directory shrinks by 237 MB rather than only reporting a smaller number."
+  },
+
+  "compaction_still_does_its_job": {
+    "method": "bench/results/compaction.json's own measurement, re-run on this build: three stores over 3,000,000 lines of Loghub Spark -- full blocks, realtime-sized blocks, and the realtime store after compaction.",
+    "result": "It does. 300 realtime-sized blocks merge back to 12, the same 12 the published measurement reports, and every one of the 3,000,000 lines still renders byte for byte.",
+    "block_payload_bytes": {
+      "a_full_blocks": 4574093,
+      "b_realtime_blocks": 5837278,
+      "c_after_compaction": 4550898,
+      "c_vs_a_pct": -0.5,
+      "penalty_recovered_pct": 101.8,
+      "published_in_compaction_json": { "c_vs_a_pct": -0.5, "penalty_recovered_pct": 101.9 }
+    },
+    "blocks": { "a": 12, "b": 300, "c": 12, "published": { "a": 12, "b": 300, "c": 12 } },
+    "directory_bytes": {
+      "a_full_blocks": 4820992,
+      "b_realtime_blocks": 6488064,
+      "c_after_compaction": 4853764,
+      "note": "About 2% above the published directory figures on all three stores alike, including the one that never runs compaction. That is meta.db carrying the minute rollups, which landed after compaction.json was measured and which bench/results/alert-rollups.json puts at 3.7% of the store. Nothing here moved it."
+    }
+  },
+
+  "what_this_does_not_show": [
+    "What put two agents on that directory. The harness wipes and re-creates the data directory at the start of every load, and a previous agent outliving its loader is enough; the store cannot say which processes wrote it, only that its own bookkeeping saw the corpus once.",
+    "Whether any long-lived store in the wild has copies. Nothing before this change could have told a user, which is the point of the reindex check.",
+    "Compaction's cost in ingest latency, which is unchanged and still unmeasured under concurrent load."
+  ]
+}

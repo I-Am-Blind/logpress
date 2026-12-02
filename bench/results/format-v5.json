@@ -1,0 +1,173 @@
+{
+  "question": "The block format is being changed once, deliberately. What did each of the five things in that window cost, and what did each one buy?",
+  "answer": "Version 5 costs +0.0235% of stored bytes across the four real log corpora and buys -3.32% of a span store. Four of the five items are pure cost and add 24,756 bytes over 107 blocks -- 8 of them a block for the integrity trailer, 4 to 5 a block for the time range, one a column for the value type. The fifth, candidate selection on ROLE_OBS, pays some of that back on logs and all of it several times over on traces: the duration column falls 9.15% and a span falls from 10.2126 stored bytes to 9.8735. No corpus moved by more than 0.115%.",
+  "verdict": "Landed. FORMAT_VERSION is 5, the golden fixture was regenerated once, and every existing store is orphaned -- which is why all five went in together. The next change to this format pays the same flag day again.",
+  "date": "2026-08-21",
+  "machine": "darwin 25.5.0, arm64, quiet",
+  "method": "Two release binaries from two source trees with two target directories, so cargo's mtime freshness rule cannot hand back one binary twice (`scripts/ab-build.sh` records that happening). They differ: 1d8bcd63 for the base, 24ee42f5 for the change. Each corpus is ingested from the raw log through `logpress ingest-file` into a fresh data directory with default configuration, and `stored_bytes` from `logpress stats --json` is the exact sum of block payload lengths -- not `db_bytes`, which SQLite rounds to 4 KiB pages and which hides a change this small. The per-item figures are then read off the blocks themselves: a walk of every payload in every day file, counting the time-range varints, the value-type bytes and the trailer where they sit, and reading the observed-time column out of the directory. Nothing here is modelled. Every per-item breakdown below sums to the corpus total it belongs to, which is the check that no byte is attributed twice or missed.",
+
+  "the_window": {
+    "what_a_bump_costs": "A fleet-wide flag day, not a migration. `Store::stamp_versions` refuses a store whose `block_format_version` differs in either direction and there is no migration in the tree; forwarding ships whole blocks, so a receiving collector grants no mode across a mismatch. Mid-upgrade, blocks queue in the sender and the oldest are dropped when it fills.",
+    "verified": {
+      "v4 binary reading a v5 store": "Error: reading block 1 header / block format version 5 unsupported (this build reads 4)",
+      "v4 binary appending to a v5 store": "Error: ... holds block format 5, but this build writes 4. There is no compatibility in either direction.",
+      "v5 binary appending to a v4 store": "Error: ... holds block format 4, but this build writes 5. There is no compatibility in either direction.",
+      "note": "`logpress stats` still answers on either, because it reads the container's own tables and never opens a payload. Everything that touches a block fails, loudly, on the first one."
+    },
+    "why_five_at_once": "The second bump costs exactly what the first one does. This is acceptable now only because there are no users and no data anyone needs to keep."
+  },
+
+  "totals": {
+    "log_corpora": {
+      "basis": "Block payload bytes, summed. Four Loghub-2.0 corpora ingested through the mined path.",
+      "not_comparable_with": "`real-datasets.json` reports the whole data directory, which is `db_bytes` here and includes meta.db and SQLite page rounding. Its Spark figure of 24,629,248 sits between this file's base `stored_bytes` of 24,241,276 and base `db_bytes` of 24,870,912. Neither file supersedes the other; this one is measured on payload bytes because page rounding hides a change of this size, and both sides of the comparison here were measured minutes apart with one method.",
+      "table": {
+        "OpenStack": {"blocks": 1, "columns": 640, "events": 207632, "base": 2772553, "v5": 2773182, "delta": 629, "change_pct": 0.0227},
+        "Hadoop": {"blocks": 1, "columns": 1011, "events": 179993, "base": 875940, "v5": 876940, "delta": 1000, "change_pct": 0.1142},
+        "HDFS": {"blocks": 43, "columns": 5153, "events": 11167740, "base": 66809257, "v5": 66813937, "delta": 4680, "change_pct": 0.007},
+        "Spark": {"blocks": 62, "columns": 16668, "events": 16075117, "base": 24241276, "v5": 24257266, "delta": 15990, "change_pct": 0.066}
+      },
+      "aggregate": {"blocks": 107, "columns": 23472, "base": 94699026, "v5": 94721325, "delta": 22299, "change_pct": 0.0235},
+      "gate": "Anything worse than 0.5% needs explaining. The worst is Hadoop at 0.114%, and it is the worst for a structural reason rather than a surprising one: 1,011 columns in a single 876 KB block is the densest column-per-byte ratio of the four, so the one byte an entry that item 3 costs lands hardest there."
+    },
+    "span_corpus": {
+      "basis": "`bench/span-form/measure.py`, the shipped `/v1/traces` receiver path, 32,768 traces of 8 spans. The base side reproduces the 2,677,167 block bytes and the 973,828-byte observed-time column that `span-as-events.json` and `obs-column.json` published, exactly, so the two sides are comparable with those files and with each other.",
+      "spans": 262144,
+      "blocks": 4,
+      "block_bytes": {"base": 2677167, "v5": 2588267, "delta": -88900, "change_pct": -3.3206},
+      "block_bytes_per_span": {"base": 10.2126, "v5": 9.8735},
+      "obs_column_bytes": {"base": 973828, "v5": 884760, "delta": -89068, "change_pct": -9.1462},
+      "against_the_prediction": "`obs-column.json` predicted 884,760 bytes for the column, 2,588,099 for the store and 9.8728 a span. The column landed on 884,760 exactly. The store is 168 bytes above the prediction and a span 0.0007 above it, which is the other four items' cost on four blocks -- the prediction priced item 1 alone."
+    }
+  },
+
+  "items": {
+    "1_obs_column_candidate_selection": {
+      "what_changed": "`ROLE_OBS` was a bare signed-varint vector, the one value column offered no choice of representation. It is now divided by a unit exponent of its own and then written as a tagged integer column: `VT_INT`, `VT_INT_FOR` or `VT_INT_DELTA`, chosen by the same selector every other value column uses. It stays per event, length `n` and not `n_live`, because a repeat carries its own timestamps.",
+      "cost": {
+        "bytes": "One byte a block for the exponent, and one tag byte inside the column. 107 bytes over the four log corpora, 4 over the span corpus.",
+        "ingest": "One pass to test divisibility and one to find the minimum and maximum, over a column already being built. No candidate is compressed twice: `measure_above_bytes` stays off."
+      },
+      "bought": {
+        "span_corpus": "-89,068 bytes, -9.15% of the column and -3.32% of the store. Every block chose `VT_INT_FOR` at unit exponent 0.",
+        "log_corpora_bytes": {
+          "note": "The mined path sets the observed time to the timestamp, so this column is zero on every row of every log corpus. It becomes frame of reference at bit width zero: three bytes.",
+          "OpenStack": {"base": 25, "v5": 3},
+          "Hadoop": {"base": 25, "v5": 3},
+          "HDFS": {"base": 1075, "v5": 129},
+          "Spark": {"base": 1546, "v5": 186},
+          "total_saved": 2350
+        },
+        "log_corpora_decode": {
+          "note": "The larger benefit on a log store is not in stored bytes. The column used to be one raw byte a row that decompressed to a block of zeros on every read; now there is nothing to decompress and nothing to scan, and it still feeds `RowColumn::Const`.",
+          "uncompressed_bytes_per_store": {
+            "OpenStack": {"base": 207632, "v5": 3},
+            "Hadoop": {"base": 179993, "v5": 3},
+            "HDFS": {"base": 11167740, "v5": 129},
+            "Spark": {"base": 16075117, "v5": 186}
+          }
+        }
+      },
+      "the_divisor_is_not_optional": "Routing the column through `choose_candidate` without dividing first regresses a millisecond clock by 46.6%: the selector ranks on uncompressed size, which favours bit packing, and frame of reference wins that comparison and loses the real one. With the divisor in front the same clock improves 27% and a microsecond clock 39% (`obs-column.json`). The divisor buys nothing on the span corpus, whose durations divide by nothing, and it is what makes the selection safe everywhere else.",
+      "honest_caveat": "The 9.15% belongs to a corpus whose spans all last between 1.2 and 92 milliseconds. A trace store holding a 10-microsecond cache read and a 30-second timeout in one block has a 35-bit range, and on that shape the encoder's own sizing rule declines frame of reference and the column is left as it is but for one tag byte a block."
+    },
+
+    "2_time_range_in_the_header": {
+      "what_changed": "Two uvarints after `ts_base`, written as `ts_base - ts_min` and `ts_max - ts_base`, scaled by the block's unit exponent. Both are non-negative because `ts_base` is one of the block's own timestamps. Exposed on `BlockHeader` as `ts_min` and `ts_max`.",
+      "cost": {
+        "measured_bytes_per_block": {"OpenStack": 4, "Hadoop": 4, "HDFS": 4, "Spark": 4, "span corpus": 5},
+        "totals": {"OpenStack": 4, "Hadoop": 4, "HDFS": 172, "Spark": 248, "span": 20},
+        "as_a_share": "0.0010% of a Spark block. The cheapest item in the window, and the bound is 20 bytes rather than 10 in the worst case a uvarint pair allows -- no measured block came near it."
+      },
+      "bought": "A block is self-describing about its own time. Until now a block moved away from the database row that records its range lost the range, and the forwarding protocol carried the bounds as an unverified claim from a peer; a receiver can now read what it was actually sent, from plaintext, with nothing decompressed."
+    },
+
+    "3_value_type_per_directory_entry": {
+      "what_changed": "One byte an entry, the first byte of the uncompressed column -- for a typed column the encoding it chose. `ColumnStat.vtype` was already computed at seal and thrown away. It is descriptive only: every decoder reads the tag in the column body, so a wrong value misreports composition and cannot corrupt a decode.",
+      "cost": {
+        "measured": {
+          "OpenStack": {"columns": 640, "bytes": 640, "share_pct": 0.0231},
+          "Hadoop": {"columns": 1011, "bytes": 1011, "share_pct": 0.1154},
+          "HDFS": {"columns": 5153, "bytes": 5153, "share_pct": 0.0077},
+          "Spark": {"columns": 16668, "bytes": 16668, "share_pct": 0.0688},
+          "span corpus": {"columns": 112, "bytes": 112, "share_pct": 0.0042}
+        },
+        "against_the_estimate": "The window's estimate was +0.11% on Spark, derived from column counts. Measured it is +0.0688%. It is the largest of the four pure-cost items on every corpus, and it is the whole of Hadoop's 0.114%.",
+        "note": "The directory did not grow by exactly one byte an entry, because item 1 also shortened the observed-time column's `raw_len` field: -2 bytes on OpenStack and Hadoop, -86 on HDFS, -124 on Spark."
+      },
+      "bought": "The storage composition of any store already written becomes a plaintext walk. The `role:vtype` breakdown every bench file in this directory reports could previously only be got by re-ingesting the corpus, and `logpress advise` refuses to produce one without `keep_uncompressed`. `decode_header` now returns the same `Vec<ColumnStat>` the encoder produced, from a block on disk, with nothing decompressed."
+    },
+
+    "4_integrity_trailer": {
+      "what_changed": "Eight bytes at the end of every block: `fnv1a64` of every byte before them, little-endian. Checked before a single column is decompressed, so damage reads as damage rather than as whatever the damaged bytes decode to. `decode_header` and `decode_refs` deliberately do not check it -- both exist to answer a question without touching the payload, and the check reads every byte -- so `verify_block` is exposed for a caller that wants the check without a decode.",
+      "cost": {
+        "bytes_per_block": 8,
+        "totals": {"OpenStack": 8, "Hadoop": 8, "HDFS": 344, "Spark": 496, "span": 32},
+        "as_a_share": "0.0020% of a Spark block.",
+        "decode": "One `fnv1a64` pass over the block. Byte-at-a-time over roughly 2 MiB, against a measured ~120 ms full block decode."
+      },
+      "bought": "Unmeasured, and the reason it is here anyway is that it can only be added in a window like this one. `SPEC.md` §1.5 recorded that the format had no checksum and no length trailer, and the forwarding protocol had to carry its own `content_hash` because of it. A flipped bit inside a compressed column passes every structural check the reader makes; now it does not."
+    },
+
+    "5_a_meaning_for_the_flags_byte": {
+      "what_changed": "Bit 0 is `FLAG_TRAILER` and says whether item 4's trailer is present. Every other bit MUST be zero and a reader rejects a block that sets one, rather than ignoring it.",
+      "cost": "Nothing. The byte was already in the header, written 0 and ignored, for four format versions.",
+      "bought": "A reader can tell whether there is a trailer to check instead of assuming. This is the only kind of change that is impossible outside a bump: a reader of an older version was told to skip the byte and cannot be taught otherwise after the fact.",
+      "why_reserved_bits_are_refused_rather_than_ignored": "Ignoring them is what made the byte useless for four versions. The block payload has no forward compatibility in any case (`SPEC.md` §1.3), so a bit with no meaning in version 5 is a corrupt block, not a future feature."
+    }
+  },
+
+  "per_corpus_item_accounting": {
+    "note": "Every row sums to the corpus delta. `dir_other` is the directory shrinking because item 1 shortened the observed-time column's declared length.",
+    "columns": ["item_1_obs", "item_1_exponent", "item_2_range", "item_3_vtype", "dir_other", "item_4_trailer", "total"],
+    "OpenStack": [-22, 1, 4, 640, -2, 8, 629],
+    "Hadoop": [-22, 1, 4, 1011, -2, 8, 1000],
+    "HDFS": [-946, 43, 172, 5153, -86, 344, 4680],
+    "Spark": [-1360, 62, 248, 16668, -124, 496, 15990],
+    "span corpus": [-89068, 4, 20, 112, 0, 32, -88900]
+  },
+
+  "the_golden_fixture": {
+    "file": "crates/codec/tests/golden/block-v5.txt, renamed from block-v4.txt",
+    "regenerated": "Once, at the end, after all five items were in.",
+    "payload_bytes": {"before": 1762, "after": 1813, "delta": 51},
+    "what_moved": {
+      "version byte": "0x04 -> 0x05",
+      "flags byte": "0x00 -> 0x01, FLAG_TRAILER",
+      "header": "+4 bytes: `00` for ts_base - ts_min (the fixture's first row is also its oldest), `c5 02` for ts_max - ts_base (325 milliseconds), and `03` for the observed-time unit exponent -- the fixture's observed times run 250,000 ns behind, which divides by 1e3 and not 1e6",
+      "directory": "+54 bytes: 55 value-type bytes, one per column, less one byte because the observed-time column's raw length fell from 135 to 4 and no longer needs two varint bytes",
+      "ROLE_OBS column": "-15 bytes: 19 stored becomes 4, as VT_INT_FOR with a minimum of 250 and a bit width of 0",
+      "trailer": "+8 bytes"
+    },
+    "the_tripwire_fired_first": "Item 1 was landed alone, with the version byte deliberately left at 4. Exactly one test in a suite of 517 failed -- `golden_block_decodes_to_the_events_it_was_written_from`, with `today's reader cannot decode the committed version-4 block` -- and the version-pin test beside it still passed, so the failure read as a payload change rather than as a version move. That is the fixture working on a real change rather than a synthetic one."
+  },
+
+  "left_out_of_this_window": {
+    "per_column_min_max": "Its only cost figure, 2.2% of a block, is unsourced and looks like a mis-copy of an unrelated SQLite measurement, and no numeric range predicate exists in `QueryOpts` to serve it. Ship the predicate first.",
+    "blocked_restart_points": "+1-2% of store appears twice and is measured nowhere, and its benefit is gated on a GPU experiment marked not started.",
+    "typed_columns_for_RES_SCOPE_DROPPED_FLAGS": "~16 bytes a block. zstd already flattens them.",
+    "packing_small_columns_into_shared_frames": "Genuinely measured and large, Thunderbird -13.84%, and left out anyway: it breaks the one segment per directory entry invariant all three readers walk, and it is near zero on the SDK workload. It needs its own window and its own decision about what the product is for.",
+    "compressing_the_header_and_directory": "Thunderbird -3.20%, and it destroys the property that `decode_header` and `decode_refs` are decompression-free walks -- which is what makes per-template counts free, and what items 2 and 3 of this window just spent bytes to extend.",
+    "a_sorted_timestamps_flag": "Considered and not added. The decoder already computes whether a block's timestamps only go forwards, and a bit in the flags byte would let `decode_header` answer it, which with item 2 would make a time range answerable by search. It is not on this window's list, has no measurement behind it, and adding format bits on a hunch is how a format acquires fields nobody can explain."
+  },
+
+  "noticed_and_not_acted_on": "`docs/DEFERRED.md` gives 'adding one is a FORMAT_VERSION bump' as the reason `schema_url`, scope attributes and `event_name` are not carried at all. That reason was spent here. They stay out: no column was specified for them, none is measured, and three speculative columns is the opposite of what this window was for -- but the next person to want them pays a fresh flag day, and that is now the whole of the cost.",
+
+  "gates": {
+    "FORMAT_VERSION": 5,
+    "golden_fixture": "regenerated once, diff accounted for byte by byte above",
+    "span_win_reproduced": "10.2126 -> 9.8735 block bytes per span",
+    "log_corpora": "worst corpus +0.114%, aggregate +0.0235%, gate is 0.5%",
+    "tests": "526 run, 526 passed. Ten added for the five items; one removed with `read_svarint_rows`, the bare signed-varint row reader the observed-time column was its only caller of",
+    "make_verify": "clean"
+  },
+
+  "reproduce": [
+    "cargo build --release                      # the changed side",
+    "git worktree add /tmp/base <the commit before this one> && (cd /tmp/base && CARGO_TARGET_DIR=/tmp/base-target cargo build --release)",
+    "shasum target/release/logpress /tmp/base-target/release/logpress   # they must differ",
+    "logpress --data <fresh dir> ingest-file bench/data/lh2_Spark/Spark/Spark_full.log --service Spark",
+    "logpress --data <fresh dir> stats --json   # stored_bytes, not db_bytes",
+    "python3 bench/span-form/measure.py         # block_bytes_per_span for the shipped variant"
+  ]
+}

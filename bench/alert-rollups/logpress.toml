@@ -1,0 +1,23 @@
+# Store settings for the alert-rollups benchmark.
+#
+# Based on bench/corpus30/logpress.toml, with compaction at the product
+# default (on): a block only becomes a compaction candidate below
+# storage.block_events / 8, which this corpus's ~258,000-event blocks never
+# reach, so compaction never runs on it either way.
+
+[storage]
+block_events = 262144
+block_max_age_ms = 5000
+zstd_level = 7
+
+[ingest]
+fsync_interval_ms = 100
+
+[retention]
+# OFF: the corpus is dated in the past, so the 30-day default would delete
+# most of it during the load.
+max_age_days = 0
+
+[compaction]
+enabled = true
+check_interval_secs = 300

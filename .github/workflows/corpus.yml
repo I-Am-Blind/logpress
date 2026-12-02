@@ -1,0 +1,107 @@
+name: Corpus round-trip
+
+# The whole-corpus round-trip over the real Loghub-2.0 corpora. Nightly
+# rather than per-push, since bench/data/ is gitignored and fetching the
+# 14 GB unpacked sets is not something every push should pay for.
+#
+# `schedule` only runs on the default branch, and GitHub disables scheduled
+# workflows after 60 days with no repository activity.
+
+on:
+  schedule:
+    # Off the hour: the top of the hour is when every cron in the world fires.
+    - cron: "23 4 * * *"
+  workflow_dispatch:
+    inputs:
+      datasets:
+        description: "Loghub-2.0 datasets, space separated (e.g. `HDFS Thunderbird`). Empty runs the nightly set."
+        required: false
+        default: ""
+      lines:
+        description: "Lines to read from each corpus. Empty uses the test's own 500,000."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  # Runs on logpress-vm; corpora are downloaded into this job's own checkout and removed before it ends.
+  roundtrip:
+    name: Whole-corpus round-trip
+    runs-on: [self-hosted, logpress-vm]
+    # The work is minutes; this ceiling stops a hung download from holding a runner all night.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Put cargo on PATH
+        run: echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      # Safe only while bench/data/ is this checkout's own directory, not a link to corpora something else on the host keeps.
+      - name: bench/data is this checkout's own
+        run: |
+          test ! -L bench/data \
+            || { echo "::error::bench/data is a link; this job removes the corpora it fetches there"; exit 1; }
+
+      # Compiled once outside the loop so a compile error isn't reported as a corpus failure; --release matters since debug is far slower.
+      - name: Build the test
+        run: cargo test --release --locked -p logpress-codec --test roundtrip --no-run
+
+      # Hadoop and OpenStack run whole; Spark reads its first 500,000 lines. HDFS and Thunderbird are run by hand via the datasets input instead.
+      - name: Round-trip each corpus
+        env:
+          LINES: ${{ github.event.inputs.lines }}
+        run: |
+          datasets="${{ github.event.inputs.datasets }}"
+          [ -n "$datasets" ] || datasets="Hadoop OpenStack Spark"
+          [ -z "$LINES" ] || export LOGPRESS_ROUNDTRIP_LINES="$LINES"
+
+          for ds in $datasets; do
+            echo "::group::$ds"
+            # fetch-corpus.sh verifies the record's md5, so a truncated corpus can't pass by round-tripping less than it claimed to.
+            LOGPRESS_ROUNDTRIP_FILE=$(./scripts/fetch-corpus.sh "$ds")
+            export LOGPRESS_ROUNDTRIP_FILE
+            ls -l "$LOGPRESS_ROUNDTRIP_FILE"
+
+            cargo test --release --locked -p logpress-codec --test roundtrip -- \
+              --ignored --exact a_large_supplied_corpus_round_trips --nocapture
+
+            # Dropped before fetching the next, so disk use is bounded by the largest corpus, not their sum.
+            rm -rf "bench/data/lh2_$ds"
+            echo "::endgroup::"
+          done
+
+      # Runs even after a failed round-trip, since the checkout stays on the host until this runner's next job.
+      - name: Remove the downloaded corpora
+        if: always()
+        run: rm -rf bench/data/lh2_*
+
+      # Enforced here rather than per-push, since checking staleness needs these same corpora already fetched.
+      - name: Figures are verified, not merely consistent
+        env:
+          LOGPRESS_FIGURES_STRICT: "1"
+        run: python3 scripts/figures.py
+
+      # bench/forward needs GNU time for peak RSS; this names it missing instead of running apt-get on a shared host.
+      - name: The host has /usr/bin/time
+        run: |
+          test -x /usr/bin/time \
+            || { echo "::error::the runner host is missing GNU time (/usr/bin/time)"; exit 1; }
+
+      - name: The release binary the harnesses drive
+        run: cargo build --release --locked
+
+      # TMPDIR is this job's own, since some harnesses name agent sockets without a process id and /tmp is shared.
+      - name: Every harness that claims to run, still runs
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: python3 scripts/bench-check.py --smoke

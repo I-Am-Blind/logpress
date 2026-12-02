@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc d59f82da3348ed1a44b1c3a79d236bc46b2cf4629a0743d731ada44327772949 # shrinks to events = [Event { time_unix_nano: 0, observed_time_unix_nano: 0, severity_number: 1, severity_text: "DBA", body: Text("request 0 from 10.0.0.0 completed in 0ms"), attributes: [], dropped_attributes_count: 0, flags: 0, trace_id: None, span_id: None, resource: 0, scope: 0 }, Event { time_unix_nano: 0, observed_time_unix_nano: 0, severity_number: 1, severity_text: "D", body: Text("request 0 from 10.0.0.0 completed in 0ms"), attributes: [], dropped_attributes_count: 0, flags: 0, trace_id: None, span_id: None, resource: 0, scope: 0 }]

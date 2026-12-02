@@ -1,0 +1,34 @@
+{
+  "question": "What does grouping counts by template, service, host or severity cost?",
+  "answer": "3.7x on group-by template and 6.4x on group-by severity, against fetching the rows. Row-building drops 17x. Totals are exact -- checked against a full row scan on every axis at every page size.",
+  "date": "2026-08-20",
+  "machine": "darwin 25.5.0, arm64",
+  "why": "docs/workload_research.md ranks group-by low-cardinality at ~20% of query value, and singles out grouping by mined template: it turns 'which errors are new or spiking?' into counting an integer, and calls new-template detection 'a killer feature almost nobody does well'. We are the only engine here that mines the template at ingest, so we get the axis free.",
+  "measured": {
+    "all_rows": {
+      "ms": 1321,
+      "build_ms": 1646,
+      "matched": 3000000
+    },
+    "group_by_template": {
+      "ms": 359,
+      "build_ms": 98,
+      "matched": 3000000,
+      "gain": 3.7
+    },
+    "group_by_severity": {
+      "ms": 208,
+      "build_ms": 98,
+      "matched": 3000000,
+      "gain": 6.4
+    },
+    "note": "template is slower than severity because the label is the template TEXT, so a String is built per group per block. Severity has three groups; the Spark corpus has 382 templates. Interning the label would close most of that and is not done."
+  },
+  "example": "--min-severity 17 --group-by template collapses 1,694 error lines into ~20 ranked patterns, largest first, with the mask markers rendered as <*> so two patterns that differ only in a variable do not look identical.",
+  "the_bug_this_shipped_with_for_ten_minutes": "--group-by reported 645 of 1,694 matches. The row query's 'stop when the page is full' check tested only for a histogram, so a group-by stopped after --limit rows and reported the partial count as a total. It looked completely plausible. every_group_by_axis_counts_the_whole_range now checks four axes at four page sizes against a full row scan, and that a histogram and a group-by running together are both complete.",
+  "what_is_still_slow": [
+    "The group label for template is a String per group per block. Interning it would help.",
+    "No per-group time series yet -- 'errors by service over time' needs group-by and histogram to share a key, which they do not.",
+    "No new-template detection: the axis exists, but 'this template did not exist before X' is not a query."
+  ]
+}

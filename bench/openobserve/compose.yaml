@@ -1,0 +1,38 @@
+# OpenObserve single-node, stock configuration.
+#
+# Everything here is OpenObserve's own default except the four settings in
+# `environment:` below, each of which is justified in README.md. In particular
+# ZO_ENABLE_INVERTED_INDEX, ZO_BLOOM_FILTER_ENABLED, ZO_FILE_FORMAT,
+# ZO_PARQUET_COMPRESSION and every ZO_COMPACT_* are left alone, so what this
+# measures is what an operator running `docker run openobserve` gets.
+services:
+  openobserve:
+    # Pinned by digest, not just tag: a tag can be re-pushed, a digest cannot.
+    image: ${OO_IMAGE}@${OO_DIGEST}
+    restart: "no"
+    ports:
+      - "${OO_BIND:-127.0.0.1}:${OO_HTTP_PORT}:5080"
+      - "${OO_BIND:-127.0.0.1}:${OO_GRPC_PORT}:5081"
+    environment:
+      # OpenObserve will not start without a root account.
+      ZO_ROOT_USER_EMAIL: ${OO_ROOT_EMAIL}
+      ZO_ROOT_USER_PASSWORD: ${OO_ROOT_PASSWORD}
+      # Default is /data, restated so the bind mount below cannot silently
+      # stop being the thing that gets measured.
+      ZO_DATA_DIR: /data
+      # THE ONE FUNCTIONAL DEVIATION. Default is 5 (hours in the past); the
+      # corpus is stamped from a fixed 2023-11-14 base, the same base
+      # bench/signoz-baseline and logpress's own file ingest use, so that
+      # ingesting a corpus twice produces identical bytes. At the default
+      # every record would be rejected as too old. This is an acceptance
+      # window, not a storage setting: it changes which records are admitted,
+      # not how many bytes an admitted record costs.
+      ZO_INGEST_ALLOWED_UPTO: 87600
+      # Both default to OpenObserve's own defaults, so the stock run is stock.
+      # They exist as variables only so the tuned variant -- the equivalent of
+      # bench/signoz-baseline's twelve schema variants -- can turn the two
+      # index layers off and show how much of the gap they account for.
+      ZO_ENABLE_INVERTED_INDEX: ${OO_INVERTED_INDEX:-true}
+      ZO_BLOOM_FILTER_ENABLED: ${OO_BLOOM_FILTER:-true}
+    volumes:
+      - ./data:/data

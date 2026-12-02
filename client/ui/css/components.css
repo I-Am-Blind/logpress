@@ -1,0 +1,670 @@
+/* Components. Every control is 30px high so a row of them lines up; the
+   primary button is 32px and stands alone. */
+
+/* Buttons */
+.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--r-2);
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+  transition: background-color var(--dur-1) var(--ease);
+}
+
+.primary:hover {
+  background: var(--ink-2);
+}
+
+.quiet {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-2);
+  background: transparent;
+  color: var(--ink);
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color var(--dur-1) var(--ease);
+}
+
+.quiet:hover,
+.quiet[aria-expanded="true"] {
+  background: var(--wash);
+}
+
+.quiet[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-2);
+  background: transparent;
+  color: var(--ink-2);
+  transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+
+.icon-button:hover {
+  background: var(--wash);
+  color: var(--ink);
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.link-button:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* Fields */
+.text-input {
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-2);
+  background: var(--sheet);
+  color: var(--ink);
+  font-size: var(--fs-body);
+}
+
+.text-input.mono {
+  font-size: var(--fs-mono);
+}
+
+.text-input::placeholder,
+.search-input::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+  font-family: var(--font-ui);
+}
+
+.text-input:focus-visible {
+  outline-offset: 1px;
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: 30px;
+  padding: 0 var(--sp-2) 0 10px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-2);
+  background: var(--sheet);
+  color: var(--ink-3);
+  cursor: text;
+}
+
+.search:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.search-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--fs-mono);
+}
+
+.search-input:focus-visible {
+  outline: none;
+}
+
+.key-hint {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-1);
+  color: var(--ink-3);
+  font-family: var(--font-ui);
+  font-size: var(--fs-small);
+  line-height: 1;
+}
+
+.search:focus-within .key-hint {
+  visibility: hidden;
+}
+
+.inline-field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.stack-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.select-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.select-wrap select {
+  appearance: none;
+  height: 30px;
+  max-width: 220px;
+  padding: 0 28px 0 10px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-2);
+  background: var(--sheet);
+  color: var(--ink);
+  text-overflow: ellipsis;
+}
+
+.select-wrap svg {
+  position: absolute;
+  right: 7px;
+  color: var(--ink-3);
+  pointer-events: none;
+}
+
+.hint {
+  font-size: var(--fs-small);
+  line-height: 16px;
+  color: var(--ink-3);
+}
+
+.field-error {
+  font-size: var(--fs-small);
+  line-height: 16px;
+  color: var(--sev-error);
+}
+
+/* Segmented control: the time presets. */
+.seg {
+  display: inline-flex;
+  height: 30px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-2);
+  overflow: hidden;
+}
+
+.seg button {
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+
+.seg button + button {
+  border-left: 1px solid var(--rule);
+}
+
+.seg button:hover {
+  background: var(--wash);
+  color: var(--ink);
+}
+
+.seg button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.seg button:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Severity chips: a threshold, so they join into one scale. */
+.chips {
+  display: inline-flex;
+  height: 30px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-2);
+  overflow: hidden;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: var(--fs-label);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  font-feature-settings: "case";
+  transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+
+.chip + .chip {
+  border-left: 1px solid var(--rule);
+}
+
+.chip:hover {
+  background: var(--wash);
+  color: var(--ink);
+}
+
+.chip[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--wash);
+}
+
+.chip:focus-visible {
+  outline-offset: -2px;
+}
+
+.swatch {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--r-1);
+  border: 1px solid currentColor;
+  flex: none;
+}
+
+.chip[aria-pressed="true"] .swatch {
+  background: currentColor;
+}
+
+.sev-text-trace,
+.sev-text-debug { color: var(--sev-debug); }
+.sev-text-info { color: var(--sev-info); }
+.sev-text-warn { color: var(--sev-warn); }
+.sev-text-error { color: var(--sev-error); }
+.sev-text-fatal { color: var(--sev-fatal); }
+
+/* Popovers: a sheet with a rule around it, no shadow. */
+.popover {
+  position: absolute;
+  z-index: 30;
+  padding: var(--sp-3);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-2);
+  background: var(--sheet);
+  animation: popover-in var(--dur-2) var(--ease);
+}
+
+@keyframes popover-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.popover-actions {
+  display: flex;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+}
+
+.range-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.range-form .text-input {
+  width: 100%;
+}
+
+.store-list {
+  display: flex;
+  flex-direction: column;
+  margin: var(--sp-2) calc(-1 * var(--sp-3)) 0;
+}
+
+.store-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  padding: 6px var(--sp-3);
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.store-item:hover {
+  background: var(--wash);
+}
+
+.store-item[aria-current="true"] {
+  background: var(--select);
+}
+
+.store-item-name {
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.store-item-path {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  direction: rtl;
+  text-align: left;
+  font-size: var(--fs-small);
+  line-height: 16px;
+  color: var(--ink-3);
+}
+
+/* Virtual lists. The sizer gives the scroll height; rows are absolutely
+   placed, so only a screenful exists at once. */
+.list {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  contain: strict;
+  transition: opacity var(--dur-3) var(--ease);
+}
+
+.list.stale {
+  opacity: 0.6;
+}
+
+.list:focus-visible {
+  outline-offset: -2px;
+}
+
+.list-sizer {
+  width: 1px;
+  pointer-events: none;
+}
+
+.list-rows {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+}
+
+/* A log row. */
+.row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  height: var(--row-h);
+  padding: 0 var(--gutter);
+  white-space: nowrap;
+  cursor: default;
+}
+
+.row:hover {
+  background: var(--wash);
+}
+
+.row[aria-selected="true"] {
+  background: var(--select);
+}
+
+.row-mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+}
+
+.row-time {
+  flex: none;
+  width: 12.5ch;
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono);
+  color: var(--ink-3);
+}
+
+.list.with-date .row-time {
+  width: 19.5ch;
+}
+
+.row-sev {
+  flex: none;
+  width: 44px;
+  font-size: var(--fs-label);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  font-feature-settings: "case";
+}
+
+.row-body {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono);
+  font-feature-settings: "calt";
+  color: var(--ink);
+}
+
+.row-more {
+  flex: none;
+  font-size: var(--fs-small);
+  color: var(--ink-3);
+}
+
+.sev-mark-warn { background: var(--sev-warn); }
+.sev-mark-error { background: var(--sev-error); }
+.sev-mark-fatal { background: var(--sev-fatal); }
+
+mark,
+.hit {
+  border-radius: var(--r-1);
+  background: var(--select);
+  color: var(--ink);
+  font-weight: 600;
+  outline: 1px solid var(--quad-rule);
+}
+
+/* The detail panel. */
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  width: var(--detail-w);
+  flex: none;
+  padding: var(--sp-4) var(--gutter) var(--sp-5) var(--sp-5);
+  border-left: 1px solid var(--rule);
+  background: var(--paper);
+  overflow-y: auto;
+}
+
+.detail-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 30px;
+}
+
+.detail-head .row-sev {
+  width: auto;
+}
+
+.detail-time {
+  font-weight: 500;
+}
+
+.detail-close {
+  margin-left: auto;
+}
+
+.detail-body {
+  margin: 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-2);
+  background: var(--sheet);
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-read);
+  line-height: 20px;
+  font-feature-settings: "calt";
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  user-select: text;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: var(--sp-2) var(--sp-3);
+  align-items: baseline;
+}
+
+.fields dt {
+  white-space: nowrap;
+}
+
+.fields dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.fields dd.mono,
+.fields .link-button.mono {
+  font-size: var(--fs-mono);
+}
+
+.fields .link-button {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+/* A shape: fixed text in ink, variable parts as quads. */
+.shape {
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono);
+  font-feature-settings: "calt";
+  white-space: pre;
+  color: var(--ink);
+}
+
+.shape.dim {
+  font-family: var(--font-ui);
+  font-size: var(--fs-body);
+  color: var(--ink-3);
+}
+
+.quad {
+  display: inline-block;
+  min-width: 1.6ch;
+  margin: 0 1px;
+  padding: 0 3px;
+  border: 1px solid var(--quad-rule);
+  border-radius: var(--r-1);
+  background: var(--quad);
+  color: var(--accent);
+  line-height: 14px;
+  text-align: center;
+  vertical-align: 1px;
+}
+
+/* States: loading, empty, error. Words and a next step, at the gutter. */
+.state {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  padding: var(--sp-6) var(--gutter);
+  background: var(--paper);
+}
+
+.state-title {
+  max-width: 64ch;
+  font-size: var(--fs-lede);
+  line-height: 24px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.state-text {
+  max-width: 72ch;
+  color: var(--ink-2);
+}
+
+.state-text.mono {
+  font-size: var(--fs-mono);
+}
+
+.state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-top: var(--sp-1);
+}
+
+.state.error .state-title::before {
+  content: "";
+  display: inline-block;
+  width: 3px;
+  height: 18px;
+  margin-right: var(--sp-3);
+  vertical-align: -3px;
+  background: var(--sev-error);
+}
+
+/* Section headings inside a view: 13px 600, no larger. */
+.section-title {
+  font-size: var(--fs-body);
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.lede {
+  max-width: 72ch;
+  font-size: var(--fs-lede);
+  line-height: 24px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.lede .num {
+  font-variant-numeric: normal;
+}

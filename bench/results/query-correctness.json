@@ -1,0 +1,200 @@
+{
+  "question": "Two aggregates were known to give wrong answers. Can both be made right, and what does being right cost?",
+  "answer": "Both, and it cost nothing. An aggregate with LOGPRESS_QUERY_PUSHDOWN=0 counted rows the decoder never judged, reporting 2,999,988 matches where the answer was 1,694; `--order desc` with an aggregate showed the OLDEST rows of the newest block, because a capped decode always built a block's first rows and the query then reversed them. Across 360 query shapes on two corpora, 250 counted wrong and 85 paged wrong before; none do now. The fast path did not pay for it: all_events_histogram_1m went 54.1 ms -> 31.2 ms, because the page cap is now what is LEFT of the page and eleven of twelve blocks stop decoding variable columns they were only building ten thrown-away rows from. The one shape that costs more is a descending aggregate over a selective filter, +3.6%, which is the second walk of the block that naming the last k rows requires.",
+  "date": "2026-08-22",
+  "machine": "darwin 25.5.0, arm64",
+  "status": "COMPLETE. Both bugs fixed, five tests added, 582 tests green.",
+  "scope": "crates/agent/src/query/scan.rs and crates/codec/src/block/decode.rs, plus their tests. No other file changed.",
+
+  "corpora": [
+    {
+      "name": "spark",
+      "path": "bench/data/lh2_Spark/Spark/Spark_full.log",
+      "lines": 3000000,
+      "blocks": 12,
+      "stored_bytes": 4574093,
+      "templates": 327,
+      "why": "The corpus bench/results/query-bitmask.json took its histogram numbers on, so the gate it set is comparable. ingest-file stamps +1 ms per record, so the store is strictly monotonic and every block takes the popcount path."
+    },
+    {
+      "name": "repeats",
+      "events": 20000,
+      "blocks": 80,
+      "block_events": 250,
+      "why": "Runs of five identical lines, so four of every five stored rows are REPEATs, and small blocks so the page fills across several of them. Spark has almost no repeats, and a REPEAT is the row both bugs turn on: it carries its own timestamp and its body lives in the row before it."
+    }
+  ],
+
+  "harness": {
+    "method": "Two release binaries over one store, alternating run by run, seven pairs, median of each. Alternating rather than one side then the other: this machine was shared with two other agents throughout, and a script that finishes one side before starting the other measures the load as much as the change.",
+    "base": "commit 5711145, clean, built in its own worktree.",
+    "new": "5711145 plus this change and nothing else, built in a second worktree -- so the other agents' in-flight edits to ingest.rs, store.rs and main.rs are in NEITHER binary.",
+    "binaries_differ": "shasum -a 256 checked; base 65410b7d..., new fab1cefe...",
+    "peak_rss": "/usr/bin/time -l, median of three."
+  },
+
+  "bug_1_an_aggregate_overcounted_with_the_pushdown_off": {
+    "what_was_wrong": "The decoder builds a block's share of the page and counts the rest. A counted row is a bit in `DecodedBlock::counted`, or a twenty-byte `MatchedRow` -- neither carries a body. With the pushdown ON the decoder had already applied `--contains`, `--min-severity` and `--trace-id` before setting the bit, so counting the bit was counting a match. With it OFF the decoder applied nothing, and the query layer only ever re-tested rows it could see. Every row past the page was counted whether it matched or not.",
+    "measured_before": [
+      {"query": "--min-severity 17 --histogram 1m --limit 1", "with_pushdown": 1694, "without": 2999988},
+      {"query": "--min-severity 17 --histogram 1m --limit 500", "with_pushdown": 1694, "without": 2994012},
+      {"query": "--contains zzzz-no-such-string-zzzz --histogram 1m --limit 10", "with_pushdown": 0, "without": 2999880}
+    ],
+    "why_it_mattered": "Every published number was taken with the pushdown on, so nothing in bench/results was invalidated. But the env var exists to A/B the two paths in one binary, and a comparison where one side counts everything and the other counts what matched is not a comparison. The escape hatch was the thing least able to be trusted.",
+    "the_two_fixes_considered": {
+      "make_the_unbuilt_rows_honour_the_predicate": "Impossible as stated, and worth saying why: a counted row is a bit and a timestamp, or a MatchedRow carrying time, resource, template and severity. `--min-severity` could be re-tested from a MatchedRow -- at the cost of turning the descriptions back on, which is 6 MiB a block against 32 KiB. `--contains` and `--trace-id` cannot be re-tested at all, because nothing recorded about an unbuilt row says what it said. The only way to honour the predicate on a row the decoder did not judge is not to leave it unjudged.",
+      "refuse_the_combination": "Rejected. It would remove the pushdown A/B from exactly the shape whose cost the pushdown exists to remove -- substring_histogram_1m is 411 ms and all of it is the predicate."
+    },
+    "the_fix": "With the pushdown off, drop the materialisation cap too: `RowFilter::default()`. Every row is built and judged by `keep_built_row`, which is the same function the plain row query trusts and the one `the_pushdown_never_changes_an_answer` already pins. That is what this path did before the pushdown existed.",
+    "what_it_cost_the_fast_path": "Nothing. The pushdown-on branch is unchanged and the decision is made once per batch, not once per row. all_events_histogram_1m improved, for an unrelated reason recorded under `page_cap_is_now_what_is_left`.",
+    "what_the_escape_hatch_now_costs": {
+      "note": "The honest A/B, on the spark store, median of three. This is the number the env var exists to produce and it could not be produced before.",
+      "histogram_1m_no_filter": {"on_ms": 30.2, "off_ms": 427.4, "gain": 14.1, "on_peak_rss_mb": 240, "off_peak_rss_mb": 1855},
+      "histogram_1m_contains_finished_task": {"on_ms": 404.5, "off_ms": 437.8, "gain": 1.08, "on_peak_rss_mb": 679, "off_peak_rss_mb": 1864},
+      "why_the_substring_shape_gains_little": "With --limit 10 the pushdown builds ten rows either way; its cost on this shape is the substring predicate itself, which decodes the variable columns it tests. The pushdown is not what that shape is waiting on.",
+      "is_the_memory_new": "No. A plain `--limit 100000000` full scan already peaks at 1,878 MB on this store, on both binaries. Building every row is what a row query does; the escape hatch now pays what a row query pays, which is the point of it being the reference."
+    }
+  },
+
+  "bug_2_a_descending_aggregate_showed_the_oldest_rows": {
+    "what_was_wrong": "`RowFilter::materialise_limit` meant 'build the first k rows that pass'. `--order desc` then reversed what the block had built. The first k rows of a block reversed are the block's OLDEST k rows in reverse order, not its newest k -- so a descending histogram returned large timestamps that were not the largest. It is the same failure `newest_first_is_the_oldest_first_answer_reversed` was written for on the row path, one level down: the aggregate reversed the rows it had, and it had the wrong ones.",
+    "measured_before": {
+      "corpus": "repeats",
+      "query": "--order desc --histogram 1m --limit 1",
+      "row_query_returned": "2023-11-14T22:13:40.000Z  INFO  worker 571 handled batch 8",
+      "the_aggregate_returned": "2023-11-14T22:13:39.751Z  ERROR  worker 564 handled batch 11",
+      "off_by": "249 ms and 7 workers -- the last row of the newest block's page, not the newest row"
+    },
+    "was_it_tractable": "Yes. The restructure is contained in `decode_block_filtered` and is smaller than it looked, because the loop already had a 'judge this row, advance its streams, do not build it' path -- the two branches that skipped a rejected row and a counted row. Naming that path was most of the work.",
+    "the_fix": {
+      "shape": "`RowFilter::materialise_last` makes the decoder walk the block TWICE. The first walk judges every row and builds none -- a cap of zero -- leaving a bit per passing row. `Plan::tail` then names the last k of those bits by popcount. The second walk builds only those, reading the first walk's verdicts instead of running the predicate again, so the predicate still costs one evaluation per row however many walks the block takes.",
+      "the_anchor": "The page can start on a REPEAT, whose body lives in the row it repeats -- a row the page does not show and would never have built, so there is nothing to clone from. The second walk builds the head of that run as an anchor, and drops it from `events` before the block is returned. It stays in `counted`, because it is a match the page does not show.",
+      "what_the_anchor_costs": "One row built per block, and only for a descending page that starts mid-run. It is reported in `DecodeStats::rows_materialised`, which is counted before the anchor is dropped, because building it is work the decode paid for.",
+      "why_only_one_anchor_is_ever_needed": "The selection is the last k rows that passed, so it is a suffix of the passing rows. For any selected REPEAT after the first, its immediate predecessor also passed -- a REPEAT passes exactly when the row it repeats did -- and sits at a higher index than the first selected row, so it is selected too and already built. Only the first selected row can have an unbuilt predecessor.",
+      "why_the_first_row_that_passes_is_never_a_repeat": "Same rule read forwards: a REPEAT passes only when its predecessor passed, so the first passing row in a block is always a live row. That is what makes the 'everything fits on the page' case need no anchor at all."
+    },
+    "were_repeats_the_only_hazard": "No -- they were the known one. Two others fell out of the restructure and are pinned by `the_end_the_page_comes_from_does_not_change_the_count`: a row's stream cursors have to advance identically on BOTH walks or the second one reads another row's columns, which is why the eight cursor locals became one `Cursors` value with one `skip`; and the first walk must not build the per-row descriptions, because `--group-by --order desc` would otherwise describe every matching row, throw the list away and rebuild it -- 6 MiB a block for nothing. Neither is about repeats."
+  },
+
+  "page_cap_is_now_what_is_left": {
+    "what_changed": "The filter is rebuilt per batch and its cap is `--limit` MINUS what has already been emitted, not `--limit`. It was a prerequisite: a descending page must stop walking blocks twice once it is full. It turned out to be the largest number here.",
+    "why_it_is_worth_23_ms": "Building even one row of a template group forces `GroupColumns::decode` for that whole group -- a String per row per wildcard, which bench/results/query-bitmask.json named as 4.4x everything else the column phase does. A histogram with --limit 10 over twelve blocks used to build ten rows in every block, so all twelve decoded variable columns. Now the first block fills the page and the other eleven get a cap of zero and decode none.",
+    "is_the_page_still_the_same": "Yes, and it has to be: `Partial::merge` already capped the concatenated page at the room left, so a per-block cap of `room` produces the same prefix. Checked directly -- every ascending shape below reports page_changed false against the base binary."
+  },
+
+  "correctness_sweep": {
+    "method": "6 filters x 5 aggregates x 2 orders x 3 page sizes = 180 shapes per corpus, run against both binaries. Two questions per shape: do the counts with LOGPRESS_QUERY_PUSHDOWN=0 equal the counts with it on, and does a descending aggregate return the same rows as a descending row query with the same filter?",
+    "spark": {"shapes": 180, "before": {"wrong_counts": 150, "wrong_pages": 55}, "after": {"wrong_counts": 0, "wrong_pages": 0}},
+    "repeats": {"shapes": 180, "before": {"wrong_counts": 100, "wrong_pages": 30}, "after": {"wrong_counts": 0, "wrong_pages": 0}},
+    "note": "Only 90 shapes per corpus are descending, so 55 of 90 paged wrong on spark. The 35 that did not are the shapes where the page is bigger than the block's match count, where the first k rows and the last k rows are the same rows."
+  },
+
+  "measured": {
+    "note": "spark, 3,000,000 events, median of seven interleaved pairs. Milliseconds.",
+    "all_events_histogram_1m": {
+      "query": "--since 2000-01-01T00:00:00Z --histogram 1m --limit 10",
+      "elapsed_ms": {"base": 54.09, "new": 31.19, "gain": 1.73},
+      "first_result_ms": {"base": 12.21, "new": 12.37},
+      "decode_ms": {"base": 51.81, "new": 28.95},
+      "events_matched": {"base": 3000000, "new": 3000000},
+      "page_changed": false,
+      "gate": "bench/results/query-bitmask.json set 62.63 ms for this shape. The base measures 54.09 ms here, on a quieter machine and a store with 327 templates rather than 382; the comparison that matters is base against new on the same machine in the same minutes."
+    },
+    "histogram_1s": {
+      "query": "--since 2000-01-01T00:00:00Z --histogram 1s --limit 10",
+      "elapsed_ms": {"base": 53.78, "new": 30.43, "gain": 1.77},
+      "events_matched": {"base": 3000000, "new": 3000000},
+      "page_changed": false
+    },
+    "errors_histogram_5m": {
+      "query": "--since 2000-01-01T00:00:00Z --min-severity 17 --histogram 5m --limit 1000000",
+      "elapsed_ms": {"base": 47.53, "new": 48.35},
+      "events_matched": {"base": 1694, "new": 1694},
+      "page_changed": false,
+      "note": "No change, and it should not have one. The page is bigger than the match count, so nothing is capped away and the new cap is the old cap."
+    },
+    "errors_desc_histogram_1m": {
+      "query": "--since 2000-01-01T00:00:00Z --min-severity 17 --histogram 1m --order desc --limit 20",
+      "elapsed_ms": {"base": 35.84, "new": 37.13, "cost": 1.036},
+      "first_result_ms": {"base": 8.95, "new": 10.18},
+      "events_matched": {"base": 1694, "new": 1694},
+      "page_changed": true,
+      "note": "The one shape that costs more, and the honest price of the fix: 1,694 matches over 3,000,000 rows means no block ever fills the page, so every block is walked twice. +1.3 ms of 35.8. The base's answer was wrong."
+    },
+    "all_events_desc_histogram_1m": {
+      "query": "--since 2000-01-01T00:00:00Z --histogram 1m --order desc --limit 20",
+      "elapsed_ms": {"base": 62.88, "new": 34.84, "gain": 1.80},
+      "first_result_ms": {"base": 10.55, "new": 16.04},
+      "events_matched": {"base": 3000000, "new": 3000000},
+      "page_changed": true,
+      "note": "The first block fills the page, so it is the only one walked twice and the other eleven build nothing at all. Time to first result is 5.5 ms worse and completion 28 ms better: the second walk is paid before the first row can be shown, which is exactly where a page from the end has to pay it."
+    },
+    "errors_desc_rows": {
+      "query": "--since 2000-01-01T00:00:00Z --min-severity 17 --order desc --limit 20",
+      "elapsed_ms": {"base": 9.23, "new": 9.16},
+      "page_changed": false,
+      "note": "A row query caps nothing, so it never walks twice. Unchanged, as it must be."
+    },
+    "substring_histogram_1m": {
+      "query": "--since 2000-01-01T00:00:00Z --contains 'Finished task' --histogram 1m --limit 10",
+      "elapsed_ms": {"base": 411.88, "new": 411.73},
+      "events_matched": {"base": 391637, "new": 391637},
+      "page_changed": false,
+      "note": "The control. Its cost is the substring predicate decoding the variable columns it tests, which nothing here touches, so a change would have meant a mistake."
+    },
+    "group_by_template": {
+      "query": "--since 2000-01-01T00:00:00Z --group-by template --limit 10",
+      "elapsed_ms": {"base": 59.61, "new": 38.54, "gain": 1.55},
+      "events_matched": {"base": 3000000, "new": 3000000},
+      "page_changed": false
+    },
+    "group_by_template_desc": {
+      "query": "--since 2000-01-01T00:00:00Z --group-by template --order desc --limit 20",
+      "elapsed_ms": {"base": 64.25, "new": 39.65, "gain": 1.62},
+      "first_result_ms": {"base": 11.4, "new": 17.06},
+      "events_matched": {"base": 3000000, "new": 3000000},
+      "page_changed": true
+    }
+  },
+
+  "what_the_brief_got_right_and_wrong": {
+    "counted_means_matched_and_not_built": "Right, and load-bearing. `aggregate_block` adds the mask's popcount to the rows it walks in `events`, so a row in both would be counted twice and a row in neither would vanish. The fix preserves it exactly: the second walk fills `counted` from scratch rather than clearing bits out of the first walk's, so the invariant is produced by the same code in both plans instead of being restored by a fix-up that could drift.",
+    "the_anchor_is_the_correction": "The invariant has no name for the one row that is BOTH counted and built. The anchor is built so the page has something to clone from, and counted because the page does not show it. `Role::Anchor` exists to make that a third case rather than an exception to the other two -- and any future reader who assumes `counted` and `events` are disjoint will be wrong about exactly one row per descending page.",
+    "materialise_limit_zero_marks_every_matching_row": "Right, and it is what the first walk uses -- but only for the mask. The brief did not say that the same setting also fills `matched_unmaterialised` when `row_details` is on, which for `--group-by --order desc` is a description of every matching row built and immediately discarded. The first walk suppresses the descriptions; without that, the fix would have been a 6 MiB-a-block regression on exactly the shape it was fixing.",
+    "count_range_over_the_mask_finds_the_last_k": "True but not what the fix uses. `Bitmask::count_range` answers 'how many between here and there', and naming the last k needs the INDEX of the k-th bit from the end, which is `ones().nth(total - k)`. Reaching for count_range would have meant a binary search over the mask to invert it."
+  },
+
+  "still_open": {
+    "a_time_window_that_cuts_a_block_returns_an_empty_page": {
+      "what": "`--since`/`--until` landing inside a block, with any aggregate, returns the right COUNT and no rows at all.",
+      "measured": {
+        "corpus": "repeats",
+        "query": "--since 2023-11-14T22:13:20.300Z --until 2023-11-14T22:13:20.400Z --histogram 1s --limit 5",
+        "rows_in_the_window": 101,
+        "histogram_total": 101,
+        "page_rows_shown": 0,
+        "the_same_window_without_a_histogram_shows": 5
+      },
+      "why": "Time is deliberately not a `RowFilter` predicate -- a REPEAT inherits a content verdict and cannot inherit a time verdict -- so the cap picks the block's first or last k rows by content alone. When those all fall outside the window, `keep_built_row` drops every one and nothing refills the page from the rows that are inside it.",
+      "is_it_mine": "No. Identical on both binaries and in both orders, so it predates this work and is untouched by it. Reported rather than fixed: the counts are right, so it is a third bug with its own shape, and the fix -- letting the decoder use `times` to choose WHICH rows to build, without letting time become a predicate -- changes what `RowFilter` means and deserves its own decision."
+    }
+  },
+
+  "tests_added": {
+    "crates/codec/tests/block_mask.rs": [
+      "a_page_from_the_end_holds_the_last_rows_that_passed -- the page is the last k rows at every size, and built plus counted is still the whole block.",
+      "a_page_starting_on_a_repeat_still_has_a_body -- runs of seven, so every page size under a hundred starts mid-run and needs the anchor. Bodies and timestamps checked against a full decode.",
+      "the_end_the_page_comes_from_does_not_change_the_count -- which end the page comes from must not move a count, with a severity floor so repeats are both counted and rejected."
+    ],
+    "crates/agent/tests/query.rs": [
+      "an_aggregate_counts_the_same_with_the_pushdown_off -- 6 filters x 4 aggregates x 2 orders on two corpora, counts and page compared with the env var on and off.",
+      "a_descending_aggregate_shows_the_newest_rows -- the page a descending aggregate returns must equal the page a descending row query returns, on the repeating corpus, at four page sizes and three filters, with the totals unchanged."
+    ],
+    "contract_tests": "the_pushdown_never_changes_an_answer, a_histogram_counts_everything_it_matched_not_everything_it_built and every_group_by_axis_counts_the_whole_range all pass UNEDITED. The diff to both test files is pure addition: 227 and 186 lines inserted, none removed."
+  },
+
+  "suite": {
+    "tests": 582,
+    "the_slow_run_is_not_this_change": "`make test` reported 56 s against a normal 4 s. It is `logpress-agent::compaction scratch_compaction_during_ingest`, a >30 s reproduction another agent added to crates/agent/tests/compaction.rs while this was in flight. Excluding it: 581 tests in 4.68 s. The five tests added here cost 1.72 s in total, and the three codec ones are 10 ms each."
+  }
+}

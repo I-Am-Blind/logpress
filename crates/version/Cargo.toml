@@ -1,0 +1,17 @@
+[package]
+name = "logpress-version"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "The version string every logpress surface reports: the release, the commit, and the build date"
+repository = "https://github.com/logpress/logpress"
+keywords = ["version", "build-info", "git", "provenance", "observability"]
+categories = ["development-tools::build-utils"]
+
+# A leaf: no dependency belongs here. The crate is one `concat!` over what
+# `build.rs` stamped, and `build.rs` shells out to git instead of linking one.
+[dependencies]
+
+[lints]
+workspace = true

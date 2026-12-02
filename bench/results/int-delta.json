@@ -1,0 +1,105 @@
+{
+  "note": "VT_INT_DELTA: successive differences, each a zigzag varint, as one more integer column candidate. Measured 2026-08-19 on Loghub-2.0 full corpora through the mined path, whole data directory (blocks plus meta.db), before and after measured minutes apart with one method.",
+  "why": "The integer columns a log contains are mostly counters read at successive moments by one line of code. Frame-of-reference subtracts a single global minimum and then spends log2(max-min) bits on every row, which for a counter spanning a block is 15-20 bits of counting noise; it is also bit-packed, and zstd cannot find structure in a stream that straddles byte boundaries. Successive differences leave a byte-aligned varint run that zstd still gets to work on.",
+  "corpora": [
+    {
+      "name": "Spark",
+      "raw_bytes": 1629352119,
+      "before_bytes": 38690816,
+      "after_bytes": 24629248,
+      "change_pct": -36.34,
+      "before_ratio": 42.11,
+      "after_ratio": 66.16
+    },
+    {
+      "name": "Thunderbird",
+      "raw_bytes": 2516177713,
+      "before_bytes": 86372352,
+      "after_bytes": 72159232,
+      "change_pct": -16.46,
+      "before_ratio": 29.13,
+      "after_ratio": 34.87
+    },
+    {
+      "name": "HDFS",
+      "raw_bytes": 1565682217,
+      "before_bytes": 75796480,
+      "after_bytes": 72204288,
+      "change_pct": -4.74,
+      "before_ratio": 20.66,
+      "after_ratio": 21.68
+    },
+    {
+      "name": "OpenStack",
+      "raw_bytes": 61407564,
+      "before_bytes": 2871296,
+      "after_bytes": 2867200,
+      "change_pct": -0.14,
+      "before_ratio": 21.39,
+      "after_ratio": 21.42
+    },
+    {
+      "name": "Hadoop",
+      "raw_bytes": 31887283,
+      "before_bytes": 1028096,
+      "after_bytes": 1024000,
+      "change_pct": -0.4,
+      "before_ratio": 31.02,
+      "after_ratio": 31.14
+    }
+  ],
+  "aggregate": {
+    "raw_bytes": 5804506896,
+    "before_bytes": 204759040,
+    "after_bytes": 172883968,
+    "change_pct": -15.57,
+    "before_ratio": 28.35,
+    "after_ratio": 33.57
+  },
+  "encode_cost": {
+    "workload": "3,000,000 lines of Spark, two runs each",
+    "before_seconds": [
+      8.61,
+      8.6
+    ],
+    "after_seconds": [
+      8.63,
+      8.68
+    ],
+    "change_pct": 0.5,
+    "comment": "One extra candidate built per integer column. Within noise of the existing cost."
+  },
+  "selector_behaviour": {
+    "comment": "The selector takes delta where it wins and declines it where it does not, which is the check that it is choosing rather than defaulting.",
+    "spark_sample": {
+      "chose_int_delta_cols": 61,
+      "stored_bytes": 129435,
+      "declined_on_int_cols": 42,
+      "forced_cost_pct": 7.0,
+      "declined_on_int_for_cols": 90,
+      "forced_cost_pct_for": 4.3
+    },
+    "thunderbird_sample": {
+      "chose_int_delta_cols": 1025,
+      "stored_bytes": 125252,
+      "declined_on_int_for_cols": 1271,
+      "forced_cost_pct_for": 16.0,
+      "declined_on_int_cols": 450,
+      "forced_cost_pct": 11.4
+    }
+  },
+  "where_it_does_nothing": "OpenStack -0.14% and Hadoop -0.40%. Integer columns are a small share of both, and OpenStack is 55% var:uuid, which compresses at exactly 1.00x and cannot be helped by any integer encoding. The gain is concentrated in corpora whose logs count things.",
+  "tradeoff": "Delta is sequential-only. Frame-of-reference allowed O(1) access to row N by bit offset; reconstructing row N from differences requires rows 0..N. Every consumer decodes whole columns today, so nothing regresses, but random row access is no longer free for these columns and that constrains the query work.",
+  "correctness": "500,000 lines of each of the five corpora round-trip to equal events, via LOGPRESS_ROUNDTRIP_FILE. Unit tests cover the i64 extremes, where the inverse depends on the subtraction wrapping.",
+  "prediction_check": "docs/COMPRESSION-IDEAS.md ranked this first and estimated roughly -14% across the Loghub set. Measured aggregate is -15.6%. Its per-column figures (-60.5% Spark, -48.3% Thunderbird, -22.9% HDFS) were for integer columns alone, not whole corpora, and should be read that way.",
+  "headline": "-15.6% of stored bytes across 5.8 GB of real logs, 28.35x to 33.57x, for +0.5% encode time.",
+  "synthetic_corpus_is_blind_to_this": {
+    "corpus": "bench/gen_synthetic.py -n 3000000 --seed 4242, 567,286,953 bytes",
+    "before_bytes": 58441728,
+    "after_bytes": 58441728,
+    "change_pct": 0.0,
+    "comment": "Byte-identical. The generator emits no monotone integers -- its numeric fields are independent draws per event, not counters read at successive moments -- so there is nothing for successive differences to exploit. Real logs gained 15.6% on the same code.",
+    "consequence": "The headline SigNoz comparisons in storage-5gb.json, storage-567mb.json and compression-improvements.json all run on this generator, so none of them can show this gain. They understate the codec against real production logs. The comparison worth quoting for storage is the one on Loghub corpora, not the synthetic one.",
+    "raw_path_ratio_note": "The raw path against SigNoz now reads 2.57x (150,431,815 / 58,441,728) versus the recorded 2.52x, but that movement is from other changes since that measurement, not from this one, which moved zero bytes here."
+  }
+}

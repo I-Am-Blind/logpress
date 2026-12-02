@@ -1,0 +1,194 @@
+{
+  "question": "What is it worth to stop building events that are about to be filtered out?",
+  "answer": "1.40x on a rare substring, 2.33x on a substring that matches nothing, 5.15x on a severity filter, and nothing at all on a full scan -- which is correct, because there is nothing to filter. Measured by A/B within one binary.",
+  "date": "2026-08-20",
+  "machine": "darwin 25.5.0, arm64",
+  "why": "bench/results/query-shapes.json found decode is 73.9% of a query and that a substring query materialised 3,000,000 events to return 200. Each one costs a template substitution and roughly a dozen heap allocations, all of it discarded microseconds later.",
+  "method": {
+    "how": "LOGPRESS_QUERY_PUSHDOWN=0 disables the filter, so both arms are the same binary on the same store, run alternately, median of 5 each, repeated twice.",
+    "why_not_two_builds": "The first attempt compared runs minutes apart and reported full_scan REGRESSING 1,278 -> 1,833 ms -- for a query with no predicates, where the filter short-circuits and cannot cost anything. That was the machine, not the change. Anything this small has to be A/B'd under identical conditions or it is measuring background load.",
+    "correctness_check": "the harness asserts both arms matched the same number of events"
+  },
+  "measured": {
+    "substring_rare": {
+      "off_ms": 816,
+      "on_ms": 582,
+      "gain": 1.4,
+      "matched": 200
+    },
+    "substring_absent": {
+      "off_ms": 1401,
+      "on_ms": 600,
+      "gain": 2.33,
+      "matched": 0
+    },
+    "severity_only": {
+      "off_ms": 731,
+      "on_ms": 142,
+      "gain": 5.15,
+      "matched": 1694
+    },
+    "full_scan": {
+      "off_ms": 1388,
+      "on_ms": 1399,
+      "gain": 0.99,
+      "matched": 3000000,
+      "note": "unchanged by design: RowFilter::is_noop short-circuits"
+    }
+  },
+  "how_it_stays_correct": {
+    "one_walk": "render and render_contains both drive drain::for_each_piece, so the substring test and the string it stands in for cannot diverge. Writing the walk twice is how a filter starts dropping lines that do match.",
+    "over_approximate_only": "the filter may keep a row it did not need to; it may never drop one. Stacked bodies and Body::Other are not judged at all, a needle too long for the stack buffer is declined, and the per-template literal check errs towards keeping. The query re-tests the rendered body, so an over-approximation costs time and cannot cost a result.",
+    "repeat_rows": "a REPEAT is its predecessor with different timestamps, so it inherits the predecessor's verdict. This is also why TIME is deliberately not pushed down -- a REPEAT can fall inside a window its predecessor did not.",
+    "cursor_advance": "a skipped row still advances every stream it would have consumed -- stack, overflow, other, and the per-group regular/exception attribute cursors. Getting that wrong does not fail; it silently shifts every later row onto the wrong data.",
+    "tests": [
+      "render_contains_never_disagrees_with_render (proptest)",
+      "render_contains_agrees_with_render_on_boundary_spanning_needles",
+      "render_contains_handles_multibyte_and_empty_pieces",
+      "the_pushdown_never_changes_an_answer (end to end, 18 query combinations)"
+    ]
+  },
+  "errors_corrected": [
+    {
+      "what": "The first implementation was SLOWER than not filtering: 2,818 ms of filter work against 1,642 ms of the rendering it replaced.",
+      "why": "it allocated a Vec<&str> of the row's variables per row, two Vecs inside render_contains per call, and recomputed the template text lookup and wildcard count -- which walks the whole template string -- on every row.",
+      "fix": "stack buffers instead of Vecs, iterators instead of a collected Vec, and per-template facts cached by rank including whether the needle is in the template's literal text, which when true means every row of that template matches and none need testing.",
+      "lesson": "a filter that costs more than the work it avoids is not a filter."
+    }
+  ],
+  "what_is_still_slow": [
+    "Time to first result did not improve and got worse on substring_rare (158 -> 245 ms). The pushdown removes work per row; it does not let a row be emitted before its whole block finishes decoding. That floor is architectural -- thread::scope blocks until every spawned decode joins.",
+    "narrow_window is unchanged, because time is deliberately not pushed down and block pruning is already all there is.",
+    "full_scan is unchanged and cannot be improved by filtering; its cost is the per-event String allocations, which is a separate fix.",
+    "The filter declines to judge stacked bodies and Body::Other, so a corpus of those gets no benefit."
+  ],
+  "shapes_after": {
+    "substring_rare": {
+      "elapsed_ms": 561.708,
+      "first_result_ms": 245.488,
+      "decode_ms": 557.079,
+      "filter_ms": 0.293,
+      "decompress_ms": 28.775,
+      "columns_ms": 529.306,
+      "materialise_ms": 2528.701,
+      "blocks_total": 12,
+      "blocks_decoded": 12,
+      "blocks_pruned_service": 0,
+      "blocks_pruned_bloom": 0,
+      "events_scanned": 3000000,
+      "events_matched": 200,
+      "bytes_decoded": 4571354,
+      "columns": 5004,
+      "runs": 5,
+      "query": "--since 2000-01-01T00:00:00Z --contains mesos-slave-28:47083 --limit 1000000",
+      "note": "a needle that exists, derived from this corpus: 200 occurrences in 3,000,000 lines. CLP's id-lookup analogue, which returned 51 and 4,261 results on their corpus.",
+      "needle": "mesos-slave-28:47083",
+      "needle_occurrences_in_corpus": 200
+    },
+    "substring_absent": {
+      "elapsed_ms": 620.005,
+      "first_result_ms": null,
+      "decode_ms": 616.131,
+      "filter_ms": 0.124,
+      "decompress_ms": 27.881,
+      "columns_ms": 458.254,
+      "materialise_ms": 2965.661,
+      "blocks_total": 12,
+      "blocks_decoded": 12,
+      "blocks_pruned_service": 0,
+      "blocks_pruned_bloom": 0,
+      "events_scanned": 3000000,
+      "events_matched": 0,
+      "bytes_decoded": 4571354,
+      "columns": 5004,
+      "runs": 5,
+      "query": "--since 2000-01-01T00:00:00Z --contains zzzz-no-such-string-zzzz --limit 1000000",
+      "note": "50% of the bytes in Grafana's 280 PB telemetry matched nothing. Cannot short-circuit, so this is the honest worst case."
+    },
+    "full_scan": {
+      "elapsed_ms": 1449.871,
+      "first_result_ms": 162.152,
+      "decode_ms": 429.63,
+      "filter_ms": 1016.134,
+      "decompress_ms": 27.448,
+      "columns_ms": 504.546,
+      "materialise_ms": 2082.802,
+      "blocks_total": 12,
+      "blocks_decoded": 12,
+      "blocks_pruned_service": 0,
+      "blocks_pruned_bloom": 0,
+      "events_scanned": 3000000,
+      "events_matched": 3000000,
+      "bytes_decoded": 4571354,
+      "columns": 5004,
+      "runs": 5,
+      "query": "--since 2000-01-01T00:00:00Z --limit 100000000",
+      "note": "the completion-time floor."
+    },
+    "severity_only": {
+      "elapsed_ms": 150.991,
+      "first_result_ms": 55.696,
+      "decode_ms": 145.097,
+      "filter_ms": 1.294,
+      "decompress_ms": 35.594,
+      "columns_ms": 498.949,
+      "materialise_ms": 62.898,
+      "blocks_total": 12,
+      "blocks_decoded": 12,
+      "blocks_pruned_service": 0,
+      "blocks_pruned_bloom": 0,
+      "events_scanned": 3000000,
+      "events_matched": 1694,
+      "bytes_decoded": 4571354,
+      "columns": 5004,
+      "runs": 5,
+      "query": "--since 2000-01-01T00:00:00Z --min-severity 17 --limit 1000000",
+      "note": "no index exists for severity; recorded so the gap has a number."
+    },
+    "narrow_window": {
+      "elapsed_ms": 200.695,
+      "first_result_ms": 162.946,
+      "decode_ms": 160.394,
+      "filter_ms": 36.853,
+      "decompress_ms": 1.849,
+      "columns_ms": 27.084,
+      "materialise_ms": 127.437,
+      "blocks_total": 1,
+      "blocks_decoded": 1,
+      "blocks_pruned_service": 0,
+      "blocks_pruned_bloom": 0,
+      "events_scanned": 262144,
+      "events_matched": 10000,
+      "bytes_decoded": 583456,
+      "columns": 1080,
+      "runs": 5,
+      "query": "--since 2023-11-14T22:13:20.001Z --until 2023-11-14T22:13:30.001Z --limit 1000000",
+      "note": "a ten-second window. Pruning is per block (262,144 events), so this decodes a whole block for a fraction of it."
+    },
+    "tail_newest": {
+      "unsupported": "--order desc does not exist yet",
+      "note": "`--limit N` returns the OLDEST N. Getting the newest lines requires a full scan, so the most common operation in any log tool is currently the most expensive one.",
+      "waiting_on": "--order"
+    },
+    "trace_pivot": {
+      "elapsed_ms": 44.597,
+      "first_result_ms": 44.448,
+      "decode_ms": 40.338,
+      "filter_ms": 0.037,
+      "decompress_ms": 2.049,
+      "columns_ms": 23.551,
+      "materialise_ms": 3.349,
+      "blocks_total": 1,
+      "blocks_decoded": 1,
+      "blocks_pruned_service": 0,
+      "blocks_pruned_bloom": 3,
+      "events_scanned": 262144,
+      "events_matched": 8,
+      "bytes_decoded": 1837229,
+      "columns": 34,
+      "runs": 5,
+      "trace_id": "e220a8397b1dcdaf1458f9836dc0e207",
+      "note": "the highest-value shape found in the research. A single-trace lookup should skip almost every block without decompressing a byte."
+    }
+  }
+}

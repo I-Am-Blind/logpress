@@ -1,0 +1,22 @@
+{
+  "finding": "Storage layout is worth 2.19x on identical data. Choosing it adaptively is therefore worth doing; hardcoding one layout is not.",
+  "workload": "10,000,000 events, correlated mode, zipf id access, one trace id per request shared by the 8 lines that request emits.",
+  "measured": {
+    "no_trace_id_floor":              { "bytes": 43245568,  "bytes_per_event": 4.325,  "events_per_sec": 1165831 },
+    "template_grouped_attribute":     { "bytes": 126980096, "bytes_per_event": 12.698, "events_per_sec": 712096 },
+    "arrival_order_context_column":   { "bytes": 57966592,  "bytes_per_event": 5.797,  "events_per_sec": 661063 }
+  },
+  "marginal_cost_of_trace_correlation": { "template_grouped": 8.373, "arrival_order_context": 1.472, "reduction_pct": 82.4 },
+  "why": "Events are grouped by template, so a request's several lines land in different groups. In arrival order the trace id repeats in runs of 8; inside a template group those runs vanish and every row is a different request. Run-length encoding therefore cannot help a template-grouped column, and only an arrival-order column recovers the structure.",
+  "run_length_encoding": {
+    "added": "VT_RLE, a new column candidate chosen by the same cost-based selector as the rest.",
+    "note": "It fixes the single-template case on its own, which is what made the first unit test misleading: with one template, arrival order and group order coincide."
+  },
+  "throughput_cost": "Contexts cost 43% ingest throughput in this benchmark (1,165,831 -> 661,063 events/sec), because the generator sends one CONTEXT frame per request and the agent hashes and interns each. Batching declarations or caching by client id would recover most of it; not yet done.",
+  "open_idea_self_tuning_layout": {
+    "proposal": "Let the codec choose the layout per attribute key rather than requiring the SDK to declare contexts. For each key, measure run count and cardinality in arrival order; keys with strong run structure become arrival-order columns, the rest stay template-grouped.",
+    "cheap_to_compute": ["cardinality", "adjacent-equal run count", "min/max range for bit width", "monotonicity"],
+    "not_reliably_computable": "post-zstd size. Entropy statistics predict pre-compression size well and post-compression size badly, which is exactly how the trained-dictionary experiment misled me. The sound design is statistics to shortlist, real compression to decide between the final candidates.",
+    "order_preservation": "Hoisting an attribute out of its group reorders it unless the key sits at the same index in every event that carries it. Restricting hoisting to that case keeps the round trip exact, which is worth more than the extra coverage."
+  }
+}

@@ -1,0 +1,98 @@
+# Dependabot: keeps dependency trees moving so `deny.toml` has less to refuse.
+# Six update targets, one PR a month each: two Cargo workspaces, three npm
+# packages, and the GitHub Actions the workflows use. `bench/metrics-poc` is
+# deliberately left out; its entry below says why.
+
+version: 2
+
+updates:
+  # The engine workspace: every crate under `crates/`, one Cargo.lock at the
+  # root. This is what `cargo deny check` covers from the root.
+  - package-ecosystem: cargo
+    directory: "/"
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: deps
+    groups:
+      # One PR for every update, majors included: the whole tree is built and tested once.
+      cargo:
+        patterns: ["*"]
+
+  # A separate workspace (see client/src-tauri/Cargo.toml) with its own
+  # lockfile, so a root-level cargo update never reaches it; it ships, so it isn't optional.
+  - package-ecosystem: cargo
+    directory: "/client/src-tauri"
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: deps
+    groups:
+      client-cargo:
+        patterns: ["*"]
+
+  # bench/metrics-poc, a third Cargo tree (29 packages, publish = false), is
+  # left out: it pins zstd to the workspace's version for a comparable byte
+  # count, which an automatic bump would break. Bump it by hand.
+
+  # @logpress/node has zero runtime dependencies (LICENSING.md asserts it),
+  # so this only ever moves devDependencies; it would also surface one that appeared.
+  - package-ecosystem: npm
+    directory: "/sdk/node"
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: deps
+    groups:
+      sdk-node:
+        patterns: ["*"]
+    # @types/node's major follows Node's; engines.node declares 22, so types stay on 22.
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+
+  # @logpress/otel's eleven @opentelemetry/* dependencies move together,
+  # since version skew between them is a known source of breakage.
+  - package-ecosystem: npm
+    directory: "/sdk/node/otel"
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: deps
+    groups:
+      sdk-otel:
+        patterns: ["*"]
+    # @types/node stays on the major engines.node declares, as in /sdk/node.
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+
+  # The desktop app's npm side; not published, but its pinned Tauri CLI
+  # builds the shipped bundles.
+  - package-ecosystem: npm
+    directory: "/client"
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: deps
+    groups:
+      client-npm:
+        patterns: ["*"]
+
+  # The actions every workflow pins by major tag. A new major can change an
+  # action's inputs or the runner version it needs, which the PR's CI run shows.
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: deps
+    groups:
+      actions:
+        patterns: ["*"]

@@ -1,0 +1,272 @@
+/* The frame every view sits in: masthead, query bar, view area, status line. */
+
+/* Each region has its own row, so a hidden query bar leaves its row empty
+   instead of shifting the view and the status line up. */
+.app {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  height: 100vh;
+  min-height: 0;
+}
+
+.app > .masthead { grid-row: 1; }
+.app > .querybar { grid-row: 2; }
+.app > .views { grid-row: 3; }
+.app > .status { grid-row: 4; }
+
+/* Masthead: the wordmark, the views, the store and the theme. */
+.masthead {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: var(--sp-6);
+  height: 44px;
+  padding: 0 var(--gutter);
+  border-bottom: 1px solid var(--rule);
+}
+
+.wordmark {
+  align-self: center;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  user-select: none;
+}
+
+.tabs {
+  display: flex;
+  align-items: stretch;
+  gap: var(--sp-5);
+}
+
+.tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  color: var(--ink-2);
+  font-weight: 500;
+  text-decoration: none;
+  transition: color var(--dur-1) var(--ease);
+}
+
+.tab:hover {
+  color: var(--ink);
+}
+
+.tab[aria-current="page"] {
+  color: var(--ink);
+}
+
+.tab[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--ink);
+}
+
+.tab:focus-visible {
+  outline-offset: -2px;
+}
+
+/* With no store open there is nothing to show in any view. */
+.tab[aria-disabled="true"] {
+  color: var(--ink-3);
+  pointer-events: none;
+}
+
+.masthead-end {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-left: auto;
+  min-width: 0;
+}
+
+.store-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  max-width: 260px;
+  height: 30px;
+  padding: 0 var(--sp-2) 0 var(--sp-3);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-2);
+  background: transparent;
+  color: var(--ink);
+  font-weight: 500;
+  transition: background-color var(--dur-1) var(--ease);
+}
+
+.store-button:hover,
+.store-button[aria-expanded="true"] {
+  background: var(--wash);
+}
+
+.store-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.store-menu {
+  top: 40px;
+  right: var(--gutter);
+  width: 340px;
+}
+
+/* Query bar. */
+.querybar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--gutter);
+  border-bottom: 1px solid var(--rule);
+}
+
+.qb-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+}
+
+.qb-row .search {
+  flex: 1 1 280px;
+}
+
+.qb-filters {
+  gap: var(--sp-2) var(--sp-5);
+}
+
+.trace-field .text-input {
+  width: 260px;
+}
+
+.shape-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  max-width: 100%;
+  height: 30px;
+  padding-left: var(--sp-3);
+  border: 1px solid var(--quad-rule);
+  border-radius: var(--r-2);
+  background: var(--sheet);
+}
+
+.shape-filter .shape {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.range-popover {
+  top: 50px;
+  right: var(--gutter);
+  width: 320px;
+}
+
+/* While the engine runs: a hairline of ledger green growing along the
+   query bar's lower rule. */
+.progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--accent);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.progress.running {
+  opacity: 1;
+  animation: progress-grow 2.4s var(--ease) forwards;
+}
+
+.progress.done {
+  transform: scaleX(1);
+  opacity: 0;
+  transition: opacity var(--dur-3) var(--ease) var(--dur-1);
+}
+
+@keyframes progress-grow {
+  from { transform: scaleX(0.04); }
+  to { transform: scaleX(0.86); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress.running {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* The view area. Each view fills it and scrolls inside itself. */
+.views {
+  position: relative;
+  min-height: 0;
+}
+
+.view {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Status line. */
+.status {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-5);
+  height: 28px;
+  padding: 0 var(--gutter);
+  border-top: 1px solid var(--rule);
+  font-size: var(--fs-small);
+  line-height: 16px;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.status-main,
+.status-extra {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-5);
+  min-width: 0;
+}
+
+.status-end {
+  margin-left: auto;
+  color: var(--ink-3);
+}
+
+.status .error-text {
+  color: var(--sev-error);
+}
+
+@media (max-width: 899px) {
+  .masthead {
+    gap: var(--sp-5);
+  }
+  .tabs {
+    gap: var(--sp-4);
+  }
+  .store-button {
+    max-width: 180px;
+  }
+  .trace-field .text-input {
+    width: 200px;
+  }
+}

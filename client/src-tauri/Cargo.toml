@@ -1,0 +1,27 @@
+# Its own workspace: the client pulls in a webview and its whole dependency
+# tree, so `cargo build` at the repository root does not build a UI toolkit.
+[workspace]
+
+[package]
+name = "logpress-client"
+# The client ships with the engine and carries the workspace version (the root
+# Cargo.toml). tauri.conf.json has no version of its own and reads this one.
+version = "0.1.0"
+edition = "2021"
+description = "Desktop client for a logpress store"
+# AGPL like the engine. It is an end-user application, not a library anyone
+# links into their own program, so the Apache carve-out for the SDKs does not
+# apply to it. See LICENSING.md.
+license = "AGPL-3.0-only"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "What the logpress window may call: the app's own commands, which need no permission. It is granted no Tauri permission, because it uses no other Tauri API: the folder chooser is opened from Rust.",
+  "windows": ["main"],
+  "permissions": []
+}

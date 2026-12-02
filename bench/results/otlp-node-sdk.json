@@ -1,0 +1,91 @@
+{
+  "question": "What does a real Node service using the stock OpenTelemetry SDK get?",
+  "corpus": "../data/lh2_Spark/Spark/Spark_full.log",
+  "requested_events": 500000,
+  "sdk": "OpenTelemetry JavaScript 0.221.0",
+  "arms": {
+    "null_emit_ceiling": {
+      "exporter": "null",
+      "url": null,
+      "corpus": "../data/lh2_Spark/Spark/Spark_full.log",
+      "events": 500000,
+      "raw_bytes": 54222645,
+      "seconds": 0.710161075,
+      "events_per_sec": 704065.6234221229,
+      "sdk_version": "0.221.0"
+    },
+    "otlp_json": {
+      "exporter": "json",
+      "url": "http://127.0.0.1:14318/v1/logs",
+      "corpus": "../data/lh2_Spark/Spark/Spark_full.log",
+      "events": 500000,
+      "raw_bytes": 54222645,
+      "seconds": 5.626771258,
+      "events_per_sec": 88860.90745009632,
+      "sdk_version": "0.221.0",
+      "stored_bytes": 930154,
+      "events_stored": 500000,
+      "templates": 285,
+      "dropped_by_agent": 0,
+      "dir_bytes": 1224704,
+      "ratio_vs_raw": 58.29426632579121,
+      "store_bytes": 1216516,
+      "payload_bytes": 930154,
+      "ratio_vs_raw_whole_store": 44.57207714489575
+    },
+    "otlp_protobuf": {
+      "exporter": "proto",
+      "url": "http://127.0.0.1:14318/v1/logs",
+      "corpus": "../data/lh2_Spark/Spark/Spark_full.log",
+      "events": 500000,
+      "raw_bytes": 54222645,
+      "seconds": 4.896975106,
+      "events_per_sec": 102103.84761551613,
+      "sdk_version": "0.221.0",
+      "stored_bytes": 930080,
+      "events_stored": 500000,
+      "templates": 285,
+      "dropped_by_agent": 0,
+      "dir_bytes": 1224704,
+      "ratio_vs_raw": 58.29890439532083,
+      "store_bytes": 1216516,
+      "payload_bytes": 930080,
+      "ratio_vs_raw_whole_store": 44.57207714489575
+    },
+    "otlp_grpc": {
+      "exporter": "grpc",
+      "url": "http://127.0.0.1:14317",
+      "corpus": "../data/lh2_Spark/Spark/Spark_full.log",
+      "events": 500000,
+      "raw_bytes": 54222645,
+      "seconds": 5.120307419,
+      "events_per_sec": 97650.38679994928,
+      "sdk_version": "0.221.0",
+      "stored_bytes": 930079,
+      "events_stored": 500000,
+      "templates": 285,
+      "dropped_by_agent": 0,
+      "dir_bytes": 1224704,
+      "ratio_vs_raw": 58.29896707699024,
+      "store_bytes": 1216516,
+      "payload_bytes": 930079,
+      "ratio_vs_raw_whole_store": 44.57207714489575
+    }
+  },
+  "harness": "bench/otlp-node/run.sh + bench.js",
+  "host": {
+    "os": "linux",
+    "release": "7.0.0-1017-azure",
+    "arch": "aarch64",
+    "cpu": "Neoverse-N1",
+    "cores": 8,
+    "memory_bytes": 67279081472,
+    "machine": "linux 7.0.0-1017-azure, aarch64, 8 cores"
+  },
+  "date": "2026-10-22",
+  "binary": {
+    "path": "../../target/release/logpress",
+    "sha256": "10f95a56b18a8ba3284c9b932bcb01107a18c887e5a62c985e30a3359cd7c86e",
+    "version": "logpress 0.1.0 (93bff88b4bcf 2026-10-22)"
+  }
+}

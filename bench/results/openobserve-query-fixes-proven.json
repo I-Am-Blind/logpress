@@ -1,0 +1,48 @@
+{
+  "question": "Do the two 'metadata already exists' theories hold up when actually built?",
+  "method": "Changes made on the Azure VM's own copy of the repo, rebuilt there, and measured against the loaded 146,630,256-record store. Nothing was changed in the working tree, which another agent is editing.",
+  "corpus": "OpenObserve k8s_gen.py, 146,630,256 records, 560 blocks, 3.7 GB stored",
+  "proven_1_severity_pruning": {
+    "the_bug": "`scan_blocks` prunes on `block_meta.max_severity` and counts it in `Pruned::by_severity`. The query path never reached it: it calls `scan_blocks_for_trace`, which builds its BlockScan with `..Default::default()` and so silently sets min_severity to None. The prune was unreachable from `logpress query`, and `Pruned::by_severity` was written but read nowhere.",
+    "the_fix": "Added `Store::scan_blocks_filtered`, carrying min_severity through and returning the full Pruned struct; query.rs calls it and surfaces `blocks_pruned_severity`. ~30 lines.",
+    "before": {
+      "blocks_decoded": 560,
+      "blocks_total": 560,
+      "events_scanned": 146630256,
+      "bytes_decoded": 3744433908,
+      "elapsed_ms": 14641
+    },
+    "after": {
+      "blocks_decoded": 0,
+      "blocks_total": 0,
+      "events_scanned": 0,
+      "bytes_decoded": 0,
+      "elapsed_ms": 4
+    },
+    "speedup": "14,641 ms -> 4 ms, ~3,660x, reading nothing",
+    "correctness": "Verified on Loghub Spark, which has real ERROR rows. Its severity histogram is INFO 16,059,905 / ERROR 8,731 / WARN 6,481. `--min-severity 17` after the fix returns exactly 8,731 -- the ERROR count -- while pruning 11 of 62 blocks (51 decoded) in 465 ms. Correct answer, real pruning."
+  },
+  "proven_2_histogram_from_rollups": {
+    "finding": "No new storage is needed and no new capability: `logpress count --buckets` ALREADY answers a per-minute histogram from rollup_1m. `query --histogram 1m` simply takes a different path and decodes every block.",
+    "count_buckets_ms": "<10 (measured 0.00s wall; `count` measured at 2 ms earlier)",
+    "query_histogram_ms": 13710,
+    "blocks_decoded": {
+      "count_buckets": 0,
+      "query_histogram": 560
+    },
+    "equality_check": {
+      "rollup_buckets": 2445,
+      "scan_buckets": 2445,
+      "rollup_total": 146630256,
+      "scan_total": 146630256,
+      "buckets_differing": 0,
+      "verdict": "IDENTICAL"
+    },
+    "the_fix": "Route `--histogram` at 1m or coarser, with no --contains/--host/--group-by predicate, through rollup_query and sum the minute buckets. Widths below 1m still need the scan. `logpress verify` already exists to check counters against a full scan, so the regression test is written."
+  },
+  "correction_to_the_index_theory": {
+    "what_holds": "Tier 1 works today and needs no new storage: template literal text resolves a needle to template ids, and `block_templates(block_id, template_id, n)` -- indexed on (template_id, block_id), in each day file -- turns those into a block list. Measured: 0.145 ms to find OutOfMemoryError in 1 template and 2 of 62 blocks, 96.8% prunable.",
+    "what_does_NOT_hold": "Tier 2 cannot prune today. There is NO block-to-dictionary mapping: the day files hold blocks, block_meta, block_severities, block_templates and block_resources, and nothing keyed on global dictionary ids. Searching the 1 MB of distinct strings can prove a needle EXISTS, but cannot say WHICH blocks cite it. And 93.3% of TaskSetManager's matches arrive through the dictionary rather than template text, so tier 1 alone would undercount badly.",
+    "what_this_means": "The '1 MB replaces a 172 MB index' claim is half true as stated. The 1 MB search is real, fast and exact for membership. Converting a dictionary hit into a block list needs new metadata that does not exist -- either an exact block_dict(block_id, dict_id) table or, cheaper and bounded, a per-block bloom over the dictionary ids the block cites. That is the work; it was not free after all."
+  }
+}

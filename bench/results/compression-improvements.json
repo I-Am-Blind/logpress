@@ -1,0 +1,76 @@
+{
+  "note": "Effect of each optimisation, measured one at a time. SDK path is 10,000,000 events from crates/agent/examples/loadgen.rs; raw path is the 3,000,000-record 567 MB corpus fed to both stores as identical bytes.",
+  "sdk_path": {
+    "rendered_corpus_bytes": 1161903520,
+    "signoz_message_only_bytes": 387217090,
+    "signoz_full_line_bytes": 457197113,
+    "stages": [
+      {
+        "stage": "baseline, 64k-event blocks",
+        "bytes": 95145988,
+        "ratio_vs_raw": 12.21
+      },
+      {
+        "stage": "256k-event blocks",
+        "bytes": 65798144,
+        "ratio_vs_raw": 17.66,
+        "gain_pct": 30.8
+      },
+      {
+        "stage": "global dictionary",
+        "bytes": 60448768,
+        "ratio_vs_raw": 19.22,
+        "gain_pct": 8.1
+      },
+      {
+        "stage": "elide synthesised severity text",
+        "bytes": 56745984,
+        "ratio_vs_raw": 20.48,
+        "gain_pct": 6.1
+      },
+      {
+        "stage": "compressed global dict + cross-block promotion",
+        "bytes": 55443456,
+        "ratio_vs_raw": 20.96,
+        "gain_pct": 2.3
+      }
+    ],
+    "final_vs_signoz_message_only": 6.98,
+    "final_vs_signoz_full_line": 8.25,
+    "total_gain_from_baseline_pct": 41.7,
+    "ingest_events_per_sec": 1095843
+  },
+  "raw_path": {
+    "corpus_bytes": 567286953,
+    "signoz_bytes": 150431815,
+    "logpress_before_bytes": 61206528,
+    "logpress_after_bytes": 59580416,
+    "ratio_vs_raw": 9.52,
+    "vs_signoz": 2.52
+  },
+  "trained_zstd_dictionaries": {
+    "verdict": "net negative; correctly off by default",
+    "history": "A first test showed 0.02-0.20% and was rejected on the reasoning that columns are megabytes so zstd has enough context of its own. That reasoning was WRONG: dumping real column bytes shows they average 17-77 KB, which is exactly the range where dictionaries normally help. The first test was also methodologically flawed -- dictionaries were keyed by role alone, mixing varint references, bit-packed integers, front-coded strings and raw address bytes into one training set, and samples were a few 128 KiB truncations rather than many realistic ones.",
+    "isolated_column_experiment": {
+      "method": "Real dumped columns grouped by (role, vtype). Trained with `zstd --train` on the first half of each group, scored on the held-out second half, dictionary capped at 110 KB per zstd's ~1/100-of-samples guidance.",
+      "per_group_gain_pct": {
+        "var:dict (936 cols, 26 KB avg)": 0.7,
+        "var:front (234 cols, 77 KB avg)": 0.8,
+        "var:ipv4 (117 cols, 46 KB avg)": -0.0,
+        "var:int_for (819 cols, 17 KB avg)": -0.0,
+        "small per-event streams (res, scope, flags, dropped, kind, obs)": -13.9
+      },
+      "overall_gain_pct": 0.41
+    },
+    "end_to_end_with_correct_scoping": {
+      "off_bytes": 55443456,
+      "on_bytes": 55877632,
+      "delta_pct": 0.8,
+      "dictionaries_trained": 7,
+      "dictionary_storage_bytes": 445350,
+      "column_bytes_saved_approx": 87000
+    },
+    "why": "The dictionaries have to be stored too. Seven of them occupy 445,350 bytes while saving roughly 87,000 bytes of column data, so enabling them makes the database 0.8% larger. The two column types with any headroom (dictionary references and front-coded strings) yield 0.7-0.8%, because our own typed encoders have already removed the redundancy a dictionary would exploit: references point into a dictionary that already deduplicated the strings, and front-coding already stripped the shared prefixes. The high-volume columns compress at 1.1-1.2x, i.e. they are at entropy, where no dictionary can help. On the small per-event streams a dictionary is 14-17% worse, because its framing exceeds anything it can save on a few hundred bytes of output.",
+    "implementation": "Retained behind LOGPRESS_TRAIN_ZDICTS, now correctly keyed by (role, vtype), with a 4 KiB column floor and a check that the dictionary actually beat plain zstd on each column. Off by default."
+  }
+}

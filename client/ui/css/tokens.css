@@ -1,0 +1,152 @@
+/* Design tokens. client/DESIGN.md defines every value here; change both
+   together. Light (paper) is the default. Dark (ink) follows the system unless
+   data-theme="light" is set, and always applies under data-theme="dark". */
+
+@font-face {
+  font-family: "Schibsted Grotesk";
+  src: url("../fonts/schibsted-grotesk/SchibstedGrotesk-Variable.woff2") format("woff2");
+  font-weight: 400 900;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Monaspace Xenon";
+  src: url("../fonts/monaspace-xenon/MonaspaceXenon-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Monaspace Xenon";
+  src: url("../fonts/monaspace-xenon/MonaspaceXenon-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: block;
+}
+
+:root {
+  color-scheme: light;
+
+  --font-ui: "Schibsted Grotesk", ui-sans-serif, sans-serif;
+  --font-mono: "Monaspace Xenon", ui-monospace, monospace;
+
+  --fs-label: 11px;
+  --fs-small: 12px;
+  --fs-body: 13px;
+  --fs-mono: 12.5px;
+  --fs-mono-read: 13px;
+  --fs-lede: 17px;
+  --fs-figure: 28px;
+
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+  --sp-8: 64px;
+  --gutter: 24px;
+
+  --r-1: 2px;
+  --r-2: 4px;
+
+  --row-h: 22px;
+  --detail-w: 420px;
+
+  --dur-1: 90ms;
+  --dur-2: 160ms;
+  --dur-3: 240ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+
+  --paper: #F0EDE6;
+  --sheet: #F8F6F1;
+  --wash: #E6E2D7;
+  --select: #DCE6DE;
+  --rule: #D5D0C3;
+  --rule-strong: #A39D8F;
+  --ink: #1F232B;
+  --ink-2: #4A4E56;
+  --ink-3: #5F5D56;
+  --accent: #2A6950;
+  --on-accent: #F8F6F1;
+  --quad: #DCE6DE;
+  --quad-rule: #9DB9A8;
+
+  --sev-fatal: #8E1F33;
+  --sev-error: #AE2F1D;
+  --sev-warn: #835800;
+  --sev-info: #3D5E7A;
+  --sev-debug: var(--ink-3);
+  --sev-trace: var(--ink-3);
+
+  --bar-rest: #8A857A;
+  --bar-warn: #A67718;
+  --bar-error: #B83A26;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #14171D;
+    --sheet: #1A1E26;
+    --wash: #232832;
+    --select: #1D3128;
+    --rule: #2B313C;
+    --rule-strong: #4E5665;
+    --ink: #E9E4D8;
+    --ink-2: #BEB8AB;
+    --ink-3: #A09B8F;
+    --accent: #86C6A3;
+    --on-accent: #14171D;
+    --quad: #1D3128;
+    --quad-rule: #3F6A55;
+    --sev-fatal: #FF9CAA;
+    --sev-error: #FF8D78;
+    --sev-warn: #E3B556;
+    --sev-info: #9EB9D4;
+    --bar-rest: #6E6A62;
+    --bar-warn: #C99A3E;
+    --bar-error: #E8705B;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #14171D;
+  --sheet: #1A1E26;
+  --wash: #232832;
+  --select: #1D3128;
+  --rule: #2B313C;
+  --rule-strong: #4E5665;
+  --ink: #E9E4D8;
+  --ink-2: #BEB8AB;
+  --ink-3: #A09B8F;
+  --accent: #86C6A3;
+  --on-accent: #14171D;
+  --quad: #1D3128;
+  --quad-rule: #3F6A55;
+  --sev-fatal: #FF9CAA;
+  --sev-error: #FF8D78;
+  --sev-warn: #E3B556;
+  --sev-info: #9EB9D4;
+  --bar-rest: #6E6A62;
+  --bar-warn: #C99A3E;
+  --bar-error: #E8705B;
+}
+
+@media (max-width: 899px) {
+  :root {
+    --gutter: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-1: 0ms;
+    --dur-2: 0ms;
+    --dur-3: 0ms;
+  }
+}

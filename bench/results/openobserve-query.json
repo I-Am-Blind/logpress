@@ -1,0 +1,2213 @@
+{
+ "question": "For the same question over the same corpus, how long does each store take and how much does each read?",
+ "date": "2026-10-23",
+ "harness": "bench/openobserve/measure_query.py",
+ "binary": {
+  "path": "/mnt/work/measure/target/release/logpress",
+  "sha256": "f5f77da08a73ab9c508daaaf413838ae13df1eda5a41d7c5d52f15fa39fa8707",
+  "version": "logpress 0.1.0 (1eb6d697007d 2026-10-23)"
+ },
+ "openobserve_image_digest": "sha256:88fb692ac791d3eaff69653a4a4686f1c7eceb9e105491d58d29ac2739560b3b",
+ "use_cache": false,
+ "status": "COMPLETE",
+ "machine_caveat": "Latency only means anything on a quiet machine. See bench/results/ab-harness-bias.json.",
+ "corpus": {
+  "stream": "spark",
+  "logpress_data": "bench/out/lp-spark",
+  "span_ms": 16075117,
+  "needle": "TaskSetManager"
+ },
+ "shapes": {
+  "window_tail_100_desc": {
+   "asks": "the newest 100 rows in the window; what a log UI opens with",
+   "oo_sql": "SELECT * FROM spark ORDER BY _timestamp DESC LIMIT 100",
+   "openobserve": {
+    "latency": {
+     "n": 10,
+     "median_ms": 17.378,
+     "min_ms": 16.803,
+     "max_ms": 18.321,
+     "mean_ms": 17.446,
+     "sd_ms": 0.576,
+     "samples_ms": [
+      17.036,
+      16.896,
+      17.111,
+      16.851,
+      17.736,
+      17.645,
+      18.321,
+      18.214,
+      16.803,
+      17.843
+     ]
+    },
+    "read": {
+     "took": 16,
+     "total": 100,
+     "scan_size": 3178,
+     "scan_records": 16075117,
+     "idx_scan_size": 164,
+     "cached_ratio": 0,
+     "result_cache_ratio": 0,
+     "took_detail": {
+      "total": 16,
+      "cache_took": 0,
+      "file_list_took": 0,
+      "wait_in_queue": 0,
+      "idx_took": 0,
+      "search_took": 15
+     },
+     "is_partial": false,
+     "trace_id": "01a16679c3f37222929eac178611dea8",
+     "_response_keys": [
+      "cached_ratio",
+      "from",
+      "hits",
+      "idx_scan_size",
+      "is_histogram_eligible",
+      "is_partial",
+      "order_by",
+      "order_by_metadata",
+      "peak_memory_usage",
+      "result_cache_ratio",
+      "scan_records",
+      "scan_size",
+      "size",
+      "took",
+      "took_detail",
+      "total",
+      "trace_id"
+     ],
+     "_hits": 100
+    }
+   },
+   "logpress_cli": {
+    "latency": {
+     "n": 10,
+     "median_ms": 30.777,
+     "min_ms": 30.36,
+     "max_ms": 31.695,
+     "mean_ms": 30.876,
+     "sd_ms": 0.403,
+     "samples_ms": [
+      30.731,
+      30.36,
+      31.695,
+      30.823,
+      30.669,
+      30.496,
+      30.674,
+      30.93,
+      31.005,
+      31.38
+     ]
+    },
+    "read": {
+     "elapsed_ms": 28.181,
+     "first_result_ms": 27.686,
+     "decode_ms": 26.404,
+     "filter_ms": 0.358,
+     "merge_ms": 0.0,
+     "startup_ms": 0.14,
+     "templates_ms": 1.081,
+     "stacks_ms": 0.0,
+     "gdict_ms": 1.799,
+     "zdicts_ms": 0.02,
+     "decompress_ms": 1.183,
+     "columns_ms": 5.232,
+     "vars_ms": 9.41,
+     "columns_skipped": 0,
+     "bytes_skipped": 0,
+     "predicate_ms": 0.0,
+     "materialise_ms": 5.966,
+     "rows_materialised": 100,
+     "rows_unjudged": 0,
+     "blocks_total": 1,
+     "blocks_decoded": 1,
+     "blocks_from_cache": 0,
+     "blocks_cached": 0,
+     "blocks_pruned_service": 0,
+     "blocks_pruned_bloom": 0,
+     "blocks_pruned_severity": 0,
+     "blocks_pruned_bigram": 0,
+     "blocks_pruned_token": 0,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.0,
+     "blocks_bucketed_by_popcount": 0,
+     "blocks_bucketed_by_scan": 0,
+     "histogram_from_counters": false,
+     "groups_from_counters": false,
+     "events_scanned": 84333,
+     "events_matched": 100,
+     "bytes_decoded": 135388,
+     "columns": 61,
+     "_exit": 0,
+     "_stdout_lines": 100
+    }
+   },
+   "logpress_server": {
+    "latency": {
+     "n": 10,
+     "median_ms": 28.317,
+     "min_ms": 27.982,
+     "max_ms": 28.571,
+     "mean_ms": 28.336,
+     "sd_ms": 0.188,
+     "samples_ms": [
+      28.238,
+      28.31,
+      28.571,
+      28.491,
+      28.555,
+      27.982,
+      28.136,
+      28.453,
+      28.3,
+      28.324
+     ]
+    },
+    "read": {}
+   }
+  },
+  "severity_floor_error": {
+   "asks": "every ERROR-or-worse row in the window",
+   "oo_sql": "SELECT * FROM spark WHERE severity_number >= 17 LIMIT 100",
+   "openobserve": {
+    "latency": {
+     "n": 10,
+     "median_ms": 23.732,
+     "min_ms": 22.325,
+     "max_ms": 26.72,
+     "mean_ms": 24.055,
+     "sd_ms": 1.352,
+     "samples_ms": [
+      23.772,
+      22.325,
+      24.609,
+      22.603,
+      23.339,
+      24.187,
+      26.72,
+      23.692,
+      25.768,
+      23.531
+     ]
+    },
+    "read": {
+     "took": 21,
+     "total": 100,
+     "scan_size": 3178,
+     "scan_records": 16075117,
+     "idx_scan_size": 164,
+     "cached_ratio": 0,
+     "result_cache_ratio": 0,
+     "took_detail": {
+      "total": 21,
+      "cache_took": 0,
+      "file_list_took": 0,
+      "wait_in_queue": 0,
+      "idx_took": 0,
+      "search_took": 21
+     },
+     "is_partial": false,
+     "trace_id": "01a16679cec0755392594c25bbc3f6ea",
+     "_response_keys": [
+      "cached_ratio",
+      "from",
+      "hits",
+      "idx_scan_size",
+      "is_histogram_eligible",
+      "is_partial",
+      "order_by",
+      "order_by_metadata",
+      "peak_memory_usage",
+      "result_cache_ratio",
+      "scan_records",
+      "scan_size",
+      "size",
+      "took",
+      "took_detail",
+      "total",
+      "trace_id"
+     ],
+     "_hits": 100
+    }
+   },
+   "logpress_cli": {
+    "latency": {
+     "n": 10,
+     "median_ms": 58.183,
+     "min_ms": 57.735,
+     "max_ms": 58.619,
+     "mean_ms": 58.191,
+     "sd_ms": 0.312,
+     "samples_ms": [
+      58.603,
+      57.735,
+      57.867,
+      57.973,
+      58.619,
+      57.952,
+      58.142,
+      58.491,
+      58.302,
+      58.224
+     ]
+    },
+    "read": {
+     "elapsed_ms": 55.395,
+     "first_result_ms": 54.784,
+     "decode_ms": 53.018,
+     "filter_ms": 0.446,
+     "merge_ms": 0.0,
+     "startup_ms": 0.127,
+     "templates_ms": 1.069,
+     "stacks_ms": 0.0,
+     "gdict_ms": 0.054,
+     "zdicts_ms": 0.018,
+     "decompress_ms": 3.921,
+     "columns_ms": 17.553,
+     "vars_ms": 0.046,
+     "columns_skipped": 0,
+     "bytes_skipped": 0,
+     "predicate_ms": 8.381,
+     "materialise_ms": 17.637,
+     "rows_materialised": 100,
+     "rows_unjudged": 0,
+     "blocks_total": 1,
+     "blocks_decoded": 1,
+     "blocks_from_cache": 0,
+     "blocks_cached": 0,
+     "blocks_pruned_service": 0,
+     "blocks_pruned_bloom": 0,
+     "blocks_pruned_severity": 0,
+     "blocks_pruned_bigram": 0,
+     "blocks_pruned_token": 0,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.0,
+     "blocks_bucketed_by_popcount": 0,
+     "blocks_bucketed_by_scan": 0,
+     "histogram_from_counters": false,
+     "groups_from_counters": false,
+     "events_scanned": 262144,
+     "events_matched": 100,
+     "bytes_decoded": 582444,
+     "columns": 986,
+     "_exit": 0,
+     "_stdout_lines": 100
+    }
+   },
+   "logpress_server": {
+    "latency": {
+     "n": 10,
+     "median_ms": 55.364,
+     "min_ms": 55.066,
+     "max_ms": 55.66,
+     "mean_ms": 55.327,
+     "sd_ms": 0.222,
+     "samples_ms": [
+      55.418,
+      55.088,
+      55.066,
+      55.478,
+      55.539,
+      55.091,
+      55.311,
+      55.66,
+      55.5,
+      55.118
+     ]
+    },
+    "read": {}
+   }
+  },
+  "substring_case_sensitive": {
+   "asks": "rows whose body contains a literal string, case-sensitive. logpress decodes every block; str_match is OpenObserve's matching semantic and also scans.",
+   "oo_sql": "SELECT * FROM spark WHERE str_match(body, 'TaskSetManager') LIMIT 100",
+   "openobserve": {
+    "latency": {
+     "n": 10,
+     "median_ms": 347.883,
+     "min_ms": 336.293,
+     "max_ms": 365.571,
+     "mean_ms": 348.438,
+     "sd_ms": 9.223,
+     "samples_ms": [
+      348.979,
+      339.048,
+      365.571,
+      336.293,
+      342.861,
+      361.415,
+      343.146,
+      346.786,
+      349.927,
+      350.348
+     ]
+    },
+    "read": {
+     "took": 348,
+     "total": 100,
+     "scan_size": 3178,
+     "scan_records": 16075117,
+     "idx_scan_size": 164,
+     "cached_ratio": 0,
+     "result_cache_ratio": 0,
+     "took_detail": {
+      "total": 348,
+      "cache_took": 0,
+      "file_list_took": 0,
+      "wait_in_queue": 0,
+      "idx_took": 0,
+      "search_took": 347
+     },
+     "is_partial": false,
+     "trace_id": "01a16679fad777429cfd108126ffec9a",
+     "_response_keys": [
+      "cached_ratio",
+      "from",
+      "hits",
+      "idx_scan_size",
+      "is_histogram_eligible",
+      "is_partial",
+      "order_by",
+      "order_by_metadata",
+      "peak_memory_usage",
+      "result_cache_ratio",
+      "scan_records",
+      "scan_size",
+      "size",
+      "took",
+      "took_detail",
+      "total",
+      "trace_id"
+     ],
+     "_hits": 100
+    }
+   },
+   "logpress_cli": {
+    "latency": {
+     "n": 10,
+     "median_ms": 117.086,
+     "min_ms": 116.535,
+     "max_ms": 117.898,
+     "mean_ms": 117.097,
+     "sd_ms": 0.38,
+     "samples_ms": [
+      117.898,
+      116.535,
+      116.659,
+      117.259,
+      117.331,
+      117.009,
+      117.212,
+      117.144,
+      116.897,
+      117.029
+     ]
+    },
+    "read": {
+     "elapsed_ms": 113.977,
+     "first_result_ms": 113.348,
+     "decode_ms": 111.372,
+     "filter_ms": 0.463,
+     "merge_ms": 0.0,
+     "startup_ms": 0.134,
+     "templates_ms": 1.063,
+     "stacks_ms": 0.0,
+     "gdict_ms": 0.055,
+     "zdicts_ms": 0.016,
+     "decompress_ms": 3.986,
+     "columns_ms": 17.603,
+     "vars_ms": 27.942,
+     "columns_skipped": 0,
+     "bytes_skipped": 0,
+     "predicate_ms": 37.898,
+     "materialise_ms": 17.596,
+     "rows_materialised": 100,
+     "rows_unjudged": 0,
+     "blocks_total": 1,
+     "blocks_decoded": 1,
+     "blocks_from_cache": 0,
+     "blocks_cached": 0,
+     "blocks_pruned_service": 0,
+     "blocks_pruned_bloom": 0,
+     "blocks_pruned_severity": 0,
+     "blocks_pruned_bigram": 13,
+     "blocks_pruned_token": 0,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.001,
+     "blocks_bucketed_by_popcount": 0,
+     "blocks_bucketed_by_scan": 0,
+     "histogram_from_counters": false,
+     "groups_from_counters": false,
+     "events_scanned": 262144,
+     "events_matched": 100,
+     "bytes_decoded": 582444,
+     "columns": 986,
+     "_exit": 0,
+     "_stdout_lines": 100
+    }
+   },
+   "logpress_server": {
+    "latency": {
+     "n": 10,
+     "median_ms": 113.666,
+     "min_ms": 112.928,
+     "max_ms": 114.548,
+     "mean_ms": 113.686,
+     "sd_ms": 0.526,
+     "samples_ms": [
+      113.323,
+      112.928,
+      113.861,
+      114.05,
+      113.47,
+      113.121,
+      113.338,
+      114.548,
+      114.242,
+      113.977
+     ]
+    },
+    "read": {}
+   }
+  },
+  "substring_indexed_match_all": {
+   "asks": "the same question asked the way OpenObserve would ask it: match_all uses the inverted index. logpress has no equivalent, so its column here is the same full scan.",
+   "oo_sql": "SELECT * FROM spark WHERE match_all('TaskSetManager') LIMIT 100",
+   "note": "NOT like-for-like; match_all is case-insensitive and indexed.",
+   "openobserve": {
+    "latency": {
+     "n": 10,
+     "median_ms": 18.304,
+     "min_ms": 17.926,
+     "max_ms": 19.013,
+     "mean_ms": 18.371,
+     "sd_ms": 0.379,
+     "samples_ms": [
+      19.013,
+      18.047,
+      18.67,
+      18.053,
+      17.926,
+      18.683,
+      18.654,
+      18.062,
+      18.073,
+      18.535
+     ]
+    },
+    "read": {
+     "took": 16,
+     "total": 100,
+     "scan_size": 487,
+     "scan_records": 2475118,
+     "idx_scan_size": 25,
+     "cached_ratio": 0,
+     "result_cache_ratio": 0,
+     "took_detail": {
+      "total": 16,
+      "cache_took": 0,
+      "file_list_took": 0,
+      "wait_in_queue": 0,
+      "idx_took": 3,
+      "search_took": 13
+     },
+     "is_partial": false,
+     "trace_id": "01a1667a0fb07501ba8dc13a464b0148",
+     "_response_keys": [
+      "cached_ratio",
+      "from",
+      "hits",
+      "idx_scan_size",
+      "is_histogram_eligible",
+      "is_partial",
+      "order_by",
+      "order_by_metadata",
+      "peak_memory_usage",
+      "result_cache_ratio",
+      "scan_records",
+      "scan_size",
+      "size",
+      "took",
+      "took_detail",
+      "total",
+      "trace_id"
+     ],
+     "_hits": 100
+    }
+   },
+   "logpress_cli": {
+    "latency": {
+     "n": 10,
+     "median_ms": 116.951,
+     "min_ms": 116.57,
+     "max_ms": 120.123,
+     "mean_ms": 117.322,
+     "sd_ms": 1.07,
+     "samples_ms": [
+      117.96,
+      117.302,
+      116.648,
+      116.57,
+      116.834,
+      116.739,
+      117.068,
+      116.695,
+      117.279,
+      120.123
+     ]
+    },
+    "read": {
+     "elapsed_ms": 117.03,
+     "first_result_ms": 116.411,
+     "decode_ms": 114.45,
+     "filter_ms": 0.457,
+     "merge_ms": 0.0,
+     "startup_ms": 0.136,
+     "templates_ms": 1.067,
+     "stacks_ms": 0.0,
+     "gdict_ms": 0.058,
+     "zdicts_ms": 0.016,
+     "decompress_ms": 3.991,
+     "columns_ms": 17.548,
+     "vars_ms": 28.936,
+     "columns_skipped": 0,
+     "bytes_skipped": 0,
+     "predicate_ms": 39.934,
+     "materialise_ms": 17.665,
+     "rows_materialised": 100,
+     "rows_unjudged": 0,
+     "blocks_total": 1,
+     "blocks_decoded": 1,
+     "blocks_from_cache": 0,
+     "blocks_cached": 0,
+     "blocks_pruned_service": 0,
+     "blocks_pruned_bloom": 0,
+     "blocks_pruned_severity": 0,
+     "blocks_pruned_bigram": 13,
+     "blocks_pruned_token": 0,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.001,
+     "blocks_bucketed_by_popcount": 0,
+     "blocks_bucketed_by_scan": 0,
+     "histogram_from_counters": false,
+     "groups_from_counters": false,
+     "events_scanned": 262144,
+     "events_matched": 100,
+     "bytes_decoded": 582444,
+     "columns": 986,
+     "_exit": 0,
+     "_stdout_lines": 100
+    }
+   },
+   "logpress_server": {
+    "latency": {
+     "n": 10,
+     "median_ms": 113.423,
+     "min_ms": 112.893,
+     "max_ms": 114.262,
+     "mean_ms": 113.466,
+     "sd_ms": 0.385,
+     "samples_ms": [
+      113.16,
+      112.893,
+      113.41,
+      113.561,
+      114.262,
+      113.141,
+      113.338,
+      113.737,
+      113.724,
+      113.436
+     ]
+    },
+    "read": {}
+   }
+  },
+  "histogram_1m": {
+   "asks": "a count per one-minute bucket over the window",
+   "oo_sql": "SELECT histogram(_timestamp, '1 minute') AS b, count(*) AS n FROM spark GROUP BY b ORDER BY b",
+   "openobserve": {
+    "latency": {
+     "n": 10,
+     "median_ms": 30.89,
+     "min_ms": 30.507,
+     "max_ms": 31.351,
+     "mean_ms": 30.914,
+     "sd_ms": 0.227,
+     "samples_ms": [
+      30.967,
+      30.786,
+      30.843,
+      30.829,
+      31.351,
+      30.937,
+      30.507,
+      30.77,
+      31.118,
+      31.027
+     ]
+    },
+    "read": {
+     "took": 29,
+     "total": 269,
+     "scan_size": 3178,
+     "scan_records": 16075117,
+     "idx_scan_size": 164,
+     "cached_ratio": 0,
+     "result_cache_ratio": 0,
+     "took_detail": {
+      "total": 29,
+      "cache_took": 0,
+      "file_list_took": 0,
+      "wait_in_queue": 0,
+      "idx_took": 0,
+      "search_took": 28
+     },
+     "is_partial": false,
+     "trace_id": "01a1667a12d373938113773836e2518b",
+     "_response_keys": [
+      "cached_ratio",
+      "from",
+      "histogram_interval",
+      "hits",
+      "idx_scan_size",
+      "is_histogram_eligible",
+      "is_partial",
+      "order_by",
+      "order_by_metadata",
+      "peak_memory_usage",
+      "result_cache_ratio",
+      "scan_records",
+      "scan_size",
+      "size",
+      "took",
+      "took_detail",
+      "total",
+      "trace_id"
+     ],
+     "_hits": 269
+    }
+   },
+   "logpress_cli": {
+    "latency": {
+     "n": 10,
+     "median_ms": 5.976,
+     "min_ms": 5.825,
+     "max_ms": 6.287,
+     "mean_ms": 6.007,
+     "sd_ms": 0.148,
+     "samples_ms": [
+      6.13,
+      5.825,
+      6.125,
+      6.287,
+      5.934,
+      5.825,
+      5.926,
+      6.018,
+      5.931,
+      6.074
+     ]
+    },
+    "read": {
+     "elapsed_ms": 2.084,
+     "first_result_ms": null,
+     "decode_ms": 0.0,
+     "filter_ms": 0.0,
+     "merge_ms": 0.0,
+     "startup_ms": 2.013,
+     "templates_ms": 0.0,
+     "stacks_ms": 0.0,
+     "gdict_ms": 0.0,
+     "zdicts_ms": 0.0,
+     "decompress_ms": 0.0,
+     "columns_ms": 0.0,
+     "vars_ms": 0.0,
+     "columns_skipped": 0,
+     "bytes_skipped": 0,
+     "predicate_ms": 0.0,
+     "materialise_ms": 0.0,
+     "rows_materialised": 0,
+     "rows_unjudged": 0,
+     "blocks_total": 0,
+     "blocks_decoded": 0,
+     "blocks_from_cache": 0,
+     "blocks_cached": 0,
+     "blocks_pruned_service": 0,
+     "blocks_pruned_bloom": 0,
+     "blocks_pruned_severity": 0,
+     "blocks_pruned_bigram": 0,
+     "blocks_pruned_token": 0,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.0,
+     "blocks_bucketed_by_popcount": 0,
+     "blocks_bucketed_by_scan": 0,
+     "histogram_from_counters": true,
+     "groups_from_counters": false,
+     "events_scanned": 0,
+     "events_matched": 16075117,
+     "bytes_decoded": 0,
+     "columns": 0,
+     "_exit": 0,
+     "_stdout_lines": 0
+    }
+   },
+   "logpress_server": {
+    "latency": {
+     "n": 10,
+     "median_ms": 3.171,
+     "min_ms": 3.002,
+     "max_ms": 3.281,
+     "mean_ms": 3.155,
+     "sd_ms": 0.106,
+     "samples_ms": [
+      3.165,
+      3.031,
+      3.215,
+      3.165,
+      3.257,
+      3.006,
+      3.257,
+      3.281,
+      3.176,
+      3.002
+     ]
+    },
+    "read": {
+     "v": 1,
+     "matched": 16075117,
+     "emitted": 0,
+     "scanned": 0,
+     "blocks_decoded": 0,
+     "blocks_from_cache": 0,
+     "blocks_pruned": 0,
+     "elapsed_ms": 1.8,
+     "first_result_ms": null,
+     "bucket_ns": 60000000000,
+     "histogram": [
+      {
+       "t": "2023-11-14T22:13:00.000Z",
+       "n": 39999
+      },
+      {
+       "t": "2023-11-14T22:14:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:15:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:16:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:17:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:18:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:19:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:20:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:21:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:22:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:23:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:24:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:25:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:26:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:27:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:28:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:29:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:30:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:31:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:32:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:33:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:34:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:35:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:36:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:37:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:38:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:39:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:40:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:41:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:42:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:43:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:44:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:45:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:46:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:47:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:48:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:49:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:50:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:51:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:52:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:53:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:54:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:55:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:56:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:57:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:58:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T22:59:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:00:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:01:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:02:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:03:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:04:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:05:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:06:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:07:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:08:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:09:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:10:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:11:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:12:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:13:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:14:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:15:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:16:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:17:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:18:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:19:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:20:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:21:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:22:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:23:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:24:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:25:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:26:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:27:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:28:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:29:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:30:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:31:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:32:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:33:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:34:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:35:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:36:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:37:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:38:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:39:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:40:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:41:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:42:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:43:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:44:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:45:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:46:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:47:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:48:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:49:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:50:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:51:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:52:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:53:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:54:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:55:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:56:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:57:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:58:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-14T23:59:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:00:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:01:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:02:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:03:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:04:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:05:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:06:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:07:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:08:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:09:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:10:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:11:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:12:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:13:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:14:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:15:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:16:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:17:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:18:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:19:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:20:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:21:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:22:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:23:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:24:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:25:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:26:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:27:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:28:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:29:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:30:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:31:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:32:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:33:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:34:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:35:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:36:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:37:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:38:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:39:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:40:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:41:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:42:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:43:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:44:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:45:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:46:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:47:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:48:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:49:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:50:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:51:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:52:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:53:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:54:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:55:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:56:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:57:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:58:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T00:59:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:00:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:01:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:02:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:03:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:04:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:05:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:06:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:07:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:08:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:09:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:10:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:11:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:12:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:13:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:14:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:15:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:16:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:17:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:18:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:19:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:20:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:21:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:22:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:23:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:24:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:25:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:26:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:27:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:28:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:29:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:30:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:31:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:32:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:33:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:34:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:35:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:36:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:37:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:38:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:39:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:40:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:41:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:42:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:43:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:44:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:45:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:46:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:47:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:48:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:49:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:50:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:51:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:52:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:53:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:54:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:55:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:56:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:57:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:58:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T01:59:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:00:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:01:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:02:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:03:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:04:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:05:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:06:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:07:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:08:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:09:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:10:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:11:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:12:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:13:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:14:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:15:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:16:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:17:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:18:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:19:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:20:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:21:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:22:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:23:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:24:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:25:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:26:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:27:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:28:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:29:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:30:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:31:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:32:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:33:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:34:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:35:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:36:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:37:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:38:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:39:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:40:00.000Z",
+       "n": 60000
+      },
+      {
+       "t": "2023-11-15T02:41:00.000Z",
+       "n": 15118
+      }
+     ],
+     "groups": []
+    }
+   }
+  },
+  "group_by_severity": {
+   "asks": "row count per severity over the window",
+   "oo_sql": "SELECT severity_number, count(*) AS n FROM spark GROUP BY severity_number ORDER BY n DESC",
+   "openobserve": {
+    "latency": {
+     "n": 10,
+     "median_ms": 46.388,
+     "min_ms": 45.603,
+     "max_ms": 47.557,
+     "mean_ms": 46.595,
+     "sd_ms": 0.688,
+     "samples_ms": [
+      46.038,
+      46.323,
+      46.047,
+      47.557,
+      45.603,
+      46.884,
+      47.474,
+      46.453,
+      47.385,
+      46.18
+     ]
+    },
+    "read": {
+     "took": 44,
+     "total": 3,
+     "scan_size": 3178,
+     "scan_records": 16075117,
+     "idx_scan_size": 164,
+     "cached_ratio": 0,
+     "result_cache_ratio": 0,
+     "took_detail": {
+      "total": 44,
+      "cache_took": 0,
+      "file_list_took": 0,
+      "wait_in_queue": 0,
+      "idx_took": 0,
+      "search_took": 43
+     },
+     "is_partial": false,
+     "trace_id": "01a1667a170d767391235888eb8f94cd",
+     "_response_keys": [
+      "cached_ratio",
+      "from",
+      "hits",
+      "idx_scan_size",
+      "is_histogram_eligible",
+      "is_partial",
+      "order_by",
+      "order_by_metadata",
+      "peak_memory_usage",
+      "result_cache_ratio",
+      "scan_records",
+      "scan_size",
+      "size",
+      "took",
+      "took_detail",
+      "total",
+      "trace_id"
+     ],
+     "_hits": 3
+    }
+   },
+   "logpress_cli": {
+    "latency": {
+     "n": 10,
+     "median_ms": 4.832,
+     "min_ms": 4.15,
+     "max_ms": 5.151,
+     "mean_ms": 4.755,
+     "sd_ms": 0.291,
+     "samples_ms": [
+      4.889,
+      4.516,
+      4.821,
+      4.844,
+      5.0,
+      4.503,
+      4.92,
+      5.151,
+      4.758,
+      4.15
+     ]
+    },
+    "read": {
+     "elapsed_ms": 1.869,
+     "first_result_ms": null,
+     "decode_ms": 0.0,
+     "filter_ms": 0.0,
+     "merge_ms": 0.0,
+     "startup_ms": 1.806,
+     "templates_ms": 0.0,
+     "stacks_ms": 0.0,
+     "gdict_ms": 0.0,
+     "zdicts_ms": 0.0,
+     "decompress_ms": 0.0,
+     "columns_ms": 0.0,
+     "vars_ms": 0.0,
+     "columns_skipped": 0,
+     "bytes_skipped": 0,
+     "predicate_ms": 0.0,
+     "materialise_ms": 0.0,
+     "rows_materialised": 0,
+     "rows_unjudged": 0,
+     "blocks_total": 0,
+     "blocks_decoded": 0,
+     "blocks_from_cache": 0,
+     "blocks_cached": 0,
+     "blocks_pruned_service": 0,
+     "blocks_pruned_bloom": 0,
+     "blocks_pruned_severity": 0,
+     "blocks_pruned_bigram": 0,
+     "blocks_pruned_token": 0,
+     "blocks_pruned_contains": 0,
+     "probe_ms": 0.0,
+     "blocks_bucketed_by_popcount": 0,
+     "blocks_bucketed_by_scan": 0,
+     "histogram_from_counters": false,
+     "groups_from_counters": true,
+     "events_scanned": 0,
+     "events_matched": 16075117,
+     "bytes_decoded": 0,
+     "columns": 0,
+     "_exit": 0,
+     "_stdout_lines": 0
+    }
+   },
+   "logpress_server": {
+    "latency": {
+     "n": 10,
+     "median_ms": 3.033,
+     "min_ms": 2.809,
+     "max_ms": 3.147,
+     "mean_ms": 3.003,
+     "sd_ms": 0.109,
+     "samples_ms": [
+      3.052,
+      2.809,
+      3.028,
+      3.037,
+      3.094,
+      2.882,
+      3.101,
+      3.147,
+      2.987,
+      2.893
+     ]
+    },
+    "read": {
+     "v": 1,
+     "matched": 16075117,
+     "emitted": 0,
+     "scanned": 0,
+     "blocks_decoded": 0,
+     "blocks_from_cache": 0,
+     "blocks_pruned": 0,
+     "elapsed_ms": 1.9,
+     "first_result_ms": null,
+     "bucket_ns": 0,
+     "histogram": [],
+     "groups": [
+      {
+       "key": "INFO",
+       "n": 16059905
+      },
+      {
+       "key": "ERROR",
+       "n": 8731
+      },
+      {
+       "key": "WARN",
+       "n": 6481
+      }
+     ]
+    }
+   }
+  },
+  "count_window": {
+   "asks": "how many rows in the window. logpress answers this from minute counters in meta.db and opens no block at all, which is the point of the shape.",
+   "oo_sql": "SELECT count(*) AS n FROM spark",
+   "openobserve": {
+    "latency": {
+     "n": 10,
+     "median_ms": 25.077,
+     "min_ms": 24.688,
+     "max_ms": 25.788,
+     "mean_ms": 25.125,
+     "sd_ms": 0.301,
+     "samples_ms": [
+      24.688,
+      25.384,
+      25.112,
+      25.154,
+      25.196,
+      25.788,
+      25.031,
+      25.028,
+      25.042,
+      24.831
+     ]
+    },
+    "read": {
+     "took": 23,
+     "total": 1,
+     "scan_size": 3178,
+     "scan_records": 16075117,
+     "idx_scan_size": 164,
+     "cached_ratio": 0,
+     "result_cache_ratio": 0,
+     "took_detail": {
+      "total": 23,
+      "cache_took": 0,
+      "file_list_took": 0,
+      "wait_in_queue": 0,
+      "idx_took": 0,
+      "search_took": 22
+     },
+     "is_partial": false,
+     "trace_id": "01a1667a196175e398482b5a2cce9b27",
+     "_response_keys": [
+      "cached_ratio",
+      "from",
+      "hits",
+      "idx_scan_size",
+      "is_histogram_eligible",
+      "is_partial",
+      "peak_memory_usage",
+      "result_cache_ratio",
+      "scan_records",
+      "scan_size",
+      "size",
+      "took",
+      "took_detail",
+      "total",
+      "trace_id"
+     ],
+     "_hits": 1
+    }
+   },
+   "logpress_cli": {
+    "latency": {
+     "n": 10,
+     "median_ms": 3.249,
+     "min_ms": 2.787,
+     "max_ms": 3.27,
+     "mean_ms": 3.145,
+     "sd_ms": 0.181,
+     "samples_ms": [
+      3.26,
+      2.942,
+      3.225,
+      3.27,
+      3.247,
+      2.944,
+      3.266,
+      3.251,
+      3.261,
+      2.787
+     ]
+    },
+    "read": {
+     "_exit": 0,
+     "_stdout_lines": 6
+    }
+   },
+   "logpress_server": {
+    "latency": null,
+    "read": null
+   }
+  }
+ },
+ "run_context": {
+  "taken_on": "2026-10-23T01:57:20Z",
+  "host": {
+   "os": "linux",
+   "release": "7.0.0-1017-azure",
+   "arch": "aarch64",
+   "cpu": "Neoverse-N1",
+   "cores": 8,
+   "memory_bytes": 67279081472,
+   "machine": "linux 7.0.0-1017-azure, aarch64, 8 cores"
+  },
+  "cpu_state": {
+   "page_size": 4096,
+   "governor": null,
+   "mhz": null,
+   "smt": false,
+   "why": {
+    "governor": "/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor: No such file or directory",
+    "mhz": "/proc/cpuinfo has no 'cpu MHz' line (normal on aarch64) and /sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_cur_freq: No such file or directory. On an Azure VM the hypervisor owns the frequency and exposes no cpufreq at all."
+   }
+  },
+  "azure": {
+   "vm_size": "Standard_E8pds_v5",
+   "location": "westus2",
+   "name": "lp-bench-store",
+   "resource_group": "rg-logpress-bench"
+  },
+  "toolchain": {
+   "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+   "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)"
+  },
+  "scratch": {
+   "path": "/mnt/work/measure/bench/out/scratch",
+   "fstype": "ext4",
+   "from_env": false
+  },
+  "warmth": {
+   "verdict": "warm",
+   "first_over_best": 1.0,
+   "probe_secs": [
+    0.5953,
+    0.5956,
+    0.5963
+   ],
+   "probe_iterations": 8000000,
+   "how": "a fixed single-threaded loop, run 3 times; the first divided by the fastest. A parked CPU makes the first several times slower and the load average does not show it."
+  },
+  "warmup_discarded": 10,
+  "sampled": {
+   "one_minute_load": {
+    "n": 13,
+    "every_secs": 2.0,
+    "min": 1.68,
+    "median": 2.0,
+    "max": 3.21
+   },
+   "process_cores_used": {
+    "n": 12,
+    "every_secs": 2.0,
+    "min": 0.17,
+    "median": 0.29,
+    "max": 4.14
+   }
+  },
+  "elapsed_secs": 23.68,
+  "load_per_core_median": 0.25,
+  "provisional": false
+ }
+}

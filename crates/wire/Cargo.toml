@@ -1,0 +1,35 @@
+[package]
+name = "logpress-wire"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Framing and payload codecs for the logpress socket protocols, plus the transport and HTTP/1.1 they run over"
+repository = "https://github.com/logpress/logpress"
+keywords = ["protocol", "framing", "wire-format", "networking", "observability"]
+categories = ["network-programming", "encoding"]
+
+# No crate above this one may appear here. `logpress-codec` is the only
+# workspace dependency and the direction is one-way.
+[dependencies]
+logpress-codec.workspace = true
+anyhow.workspace = true
+tokio.workspace = true
+# Kept, not hand-rolled: HTTP/1.1 request parsing is where hand-rolling earns
+# CVEs.
+httparse = "1"
+# Required, not optional: the OTel Collector's otlphttp exporter defaults to
+# gzip, so a receiver without it fails against a stock Collector. rust_backend,
+# not zlib, so no C toolchain enters the build.
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+
+# The async tests need a runtime and the attribute macro. Declared here, not
+# inherited from whatever else is in the build: without them
+# `cargo test -p logpress-wire` fails on its own, and a crate that only
+# compiles alongside its consumer is not separately testable.
+[dev-dependencies]
+tempfile = "3"
+tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "io-util", "test-util"] }
+
+[lints]
+workspace = true

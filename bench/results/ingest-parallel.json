@@ -1,0 +1,329 @@
+{
+  "question": "What is the byte-identity baseline for ingest, and is ingest actually deterministic?",
+  "status": "GATE 0a COMPLETE. Stages A, E1 and C landed. C is byte-identical at every thread count on both corpora and worth 1-2% of a Spark ingest; the sequential encoding it leaves behind is the larger lever.",
+  "path_measured": "logpress ingest-file, the mined path. NOT the live OTLP writer, which is what a production deployment runs.",
+  "date": "2026-08-23",
+  "machine": "darwin 25.5.0, arm64, 12 cores",
+  "build": "cargo build --release at 664e40a, sha256 4e9018360e24d3f55571",
+  "why_this_exists": "The brief's acceptance criterion is 'byte-identical, and Spark must still be 24,883,200 bytes with 416 templates'. That number cannot serve as the gate. Three different Spark store sizes are checked into bench/results, this run produces a fourth, and all four are exact multiples of 4,096 because they are page-rounded directory sizes rather than sums of payload length. A 4 KiB change is invisible to them. This file replaces that gate with a SHA-256 over every block payload in order, which sees a single byte.",
+  "the_four_store_sizes": {
+    "real-datasets.json": 24629248,
+    "template-splitting.json": 24838144,
+    "openobserve-real-corpus.json": 24883200,
+    "this_run": 24981504,
+    "note": "6013, 6064, 6075 and 6099 pages. The template count of 416 does match the brief; the byte count never did, and the brief paired the two figures from different files."
+  },
+  "determinism": {
+    "tested": "Two full ingests per corpus into separate directories, same binary.",
+    "result": "CONFIRMED on both corpora. Identical payload digest, identical block count, identical payload bytes, identical template count.",
+    "note": "docs/BENCHMARKS.md has claimed this since it was written, on the strength of two manual Spark runs agreeing. This is the first time it has been checked on two corpora, and the first time the check has been a content hash rather than a size."
+  },
+  "baseline": {
+    "spark": {
+      "corpus": "bench/data/lh2_Spark/Spark/Spark_full.log",
+      "records": 16075117,
+      "raw_bytes": 1629352119,
+      "payload_sha256": "8081e6618920d0d71076951ac01918f7721c450c6c1f6db1c8af52c9665925d1",
+      "blocks": 62,
+      "payload_bytes": 24257056,
+      "store_bytes": 24981504,
+      "templates": 416,
+      "global_dict_chunks": 11,
+      "runs": [
+        {
+          "wall_s": 50.45,
+          "user_s": 47.76,
+          "sys_s": 1.55,
+          "rec_s": 318635,
+          "cores_used": 0.977
+        },
+        {
+          "wall_s": 48.71,
+          "user_s": 46.94,
+          "sys_s": 1.48,
+          "rec_s": 330017,
+          "cores_used": 0.994
+        },
+        {
+          "wall_s": 48.2,
+          "rec_s": 333224,
+          "note": "post-fix, binary's own figure"
+        }
+      ]
+    },
+    "thunderbird": {
+      "corpus": "bench/data/lh2_Thunderbird/Thunderbird/Thunderbird_full.log",
+      "records": 16601745,
+      "raw_bytes": 2516177713,
+      "payload_sha256": "f2472168d93aaaede131bb83de77ab9b459dbd68186037fa6e7e5e439cd0c6fb",
+      "blocks": 64,
+      "payload_bytes": 69029003,
+      "store_bytes": 72536064,
+      "templates": 11800,
+      "global_dict_chunks": 12,
+      "runs": [
+        {
+          "wall_s": 395.58,
+          "user_s": 384.58,
+          "sys_s": 3.78,
+          "rec_s": 41968,
+          "cores_used": 0.982
+        },
+        {
+          "wall_s": 406.9,
+          "user_s": 390.91,
+          "sys_s": 4.27,
+          "rec_s": 40801,
+          "cores_used": 0.971
+        },
+        {
+          "wall_s": 377.7,
+          "rec_s": 43952,
+          "note": "post-fix, binary's own figure"
+        }
+      ]
+    },
+    "THE_COMMAND": "logpress --data <fresh> ingest-file <corpus>   -- with NO --service flag, so the default `corpus` applies. The service name is stored in every block's resource blob, so passing a name of a different length changes the payload and the digest: `--service spark` costs one byte a block, 62 bytes over Spark. Recorded here because it was omitted, and re-deriving it cost a bisect."
+  },
+  "single_threaded_confirmed": "cores_used is 0.971 to 0.994 across all four runs. Ingest uses one core, as bench/openobserve/LESSONS.md reported from load average.",
+  "the_gap_this_work_exists_to_close": {
+    "spark_rec_s": 324326,
+    "thunderbird_rec_s": 41385,
+    "ratio": 7.84,
+    "reading": "Thunderbird has 11,800 templates against Spark's 416 and runs 7.8x slower per record. The mechanism is fast_match in drain.rs, an O(clusters_in_leaf x tokens) linear scan with no early exit -- the length guard never fires because the leaf is already keyed on token count. That is a single-threaded algorithmic cost, not a parallelism gap, and no number of cores fixes it."
+  },
+  "what_this_does_not_tell_you": [
+    "Nothing about the live OTLP writer, which is the path a deployment runs.",
+    "Nothing about where inside ingest the time goes. That is Gate 0b, still to run.",
+    "Nothing about how either corpus behaves under a filter; [capture] is off.",
+    "The two rates are one run each on a machine whose throughput drifts 11.6% over an afternoon (ab-harness-bias.json). They are a baseline for a digest comparison, not a published throughput figure."
+  ],
+  "baseline_superseded_by_a_correctness_fix": {
+    "why": "The determinism pin found, on its first run, that seal's ranking frequency map counted REPEAT rows. A repeat is pushed as `Pending { repeat: true, ..Default::default() }`, the default `kind` is KIND_TEMPLATE (0) and the default `tpl` is 0, so every repeat in a block credited template id 0. Four of sixteen fixture blocks carried a rank-table entry for a template they held no rows for. Fixed by adding `&& !e.repeat`.",
+    "byte_effect": "Negligible, and reported as such rather than as a compression win. Spark 24,257,328 -> 24,257,056, 272 bytes, 0.0011%. Thunderbird 69,030,935 -> 69,029,003, 1,932 bytes, 0.0028%.",
+    "why_keep_it_anyway": "It removes a phantom entry from the block rank table and the template bloom. The bloom consequence is currently inert because nothing reads the template bloom (store.rs:210 says so outright), but the rank table is live, and on a repeat-heavy block template 0 could outrank the genuinely hottest template and cost more in the TPL stream than measured here.",
+    "the_gate_this_vindicates": "Spark's store_bytes is 24,981,504 both before and after. A real change to the stored bytes, invisible to the page-rounded directory size the brief proposed as the acceptance criterion. Thunderbird's moved by exactly one page.",
+    "superseded_digests": {
+      "spark": "340f38ad3b9066b0cb32e679497b1abfb6d69b59a436cb7feeba9fe8d0f87c1f",
+      "thunderbird": "fa4ffec4f63ac4e5b523d8fc440f0083c570a240ddc118f6ed271f948025b5d2"
+    }
+  },
+  "stage_a_and_e1": {
+    "status": "BOTH LANDED. Net effect is a wash, and that is the honest headline.",
+    "what_they_are": "Stage A hoists the pure per-record work -- split_stack, frames_hash, mask -- out of BlockBuilder::push so a worker thread can run it. E1 deletes the per-record Event clone that hoisting made free.",
+    "byte_identity": "Held across 57 Spark runs and 12 Thunderbird runs, at every stage. Digests and both determinism pins unchanged; no fixture regenerated.",
+    "e1_alone_cpu": {
+      "spark_full_8_runs_a_side": "-0.79% +/- 0.65",
+      "spark_300mb_prefix_all_six_orders_x3": "-1.96% +/- 0.87",
+      "thunderbird_full_one_block": "+0.44%, below the noise",
+      "reading": "About 1% of ingest CPU on Spark. Same sign in three independent sweeps, resolved at roughly two standard errors only in the prefix sweep."
+    },
+    "stage_a_alone_cpu": "+1.3% to +2.3% on Spark. It is not free and cannot be: today a repeat never reaches mask at all, because count_repeat returns early when no shape is awaiting. You cannot know a record is a repeat without comparing it against prev, which is builder state, so a prefix that runs on a worker must mask unconditionally.",
+    "the_pair_together": "+1.0% +/- 0.8% CPU on Spark. A wash, or slightly worse. If E1's 1% is ever quoted as a win, Stage A must be debited in the same breath.",
+    "so_the_project_is_currently_net_negative": "Ingest is very slightly slower than before this work started. The hoisted masking has to actually run somewhere else -- Stage B, parallel prepare -- before any of it pays. If Stage B does not deliver, both commits should be reverted rather than left in.",
+    "the_cost_lands_on_the_live_otlp_path_too": "ingest.rs:1665 pays the unconditional mask, and the digest gate does not cover that path.",
+    "method_note": "Running each side more than once is not enough on this machine. A first fixed-order sweep produced a -4% swing and a +5% swing on the same binary. Every figure here is from mirrored base/A/E1/E1/A/base blocks or a full permutation sweep. All 123 runs in bench/ingest-parallel/stage-a-e1-runs.jsonl.",
+    "corrections_to_the_plan": [
+      "Prepared::prepare cannot contain severity_of -- it lives in the agent and Prepared must live in the codec, which cannot depend on it. Split as Prepared::new in the codec and mined::prepare in the agent.",
+      "A flat struct does not serve both callers; the four derived values are grouped into a private TextFacts that push(&Event) also carries.",
+      "'Nothing regresses for push(&Event)' was wrong -- the clone count does not regress, but the always-mask applies there too."
+    ]
+  },
+  "stage_c": {
+    "status": "LANDED. The phase parallelises almost perfectly and the phase is about 1% of ingest. Both halves of that sentence are the result.",
+    "question": "Does compressing a block's columns on several threads change one byte, and what is it worth?",
+    "date": "2026-08-24",
+    "machine": "darwin 25.5.0, arm64, 8 performance + 4 efficiency cores, 24 GB. Shared with another agent throughout, at a load average of 7 to 18. That is the normal condition here and it is what limits the end-to-end figures below.",
+    "what_changed": "BlockBuilder::seal used to compress each column and append it to the directory and payload in one pass. It now compresses every column first, into a vector indexed identically to the column vector, and then makes today's single ordered pass over that. Work is claimed one column at a time from an AtomicUsize cursor by std::thread::scope workers, because a block's columns span four orders of magnitude in size and any static split hands one thread the giants. The count comes from a new `[ingest] threads`, with `ingest-file --threads N` overriding it for one run.",
+    "why_it_cannot_move_a_byte": "Only the compression is spread. Choosing each column's encoding stays sequential, because encode_str_column mutates the block dictionary and every later column prices its own dictionary candidate against what earlier ones interned -- the cascade measured on EncodeOpts::measure_above_bytes in crates/codec/src/column.rs. What reaches a worker is bytes, and compress_column is a pure function of (bytes, role, dicts, level) with dicts immutable for the whole seal. Results are placed by column index, never by completion order, and nothing short-circuits on error: every column is compressed and the caller unwraps in order, so the error reported is still the first one by index.",
+    "byte_identity": {
+      "method": "bench/ingest-parallel/digest.py, a SHA-256 over every block payload in day-file then block-id order. Whole corpora, ingested into a fresh directory per run.",
+      "note": "Digests match the Stage A baseline in this file exactly. No fixture was regenerated; crates/codec/tests/determinism.rs and crates/agent/tests/determinism.rs both stayed green, and the agent one exercises the parallel path because it resolves threads from Config.",
+      "spark": {
+        "threads_run": [
+          1,
+          2,
+          4,
+          8,
+          12
+        ],
+        "runs": 10,
+        "payload_sha256": [
+          "8081e6618920d0d71076951ac01918f7721c450c6c1f6db1c8af52c9665925d1"
+        ],
+        "payload_bytes": [
+          24257056
+        ],
+        "blocks": [
+          62
+        ],
+        "templates": [
+          416
+        ],
+        "sealing_share_of_run": [
+          "22.6% of the run",
+          "22.9% of the run",
+          "23.0% of the run",
+          "23.1% of the run",
+          "23.6% of the run",
+          "23.7% of the run",
+          "23.8% of the run",
+          "23.9% of the run",
+          "24.4% of the run"
+        ]
+      },
+      "thunderbird": {
+        "threads_run": [
+          1,
+          2,
+          4,
+          8
+        ],
+        "runs": 4,
+        "payload_sha256": [
+          "f2472168d93aaaede131bb83de77ab9b459dbd68186037fa6e7e5e439cd0c6fb"
+        ],
+        "payload_bytes": [
+          69029003
+        ],
+        "blocks": [
+          64
+        ],
+        "templates": [
+          11800
+        ],
+        "sealing_share_of_run": [
+          "4.4% of the run",
+          "4.6% of the run",
+          "4.8% of the run",
+          "4.9% of the run"
+        ]
+      },
+      "across_three_builds": "The gate held on three different trees: the sweep binary, the rebuilt one after this change was finished, and a build that also carried another agent's committed decode and query work plus their in-flight drain.rs change. Same digest every time, on both corpora."
+    },
+    "the_phase_itself": {
+      "why_measured_separately": "The end-to-end effect is about 1% and this machine resolved nothing near that tonight. docs/DEVELOPING.md says so outright: the right instrument for a small effect is a timer inside the process. These numbers came from a temporary #[ignore]d test in crates/codec/src/block/build.rs which sealed one block with keep_uncompressed on and then timed compress_columns over that block's own column bytes at each thread count, mirrored 1,2,4,8,12,8,4,2,1 and repeated nine times; medians below. It was deleted afterwards. What stayed is the permanent instrument that replaces it: `ingest-file` now prints `sealing <s> (<pct>% of the run) on <n> threads`, which is where the seal shares quoted here come from and is enough to re-derive this on any corpus.",
+      "cross_check": "The seal times it reports agree with the real runs. Spark 203 ms a block here against 11.8 s over 62 blocks (190 ms) in the full ingest; Thunderbird 336 ms against 23.1 s over 64 blocks (361 ms).",
+      "spark_block": {
+        "input": "first 262,144 records of Spark_full.log, zstd level 7",
+        "columns": 989,
+        "columns_at_or_over_the_64_byte_floor": 272,
+        "uncompressed_column_bytes": 2979330,
+        "largest_column_share_of_those_bytes": "8.7%",
+        "top_four_columns_share": "34.7%",
+        "seal_ms": 203,
+        "compress_ms_by_threads": {
+          "1": 11.8,
+          "2": 6.0,
+          "4": 3.1,
+          "8": 1.95,
+          "12": 2.0
+        },
+        "speedup_by_threads": {
+          "2": 1.97,
+          "4": 3.81,
+          "8": 6.05,
+          "12": 5.9
+        }
+      },
+      "thunderbird_block": {
+        "input": "first 262,144 records of Thunderbird_full.log, zstd level 7",
+        "columns": 23385,
+        "columns_at_or_over_the_64_byte_floor": 1579,
+        "uncompressed_column_bytes": 4137896,
+        "largest_column_share_of_those_bytes": "6.9%",
+        "top_four_columns_share": "25.6%",
+        "seal_ms": 336,
+        "compress_ms_by_threads": {
+          "1": 27.2,
+          "2": 14.3,
+          "4": 8.2,
+          "8": 5.75,
+          "12": 6.2
+        },
+        "speedup_by_threads": {
+          "2": 1.9,
+          "4": 3.32,
+          "8": 4.73,
+          "12": 4.39
+        }
+      },
+      "reading": "The dynamic cursor works. Six times on eight threads over 989 columns, and no single column is a critical path -- the largest is under 9% of the bytes on both corpora. Twelve threads is no better than eight, which is what an 8P+4E machine should do."
+    },
+    "what_it_is_worth_end_to_end": {
+      "arithmetic": "Compression is 5.8% of a Spark seal and 8.1% of a Thunderbird one. Sealing is 23.8% of a Spark ingest-file run and 4.9% of a Thunderbird one, both taken from the binary's own timer. Eight threads therefore removes about 1.15% of a Spark run and about 0.31% of a Thunderbird one.",
+      "spark_1_percent": "That is the honest headline. The parallelism is close to ideal and the thing it parallelises is small.",
+      "why_thunderbird_is_smaller": "Thunderbird spends 95% of ingest before sealing, in drain's fast_match -- the O(clusters_in_leaf x tokens) scan this file already identified as the real cost of its 11,800 templates. Sealing is not where its time is.",
+      "what_the_rest_of_a_seal_is": "94% of a Spark seal and 92% of a Thunderbird one is the sequential part: choosing each column's encoding, and the dictionary work that makes it sequential. That is the next lever, and it is a much larger one than this was.",
+      "measured_not_derived": "-2.08% +/- 0.39 of wall at eight threads on the first 300 MB of Spark. The derivation below said -1.21%. Take the answer as 1-2% of a Spark ingest and 0.3% of a Thunderbird one."
+    },
+    "the_end_to_end_sweep_and_why_it_settles_nothing": {
+      "what_was_run": "One mirrored block of ten full Spark ingests, 1,2,4,8,12,12,8,4,2,1, each into a fresh directory.",
+      "wall_s_first_half_then_second": {
+        "1": [
+          49.58,
+          63.5
+        ],
+        "2": [
+          50.76,
+          66.7
+        ],
+        "4": [
+          50.23,
+          61.26
+        ],
+        "8": [
+          65.76,
+          62.16
+        ],
+        "12": [
+          74.45,
+          61.04
+        ]
+      },
+      "cores_used_in_the_same_order": [
+        0.999,
+        0.985,
+        0.992,
+        0.823,
+        0.75,
+        0.884,
+        0.865,
+        0.891,
+        0.819,
+        0.841
+      ],
+      "why_it_cannot_be_read": "Mirroring counterbalances a drift, not a step. Another agent's load arrived at the fourth run of the ten and stayed: cores_used falls from 0.99 to between 0.75 and 0.89 and never comes back. Positions 1, 2 and 3 are clean and 4 through 10 are not, so the outer levels (1, 2, 4) each got one clean run and the inner levels (8, 12) got none. Ranking them against each other measures the arrival of the other agent.",
+      "the_one_thing_it_does_say": "Total CPU seconds are 53.4 at one thread and 53.8 at eight *under the same load*, a 0.7% difference. Whatever the wall clock did, spreading the compression is not spending materially more CPU. The apparent +9% CPU at 8 and 12 threads is the load, not the threads: the one-thread run taken after the load arrived shows the same +8%.",
+      "resolution": "This block resolved nothing: the effect being chased is about 1% and the swing here was 30%. The paired run below is what resolved it."
+    },
+    "what_this_does_not_tell_you": [
+      "Nothing about the live OTLP writer's wall clock. It seals through the same BlockBuilder and inherits the setting, but the digest gate does not cover that path.",
+      "Nothing measured on a quiet machine. Every end-to-end figure here was taken beside another agent's own benchmark.",
+      "Nothing about a block with trained zstd dictionaries. ZDicts is empty on the MinedIngest path, so the CODEC_ZSTD_DICT branch of compress_column never ran in any of this.",
+      "Nothing about whether 1% is worth the threads on a host that is also serving queries. `[query] threads` and `[ingest] threads` are separate settings and nothing arbitrates between them.",
+      "Nothing about a small block. A seal spawns its threads unconditionally above one column, so a block sealed by `storage.block_max_age_ms` rather than by filling up pays a dozen thread spawns to compress a few kilobytes. At the 250 ms default that is under 0.2% of a core and it was not measured; a floor on total column bytes would remove the question."
+    ],
+    "corrections_to_the_plan": [
+      "'A block carries on the order of a thousand columns' is right for Spark, at 989, and wrong for Thunderbird by a factor of 24 -- it carries 23,385, one variable column per template per group. The dynamic cursor matters more there, not less.",
+      "The worry that one giant column would cap the speedup does not hold: the largest column is 8.7% of the bytes on Spark and 6.9% on Thunderbird.",
+      "Sealing being 'a minority of ingest' understates how uneven it is. It is 23.8% on Spark and 4.9% on Thunderbird, so the same change is worth four times as much on one corpus as the other.",
+      "The prescribed A/B schedule could not do this on its own. Mirrored blocks counterbalance a drift; another agent's load arrived as a step in the middle of the ten-run Spark block and stayed, and no ordering fixes that. The unmirrored Thunderbird gate is the clearest warning: its wall times fall 474, 446, 422, 398 s from one thread to eight, a tidy 16% curve that is entirely the other agent leaving -- cores_used rises 0.909, 0.948, 0.963, 1.000 over the same four runs. Quoting that as a speedup would have been wrong by a factor of eight."
+    ],
+    "the_paired_run_that_did_resolve_it": {
+      "why": "docs/DEVELOPING.md prescribes four loads to a block, base new new base. A 50 s corpus makes a block three and a half minutes long, which is long enough for the machine to change inside it -- that is exactly what ruined the sweep above. On the first 300 MB of Spark a load is 9 s and a block is 36 s, so both members of a contrast see the same machine.",
+      "schedule": "1, 8, 8, 1, eight blocks, 32 loads, on the first 300 MB of Spark_full.log.",
+      "machine_during_it": "load average 4.2 to 4.5, cores_used 0.999 at one thread and 1.015 at eight.",
+      "eight_threads_against_one": {
+        "wall": "-2.08% +/- 0.39",
+        "cpu": "-0.53% +/- 0.40",
+        "seal": "-5.05% +/- 0.52, but see the caveat"
+      },
+      "resolution": "+/-0.39% on wall, one standard error over the eight block estimates. That is what this run could resolve, and the effect is five times it, so it is measured rather than merely observed.",
+      "caveat_on_the_seal_figure": "`ingest-file` prints sealing seconds to one decimal, and seal on this corpus is about 2.0 s, so the per-run seal values quantise to 1.9, 2.0, 2.1. The -5.05% is consistent with the 0.108 s the direct measurement predicts over 11 blocks, but it is corroboration and not an independent measurement. The wall figure is not quantised.",
+      "cpu_is_the_reassuring_one": "Spreading the work costs no measurable CPU at eight threads: -0.53% +/- 0.40, indistinguishable from zero. The thread spawns and the cursor are not showing up.",
+      "against_the_prediction": "The direct phase measurement predicts -1.21% of wall on this corpus. Measured -2.08% +/- 0.39, which is about two standard errors above it. The likely reason is that the 262,144-record block the phase was measured on is the *first* block of the corpus, and later blocks carry more column bytes as the dictionary matures. The two agree on the order of magnitude and disagree on the second digit; the honest range is 1% to 2% of a Spark ingest."
+    },
+    "build": "cargo build --release. The sweeps ran against sha256 c95b5aade6eec472; the tree was then touched again for comments and one printed string, rebuilt to c5a9ce62f6d1add5, and Spark re-ingested at eight threads to confirm the same digest. 49.2 s, sealing 11.6 s."
+  }
+}

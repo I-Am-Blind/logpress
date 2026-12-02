@@ -1,0 +1,102 @@
+{
+  "note": "Four of the five per-row varint streams a block carries hold the same value on every one of its 262,144 rows, and the decoder read them one varint at a time anyway. Measured 2026-08-21 on an Apple M4 Pro (12 cores, 24 GB) with another agent building and benchmarking on the same machine throughout. Recognising a constant stream from its bytes takes 37% off the column phase on Spark and 13% on a 30-service OTLP corpus, and decode wall time falls on every shape of both.",
+  "question": "bench/results/bit-reader.json ended by naming a bigger lead than the one it had been sent to chase: `varint::Reader::uvarint` was the largest named symbol after the monolithic `decode_block_filtered`, at 3,679 of 33,658 non-idle samples, more than the entire bit reader. Five uvarint streams are read per row -- observed-time delta, resource, scope, dropped-attribute count, log flags -- and the encoding census said four of them compress to about 50 bytes a block because every row says 0.",
+  "verdict": "Worth changing, and changed. Unlike the bit reader this survives every check: the doubling ablation and the A/B agree to within a point, every shape on both corpora improves, and the sign holds on the corpus where the bit-reader rewrite could not be shown to help at all.",
+  "what_changed": {
+    "file": "crates/codec/src/block/decode.rs",
+    "shape": "A `RowColumn<T>` that is either one value or a vector, and two readers that check for the constant shape before decoding. A stream of `count` one-byte varints holding one value is exactly `count` copies of a byte below 0x80 -- a length check and a byte comparison the compiler vectorises. Anything else falls through to the decode loop that was there before, so the answer can only agree with it.",
+    "no_format_change": "None was needed and none was made. The encoder still writes plain uvarints; this is the decoder recognising a shape the encoder already produces. `Store::stamp_versions` refuses a store whose block format version differs in either direction and the tree has no migration, so a bump would orphan every existing store -- old blocks decode faster with no rewrite, and blocks written by the new binary are byte-identical to blocks written by the old one.",
+    "second_benefit": "The constant case materialises nothing. Four vectors of 262,144 u64 is 8 MiB per decoding thread, allocated and filled on every block, and a query runs one thread per core by default."
+  },
+  "method": {
+    "why_several": "The same discipline as bit-reader.json: one number from one method is a hypothesis. The census, the doubling ablation and the A/B are independent and they agree.",
+    "1_census": "A fourth binary, identical except that it prints the decompressed length of each of the five streams and whether every byte is equal and below 0x80. Run over both stores, so the constancy claim is read off real blocks rather than inferred from compressed sizes.",
+    "2_doubling": "A third binary, identical except that every one of the five streams is decoded twice, the first pass discarded through `black_box` and the second starting from a fresh reader. Output stays byte-identical, so the delta is that work's own time -- and the delta in `decode_ms` is directly its share of decode.",
+    "3_ab": "The change itself, base and new alternating run by run. This is the number that decides, and it came out within a point of what the doubling run predicted.",
+    "stats": "LOGPRESS_QUERY_STATS_JSON=1 splits a query into decompress / columns / predicate / materialise. These five streams live entirely inside `columns`.",
+    "binaries": "Every binary is built from a git worktree detached at c4d3f45, so the only difference between any two of them is decode.rs. All four shasums differ, and the shipped source rebuilds to the same binary as the one every number below came from."
+  },
+  "controlling_for_load": {
+    "problem": "Another agent was building and benchmarking throughout. Load average over the session ranged from 1.5 to 7.6 on 12 cores.",
+    "interleaving": "Every comparison alternates run by run and alternates which side goes first -- 7 to 9 pairs per shape, medians of the paired ratios reported with the minimum and maximum pair. A load spike lands on both sides or on neither. One warm-up pair per shape is discarded.",
+    "single_thread": "Quoted numbers use `[query] threads = 1`. The default is one thread per core, which makes `columns_ms` a sum across twelve threads competing with another agent. The default-thread run is reported too, and here it agrees -- the effect is large enough that it does not need the quiet setting to be visible.",
+    "build_hazard": "bench/results/bit-reader.json warned that a shared CARGO_TARGET_DIR does not re-uplift a side cargo considers fresh. The mechanism is mtime, not content, and it is worse than the warning suggests: three worktrees checked out from the same commit within a minute of each other, two of them patched, all built once in order -- and cargo called the second and third fresh in 0.09s and 0.05s, because their sources were older than the first build's fingerprint. Their content differed and it did not matter. All three binaries came out byte-identical and shasum caught it. `find crates client sdk -name '*.rs' -exec touch {} +` before each build fixes it. Shasum the binaries every time."
+  },
+  "census": {
+    "how": "Decompressed bytes per stream per block, with `all bytes equal and below 0x80` evaluated on each. A constant stream is exactly one byte a row.",
+    "spark_3m": {
+      "corpus": "Loghub-2.0 Spark, first 3,000,000 lines, 12 blocks, 4,569,390 stored bytes",
+      "blocks": 12,
+      "constant_in_every_block": ["obs", "res", "scope", "dropped", "flags"],
+      "varying": [],
+      "example_block": "n=262,144 n_live=258,820; obs raw_len 262,144, res/scope/dropped/flags raw_len 258,820, every byte 0x00"
+    },
+    "corpus30_otlp": {
+      "corpus": "bench/data/corpus30-store, 11,351,504 events over 44 blocks, 427,083,495 stored bytes, ingested over OTLP",
+      "blocks": 44,
+      "constant_in_every_block": ["obs", "scope", "dropped", "flags"],
+      "varying": ["res"],
+      "example_block": "n=262,144 n_live=258,551; obs/scope/dropped/flags one byte a row, all 0x00; res 451,437 bytes for 258,551 rows because thirty services share the store",
+      "note": "This is the case that matters for the guard. `res` is a real varying column and it takes the decode loop, so the fast path has to be exactly right about when it does not apply."
+    }
+  },
+  "share_of_decode": {
+    "how": "The doubling binary against the base, single-threaded, 7 interleaved pairs per shape. `columns_pct` is the added cost as a share of the column phase; `decode_pct` is the same cost as a share of decode. Medians, with the minimum and maximum pair.",
+    "spark_3m": {
+      "histogram": {"columns_pct": 37.61, "columns_range": [33.86, 39.9], "decode_pct": 17.02, "decode_range": [12.3, 20.73]},
+      "group_by_template": {"columns_pct": 34.52, "columns_range": [6.12, 36.41], "decode_pct": 11.67, "decode_range": [-9.87, 15.67]},
+      "substring_absent": {"columns_pct": 37.93, "columns_range": [19.71, 44.8], "decode_pct": 0.41, "decode_range": [-9.97, 7.37]},
+      "tail": {"columns_pct": 29.16, "columns_range": [11.94, 73.77], "decode_pct": -0.27, "decode_range": [-24.46, 4.57]}
+    },
+    "corpus30_otlp": {
+      "histogram": {"columns_pct": 13.52, "columns_range": [-2.86, 82.51], "decode_pct": 3.85, "decode_range": [-9.78, 81.17]},
+      "group_by_template": {"columns_pct": 13.59, "columns_range": [12.17, 17.15], "decode_pct": 3.49, "decode_range": [1.78, 7.51]},
+      "substring_absent": {"columns_pct": 16.23, "columns_range": [15.5, 17.65], "decode_pct": 1.0, "decode_range": [-3.91, 3.46]},
+      "tail": {"columns_pct": 12.55, "columns_range": [7.79, 35.81], "decode_pct": 0.26, "decode_range": [-7.72, 20.54]}
+    },
+    "headline": "34-38% of the column phase and 12-17% of decode on Spark; 13-16% of the column phase and 3.5-3.9% of decode on corpus30. Five to ten times the bit reader, which was 1.6-3.4% of decode on the same shapes.",
+    "why_the_two_corpora_differ": "Not because the streams are cheaper on corpus30 -- they cost the same per row -- but because decode there is dominated by decompression: 610 ms of zstd against 679 ms of column work, where Spark is 17 ms against 75 ms. The column-phase share is the honest measure of the work; the decode share is what a user feels.",
+    "why_a_substring_scan_barely_moves": "The predicate is 83% of decode on that shape. The column phase shrinks by the same 38%, but it is 4% of the query."
+  },
+  "what_the_change_bought": {
+    "how": "Base against new, single-threaded, alternating run by run, 9 interleaved pairs on Spark and 7 on corpus30. Negative is faster. `base_ms` and `new_ms` are the median absolute milliseconds behind each ratio.",
+    "spark_3m": {
+      "histogram": {"columns_pct": -36.56, "columns_range": [-38.6, -35.56], "decode_pct": -15.73, "decode_range": [-18.46, -14.01], "base_ms": {"columns": 75.36, "decode": 168.28, "elapsed": 170.8}, "new_ms": {"columns": 47.93, "decode": 141.44, "elapsed": 144.2}},
+      "group_by_template": {"columns_pct": -37.6, "columns_range": [-38.43, -37.3], "decode_pct": -14.09, "decode_range": [-16.46, -12.6], "base_ms": {"columns": 75.01, "decode": 193.76, "elapsed": 196.26}, "new_ms": {"columns": 46.72, "decode": 165.56, "elapsed": 168.18}},
+      "substring_absent": {"columns_pct": -38.1, "columns_range": [-38.68, -36.88], "decode_pct": -3.32, "decode_range": [-3.9, -2.43], "base_ms": {"columns": 76.02, "decode": 1819.87, "elapsed": 1822.92}, "new_ms": {"columns": 47.04, "decode": 1761.12, "elapsed": 1764.15}},
+      "tail": {"columns_pct": -37.95, "columns_range": [-41.46, -36.6], "decode_pct": -2.8, "decode_range": [-3.38, -0.77], "base_ms": {"columns": 2.88, "decode": 60.92, "elapsed": 71.31}, "new_ms": {"columns": 1.78, "decode": 59.22, "elapsed": 69.61}}
+    },
+    "corpus30_otlp": {
+      "histogram": {"columns_pct": -13.2, "columns_range": [-15.21, -12.22], "decode_pct": -5.43, "decode_range": [-7.03, -3.89], "base_ms": {"columns": 678.96, "decode": 1785.58, "elapsed": 1917.15}, "new_ms": {"columns": 590.75, "decode": 1696.57, "elapsed": 1830.5}},
+      "group_by_template": {"columns_pct": -13.14, "columns_range": [-15.53, -12.35], "decode_pct": -3.23, "decode_range": [-6.21, -2.62], "base_ms": {"columns": 679.89, "decode": 1862.69, "elapsed": 2007.37}, "new_ms": {"columns": 591.55, "decode": 1802.64, "elapsed": 1943.26}},
+      "substring_absent": {"columns_pct": -13.14, "columns_range": [-14.96, -12.53], "decode_pct": -0.89, "decode_range": [-2.87, 0.64], "base_ms": {"columns": 653.6, "decode": 7707.61, "elapsed": 7872.81}, "new_ms": {"columns": 562.48, "decode": 7602.02, "elapsed": 7770.95}},
+      "tail": {"columns_pct": -17.08, "columns_range": [-20.63, 2.62], "decode_pct": -2.38, "decode_range": [-3.68, 4.26], "base_ms": {"columns": 4.93, "decode": 68.62, "elapsed": 108.21}, "new_ms": {"columns": 4.09, "decode": 67.23, "elapsed": 106.09}}
+    },
+    "reading": "Every shape on both corpora is faster in the column phase and in decode. The two shapes where the column phase is the largest single thing in a decode -- a histogram and a group-by, which is what a log UI draws above its results -- lose 15.7% and 14.1% of decode on Spark and 5.4% and 3.2% on corpus30. That last figure is the one bit-reader.json could not produce: a change that cannot be shown to help on the biggest store is not worth the risk, and this one helps there on all four shapes.",
+    "repeat_run": "An independent earlier set of pairs, same setting, before the absolute timings were added: Spark -37.97/-38.12/-37.74/-38.97 on columns and -17.18/-13.12/-2.73/-3.32 on decode; corpus30 -13.89/-12.94/-13.71/-10.72 and -5.78/-3.42/-1.15/-1.11. The two sets agree to about a point.",
+    "spark_3m_default_threads": {
+      "note": "The same A/B at `threads = 0`, one per core, 9 interleaved pairs. Noisier, as bit-reader.json found, but the sign holds in 35 of 36 pairs.",
+      "histogram": {"columns_pct": -35.46, "decode_pct": -17.17},
+      "group_by_template": {"columns_pct": -33.76, "decode_pct": -10.82},
+      "substring_absent": {"columns_pct": -38.43, "decode_pct": -5.54},
+      "tail": {"columns_pct": -39.23, "decode_pct": -3.9}
+    },
+    "peak_memory": {
+      "how": "`/usr/bin/time -l` maximum resident set size, corpus30 histogram at the default one thread per core, three alternating runs a side.",
+      "base_mb": [802.1, 885.3, 882.9],
+      "new_mb": [744.2, 775.3, 812.8],
+      "median_base_mb": 882.9,
+      "median_new_mb": 775.3,
+      "reading": "About 108 MB less at the peak. Three of the four streams are constant on this corpus, which is 6.2 MiB of vector per decoding thread that is no longer allocated or filled, across twelve threads."
+    }
+  },
+  "losslessness": {
+    "rule": "Absolute. A faster decoder that returns different bytes is a broken decoder.",
+    "same_output_on_real_data": "200,000 rows of JSON from each store, base and new, identical by shasum. The Spark store exercises the all-constant case; corpus30 exercises a varying `res` alongside four constant streams.",
+    "the_varying_column_specifically": "`--group-by service` keys on the resource index, which is the one stream on corpus30 that is not constant. Both binaries return the same ten group counts over all 11,351,504 events.",
+    "tests": "515 tests, `make verify` clean. Five are new: four unit tests in decode.rs that check both readers against the decode loop they replace on constant, varying, empty, zero-row and truncated streams -- including 0x80, the first value a varint spends two bytes on, which is what a length check alone would get wrong -- and one round-trip test that pushes 300 events with constant per-row counters and 300 with varying ones through a real block.",
+    "the_0x80_edge": "A constant stream of 0x80 is two bytes a row, so it fails the length check and takes the decode loop. A stream that is as long as the row count and has every byte equal but above 0x80 is a truncated varint, and it still errors exactly as it did."
+  },
+  "reproduce": "Build four worktrees detached at one commit -- base, a census binary that prints the five streams' lengths and constancy, a doubling binary, and the change -- touching every source file before each build so cargo does not call a patched side fresh, and shasum all four. Ingest the first 3,000,000 lines of Loghub-2.0 Spark into a store, then alternate the binaries run by run with `[query] threads = 1` and LOGPRESS_QUERY_STATS_JSON=1, taking medians of the paired ratios.",
+  "headline": "Four of the five per-row varint streams hold one value for all 262,144 rows of a block, and reading them a varint at a time was 34-38% of the column phase on Spark and 13-16% on a 30-service OTLP corpus. Recognising a constant stream by its bytes needs no format change and takes 15.7% off decode on a Spark histogram, 5.4% on corpus30, and about 108 MB off peak memory."
+}

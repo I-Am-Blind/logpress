@@ -1,0 +1,31 @@
+{
+  "note": "Same bytes to both stores. SigNoz side uses its own logs_v2 schema, verified against SigNoz's Go migration by bench/signoz-baseline/check_schema.py. Corpus deleted after measurement; regenerate with the seed below.",
+  "corpus": {
+    "generator": "bench/gen_synthetic.py -n 27000000 --seed 777",
+    "raw_bytes": 5105036527,
+    "records": 27000000,
+    "lines": 29219498
+  },
+  "logpress": {
+    "on_disk_bytes": 550027264,
+    "blocks": 412,
+    "templates": 92,
+    "overflow_sinks": 0,
+    "ingest_seconds": 207.0,
+    "ingest_records_per_sec": 130434,
+    "ratio_vs_raw": 9.28
+  },
+  "signoz_logs_v2": {
+    "clickhouse_version": "25.5.6",
+    "rows": 27000000,
+    "data_compressed_bytes": 1277383800,
+    "skip_index_bytes": 76178317,
+    "on_disk_bytes": 1353835761,
+    "ratio_vs_raw": 3.77
+  },
+  "delta": {
+    "logpress_smaller_by": 2.46,
+    "bytes_saved": 803808497,
+    "saved_as_pct_of_raw_ingested": 15.7
+  }
+}

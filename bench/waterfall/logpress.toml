@@ -1,0 +1,20 @@
+# Store settings for the waterfall benchmark stores.
+#
+# The harness's agents read this file. The measured reads run on shipped
+# defaults.
+
+[storage]
+# Small enough that traces span several blocks, so the trace-id bloom has
+# something to prune.
+block_events = 65536
+block_max_age_ms = 2000
+zstd_level = 7
+
+[retention]
+# Off: the corpus is dated in the past, and the 30-day default would delete it
+# during load.
+max_age_days = 0
+
+[compaction]
+# Off, so a block stays exactly what the writer sealed.
+enabled = false

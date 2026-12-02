@@ -1,0 +1,459 @@
+{
+  "question": "A time window landing inside a block counted 101 rows and showed none. Can the decoder choose which rows to build from the timestamps, without making time a predicate?",
+  "answer": "Yes, and the window never enters the row loop to do it. A window that holds the whole block is dropped per block, so every unbounded query walks each block exactly once as before; a window that cuts a block makes that block take the two-walk path the descending page already had, and the page is chosen from the rows the window holds. Across eight corpus-and-window combinations, 660 of 1,200 aggregate shapes returned the wrong page before and none do now, with every count unchanged -- and the escape hatch, LOGPRESS_QUERY_PUSHDOWN=0, stopped disagreeing with the fast path on 132 of 162 windowed shapes. The bug was also costing time: an empty page never consumed the page allowance, so every later block decoded variable columns for rows nobody would see. A windowed histogram over four blocks went 54.9 ms -> 32.3 ms and 135 MB -> 77 MB.",
+  "date": "2026-08-22",
+  "machine": "darwin 25.5.0, arm64, shared with three other agents throughout",
+  "status": "COMPLETE. Fixed, six tests added, 593 tests green, fmt and clippy clean, cleanup-check all clear.",
+  "scope": "crates/codec/src/block/decode.rs, crates/agent/src/query/scan.rs, one re-export line in crates/codec/src/block/mod.rs, and the two test files. No other file changed.",
+  "what_the_brief_got_wrong": {
+    "repeats_are_not_what_this_bug_is_about": "The brief called repeats the hazard and asked for the proof on a repeat-heavy corpus. The empty page has nothing to do with repeats: on a corpus of 4,000 unique lines with no REPEAT rows at all, 110 of 150 aggregate shapes returned the wrong page for a window inside a block -- MORE than the 100 of 150 on the repeating corpus. Both are proven below. Repeats are a hazard of the FIX, not a cause of the bug: they are why a chosen page needs an anchor row. The brief's repro came from the repeating corpus, which made a general bug look repeat-shaped.",
+    "the_right_count_and_no_rows_is_only_half_of_it": "True when the window fits inside one block. When the window SPANS blocks the count is still right and the page is not empty -- it is simply wrong, starting at the first fully covered block instead of at the window. On the Spark store a sixteen-minute window got 120 of 150 shapes wrong that way, and a user has no way to see it: the rows shown are real rows inside the range, just not the first or last ones in it.",
+    "it_was_a_performance_bug_too": "Not mentioned, and it is the largest number here. The page cap is what is LEFT of the page, so a block that builds rows the caller then drops leaves the allowance untouched and every later block builds a full page of its own -- which forces `GroupColumns::decode` for every template group it touches. Getting the page right makes windowed aggregates 1.30x to 1.70x faster and cuts their peak memory by 43%.",
+    "let_the_decoder_use_the_timestamps_is_right_but_incomplete": "The framing survives contact with the code: time is still not a predicate, and the fix does let the decoder read `times`. What the framing does not say is that it cannot be done as the rows arrive. The rows a window holds are not a prefix of the matching rows, so the choice has to be made after every row has been judged -- which means reusing the two-walk shape `materialise_last` already had rather than adding a test to the row loop. That is why the window is read in exactly one function and never per row.",
+    "counts_are_unchanged_everywhere_could_not_be_met_literally": "One count changed, and it changed towards the truth. See `a_second_bug_found_on_the_way`."
+  },
+  "corpora": [
+    {
+      "name": "spark",
+      "path": "bench/data/lh2_Spark/Spark/Spark_full.log, first 3,000,000 lines",
+      "events": 3000000,
+      "blocks": 12,
+      "templates": 327,
+      "span": "2023-11-14T22:13:20.001Z to 23:03:20.000Z; ingest-file stamps +1 ms per record, so the store is strictly monotonic and each block covers 262.144 s",
+      "why": "The corpus the two published query gates were taken on, so the timings are comparable."
+    },
+    {
+      "name": "repeats",
+      "events": 10000,
+      "blocks": 40,
+      "block_events": 250,
+      "why": "Runs of five identical lines, so four of every five stored rows are REPEATs. A repeat carries its own timestamp and its body lives in the row before it, so this is the corpus where a window is free to start in the middle of a run."
+    },
+    {
+      "name": "varied",
+      "events": 4000,
+      "blocks": 16,
+      "block_events": 250,
+      "why": "Four thousand unique lines: no REPEAT rows anywhere. Included to answer whether the bug is about repeats. It is not."
+    }
+  ],
+  "harness": {
+    "method": "Two release binaries over one store, alternating run by run, medians of 9 to 15 pairs. Both the median of each side and the median of the per-pair differences are reported: the machine drifts under three other agents, and the two statistics disagreeing is the signal that a difference is under the noise floor.",
+    "base": "commit 49ca35d, clean, in its own worktree.",
+    "new": "49ca35d plus this change and nothing else, in a second worktree.",
+    "why_not_scripts_ab_build_sh": "It takes the changed side from the working tree, and three other agents were editing that tree throughout -- including, once, files that appeared inside a worktree of mine that had been created clean. The worktree script used here re-creates both sides and then FAILS if the new side holds anything but this agent's five files.",
+    "binaries_differ": "shasum -a 256: base 3ea99df6..., new 77d40efd...",
+    "peak_rss": "/usr/bin/time -l, median of three."
+  },
+  "the_bug": {
+    "reproduced": {
+      "corpus": "repeats",
+      "query": "--since 2023-11-14T22:13:20.300Z --until 2023-11-14T22:13:20.400Z --histogram 1s --limit 5",
+      "rows_in_the_window": 101,
+      "histogram_total": 101,
+      "page_rows_shown_before": 0,
+      "page_rows_shown_after": 5,
+      "the_same_window_without_a_histogram_shows": 5,
+      "and_the_five_are_now_the_same_five": true
+    },
+    "why": "An aggregate builds its share of the page and counts the rest, and the cap that decides which rows to build could only see the content predicates. Time is deliberately not one of them: a REPEAT row differs from the row it repeats only in its timestamps, so a content verdict is inherited down a run and a time verdict never can be. So the cap kept the block's first (or last) matching rows by content alone, `keep_built_row` dropped every one of them for being outside the window, and nothing refilled the page from the rows that were inside it."
+  },
+  "the_fix": {
+    "shape": "`RowFilter` gains a `window`, and it is not a predicate. It is read in exactly one place -- the function that names the page after every row has been judged -- and it never decides whether a row matched.",
+    "what_row_filter_now_means": "Unchanged as a set of predicates: `contains`, `min_severity` and `trace_id` still decide, alone, whether a row matched, which is what makes a REPEAT able to inherit its predecessor's verdict. The new field answers a different question -- of the rows that matched, which ones is the caller going to keep? -- and only `materialise_limit` reads the answer. `DecodedBlock::counted` still means 'matched and was not built' and still holds rows outside the window; the caller still applies the range to the rows it built and the rows it counted, exactly as before.",
+    "why_it_needs_two_walks": "The rows a window holds are not a prefix of the rows that matched, so the page cannot be chosen as the rows arrive. `Plan::Tail` -- the two-walk shape a descending page already used -- became `Plan::Chosen`, which names the page as a bitmask after the judging walk. A descending page and a windowed page are now the same code with a different selection, rather than two ways of choosing rows.",
+    "why_the_fast_path_does_not_pay": "A window that holds every timestamp in the block is dropped for that block before the row loop starts. `--since` a date before the store began is the overwhelmingly common case and it cuts nothing, so it costs two comparisons per sorted block and the block takes the single walk it always did. That is what `a_window_around_the_whole_block_changes_nothing` pins, and it is the whole basis of the timings below.",
+    "the_anchors": "A page row that is a REPEAT is rebuilt by cloning the row before it, so a page that starts inside a run needs the head of that run built as an anchor -- built, counted, and dropped before the block is returned. A window can start mid-run, so this is no longer only a descending-page concern; and on a block that arrived out of order, more than one run can need one. `anchor: Option<usize>` became a mask and `events.remove(0)` became one removal per anchor, taken from the back."
+  },
+  "a_second_bug_found_on_the_way": {
+    "what": "A REPEAT that was counted rather than built took its template, resource and severity from the last DESCRIPTION recorded. That is only the row before it when the built rows are a prefix of the block. When the row before it had been BUILT and no description existed yet, the fallback recorded no template at all, and `--group-by template` reported those rows as '(not templated)'.",
+    "measured_on_the_base_binary": {
+      "corpus": "repeats",
+      "query": "--since 2000-01-01T00:00:00Z --group-by template --limit 1",
+      "base": "7000 INFO / 2000 WARN / 996 ERROR / 4 (not templated)",
+      "ground_truth_same_query_with_limit_1000000": "7000 INFO / 2000 WARN / 1000 ERROR",
+      "new": "7000 INFO / 2000 WARN / 1000 ERROR"
+    },
+    "why_it_had_to_be_fixed_here": "A page chosen from inside a window interleaves built rows with counted ones all the way through the block, which turned a rare pre-existing error into a common one: the same query over a window inside a block moved a row between two real template groups, 71/20/10 becoming 72/20/9.",
+    "the_fix": "The walk carries what a REPEAT inherits -- the resource, template and severity of the row it repeats -- and sets it on every matching live row, built or counted. Nothing reads back off a list any more.",
+    "this_is_the_only_count_that_changed_anywhere": "Two shapes out of 1,200, both `--group-by template` with a cap landing inside a run, and both now agree with the answer the same query gives with every row built."
+  },
+  "correctness": {
+    "method_1_two_binaries_diffed": "Both binaries run over one store with --json; the rows and every field of the `_summary` object -- matched, emitted, scanned, blocks decoded, every bucket count and every group count -- compared exactly. Only `elapsed_ms` and `first_result_ms` were stripped. 144 shapes per run: 4 filters x 6 aggregates (including none) x 2 orders x 3 page sizes.",
+    "method_2_against_the_row_query": "A row query caps nothing: it builds every row, applies the window to each and stops when the page is full. That page is the answer. 150 aggregate shapes per run -- 3 filters x 5 aggregates x 2 orders x 5 page sizes -- each compared with the page the same filter, window, order and limit gives with no aggregate, and each total compared with the row count the same filter and window return uncapped.",
+    "two_binaries_diffed": [
+      {
+        "corpus": "spark",
+        "window": "unbounded",
+        "shapes": 144,
+        "summaries_differ": 0,
+        "pages_differ": 0
+      },
+      {
+        "corpus": "repeats",
+        "window": "unbounded",
+        "shapes": 144,
+        "summaries_differ": 2,
+        "pages_differ": 0,
+        "note": "both are the `groups` correction described in `a_second_bug_found_on_the_way`"
+      },
+      {
+        "corpus": "varied",
+        "window": "unbounded",
+        "shapes": 144,
+        "summaries_differ": 0,
+        "pages_differ": 0
+      },
+      {
+        "corpus": "spark",
+        "window": "100 ms inside one block",
+        "shapes": 144,
+        "summaries_differ": 60,
+        "pages_differ": 60,
+        "only_field_that_moved": "emitted",
+        "empty_pages_on_base": 60
+      },
+      {
+        "corpus": "repeats",
+        "window": "100 ms inside one block",
+        "shapes": 144,
+        "summaries_differ": 50,
+        "pages_differ": 50,
+        "only_field_that_moved": "emitted",
+        "empty_pages_on_base": 45
+      },
+      {
+        "corpus": "varied",
+        "window": "100 ms inside one block",
+        "shapes": 144,
+        "summaries_differ": 80,
+        "pages_differ": 80,
+        "only_field_that_moved": "emitted",
+        "empty_pages_on_base": 70
+      }
+    ],
+    "against_the_row_query": [
+      {
+        "corpus": "repeats",
+        "window": "unbounded",
+        "shapes": 150,
+        "base_wrong_pages": 0,
+        "new_wrong_pages": 0
+      },
+      {
+        "corpus": "repeats",
+        "window": "100 ms inside one block",
+        "shapes": 150,
+        "base_wrong_pages": 100,
+        "new_wrong_pages": 0
+      },
+      {
+        "corpus": "repeats",
+        "window": "9.6 s, both ends inside a block",
+        "shapes": 150,
+        "base_wrong_pages": 110,
+        "new_wrong_pages": 0
+      },
+      {
+        "corpus": "varied",
+        "window": "unbounded",
+        "shapes": 150,
+        "base_wrong_pages": 0,
+        "new_wrong_pages": 0
+      },
+      {
+        "corpus": "varied",
+        "window": "100 ms inside one block",
+        "shapes": 150,
+        "base_wrong_pages": 110,
+        "new_wrong_pages": 0
+      },
+      {
+        "corpus": "varied",
+        "window": "3.2 s, both ends inside a block",
+        "shapes": 150,
+        "base_wrong_pages": 120,
+        "new_wrong_pages": 0
+      },
+      {
+        "corpus": "spark",
+        "window": "100 ms inside one block",
+        "shapes": 150,
+        "base_wrong_pages": 100,
+        "new_wrong_pages": 0
+      },
+      {
+        "corpus": "spark",
+        "window": "16 minutes, cutting the first and last of four blocks",
+        "shapes": 150,
+        "base_wrong_pages": 120,
+        "new_wrong_pages": 0
+      }
+    ],
+    "wrong_counts": "0 on both binaries, in all eight runs. The counts were never the problem, which is what made the bug quiet.",
+    "the_corpus_with_no_repeats_is_the_worst_affected": "110 and 120 wrong pages of 150 on `varied`, against 100 and 110 on `repeats`. A block of unique lines holds more matching rows per block for the cap to choose wrongly among.",
+    "method_3_the_escape_hatch_against_itself": "LOGPRESS_QUERY_PUSHDOWN=0 builds every row and judges it in the query layer, which is the reference path `the_pushdown_never_changes_an_answer` pins. Because it caps nothing, it never had this bug -- so over a window inside a block the escape hatch and the fast path returned different answers, which is worse than either being wrong on its own. 162 shapes over three windows on two corpora, run twice on each binary.",
+    "pushdown_on_against_off": {
+      "shapes": 162,
+      "base_disagreed_on": 132,
+      "new_disagreed_on": 0,
+      "why_the_contract_test_did_not_catch_it": "`the_pushdown_never_changes_an_answer` runs with `--since 2000-01-01` and no `--until`, so the window holds every block and the cap and the reference path agree. The bug needs a window that cuts. The new test added here uses one."
+    }
+  },
+  "measured": {
+    "note": "spark, 3,000,000 events. Milliseconds, median of alternating pairs. `paired_delta_ms` is the median of the per-pair difference, new minus base.",
+    "all_events_histogram_1m": {
+      "query": "--since 2000-01-01T00:00:00Z --histogram 1m --limit 10",
+      "pairs": 15,
+      "elapsed_ms": {
+        "base": 32.85,
+        "new": 33.07,
+        "ratio": 1.007
+      },
+      "paired_delta_ms": {
+        "median": -0.04,
+        "min": -2.47,
+        "max": 4.25,
+        "new_slower_in": "6/15 pairs"
+      },
+      "first_result_ms": {
+        "base": 12.24,
+        "new": 12.28
+      },
+      "events_matched": {
+        "base": 3000000,
+        "new": 3000000
+      },
+      "gate": "MET. bench/results/query-correctness.json set 31.2 ms; the base measures 32.85 ms here, on a machine shared with three other agents. Base against new in the same minutes is flat, and the shape does not reach the new code at all: the window holds every block, so it is dropped."
+    },
+    "errors_desc_histogram_1m": {
+      "query": "--since 2000-01-01T00:00:00Z --min-severity 17 --histogram 1m --order desc --limit 20",
+      "pairs": 15,
+      "elapsed_ms": {
+        "base": 43.25,
+        "new": 42.2,
+        "ratio": 0.976
+      },
+      "paired_delta_ms": {
+        "median": 0.68,
+        "min": -5.49,
+        "max": 3.35,
+        "new_slower_in": "9/15 pairs"
+      },
+      "events_matched": {
+        "base": 1694,
+        "new": 1694
+      },
+      "gate": "MET, and read the two statistics together rather than picking one. The medians favour new by 2.4% and the paired median favours base by 0.68 ms; a difference whose sign depends on which way it is measured is under the noise floor, which the spread confirms -- base ranged 38.3 to 48.0 ms on one query. Earlier runs of 7 and 11 pairs put new 2.7% to 4.4% slower, so if there is a real cost it is at most about 1 ms of 42. It would be the bitmask lookup replacing an integer compare in `Plan::role`, on 1,694 rows."
+    },
+    "all_events_desc_histogram_1m": {
+      "query": "--since 2000-01-01T00:00:00Z --histogram 1m --order desc --limit 20",
+      "pairs": 15,
+      "elapsed_ms": {
+        "base": 38.01,
+        "new": 37.94,
+        "ratio": 0.998
+      },
+      "paired_delta_ms": {
+        "median": 0.48
+      }
+    },
+    "errors_histogram_5m": {
+      "query": "--since 2000-01-01T00:00:00Z --min-severity 17 --histogram 5m --limit 1000000",
+      "pairs": 9,
+      "elapsed_ms": {
+        "base": 52.15,
+        "new": 51.9,
+        "ratio": 0.995
+      },
+      "note": "The page is larger than the match count, so nothing is capped and no page is chosen."
+    },
+    "substring_histogram_1m": {
+      "query": "--since 2000-01-01T00:00:00Z --contains 'Finished task' --histogram 1m --limit 10",
+      "pairs": 9,
+      "elapsed_ms": {
+        "base": 415.81,
+        "new": 420.77,
+        "ratio": 1.012
+      },
+      "paired_delta_ms": {
+        "median": 2.25,
+        "min": -15.89,
+        "max": 13.5
+      },
+      "events_matched": {
+        "base": 391637,
+        "new": 391637
+      },
+      "note": "The control. Its cost is the substring predicate decoding the variable columns it tests, which nothing here touches; the spread is +-14 ms and the difference is inside it."
+    },
+    "window_in_one_block_histogram_1s": {
+      "query": "--since 2023-11-14T22:19:00.000Z --until 2023-11-14T22:19:00.100Z --histogram 1s --limit 5",
+      "pairs": 11,
+      "elapsed_ms": {
+        "base": 22.16,
+        "new": 21.69,
+        "ratio": 0.979
+      },
+      "events_matched": {
+        "base": 101,
+        "new": 101
+      },
+      "rows_shown": {
+        "base": 0,
+        "new": 5
+      },
+      "note": "One block takes the second walk and no other block is capped differently, so the double walk is paid on one block of twelve and is not visible. The base returned nothing for this query."
+    },
+    "window_in_one_block_desc_histogram_1s": {
+      "query": "--since 2023-11-14T22:19:00.000Z --until 2023-11-14T22:19:00.100Z --histogram 1s --order desc --limit 5",
+      "pairs": 11,
+      "elapsed_ms": {
+        "base": 22.47,
+        "new": 21.86,
+        "ratio": 0.973
+      },
+      "rows_shown": {
+        "base": 0,
+        "new": 5
+      }
+    },
+    "window_over_four_blocks_histogram_1m": {
+      "query": "--since 2023-11-14T22:19:00.000Z --until 2023-11-14T22:35:00.000Z --histogram 1m --limit 10",
+      "pairs": 11,
+      "elapsed_ms": {
+        "base": 54.85,
+        "new": 32.3,
+        "gain": 1.7
+      },
+      "first_result_ms": {
+        "base": 54.8,
+        "new": 21.88
+      },
+      "paired_delta_ms": {
+        "median": -22.57,
+        "min": -25.38,
+        "max": -18.47,
+        "new_slower_in": "0/11 pairs"
+      },
+      "peak_rss_mb": {
+        "base": 135,
+        "new": 77
+      },
+      "events_matched": {
+        "base": 960001,
+        "new": 960001
+      },
+      "why_it_is_faster": "The first block the scan reads is cut by the window. On the base binary it builds ten rows from before the window, the query layer drops all ten, the page allowance stays at ten, and the next batch of blocks all build ten rows of their own -- which forces `GroupColumns::decode` on every template group they touch, the 4.4x cost named in bench/results/query-bitmask.json. With the page right, the first block fills it and the rest are capped at zero. Time to first result falls by 33 ms for the same reason: the base could not show a row until a block that was entirely inside the window had been decoded."
+    },
+    "window_over_four_blocks_desc_histogram_1m": {
+      "query": "--since 2023-11-14T22:19:00.000Z --until 2023-11-14T22:35:00.000Z --histogram 1m --order desc --limit 10",
+      "pairs": 9,
+      "elapsed_ms": {
+        "base": 54.48,
+        "new": 42.01,
+        "gain": 1.3
+      },
+      "first_result_ms": {
+        "base": 54.43,
+        "new": 31.38
+      },
+      "paired_delta_ms": {
+        "median": -12.7,
+        "new_slower_in": "0/9 pairs"
+      },
+      "note": "Less than the ascending gain, and it should be: a descending page reads blocks newest first, so the block that fills the page is walked twice."
+    },
+    "window_over_four_blocks_group_by_template": {
+      "query": "--since 2023-11-14T22:19:00.000Z --until 2023-11-14T22:35:00.000Z --group-by template --limit 10",
+      "pairs": 9,
+      "elapsed_ms": {
+        "base": 61.49,
+        "new": 39.98,
+        "gain": 1.54
+      },
+      "first_result_ms": {
+        "base": 61.44,
+        "new": 25.43
+      },
+      "paired_delta_ms": {
+        "median": -21.78,
+        "new_slower_in": "0/9 pairs"
+      }
+    },
+    "repeats_window_in_one_block_histogram_1s": {
+      "corpus": "repeats",
+      "query": "--since 2023-11-14T22:13:20.300Z --until 2023-11-14T22:13:20.400Z --histogram 1s --limit 5",
+      "pairs": 9,
+      "elapsed_ms": {
+        "base": 0.77,
+        "new": 0.8,
+        "ratio": 1.039
+      },
+      "rows_shown": {
+        "base": 0,
+        "new": 5
+      },
+      "note": "40 blocks of 250 rows. The whole query is under a millisecond and the difference is one scheduling quantum."
+    },
+    "repeats_whole_store_histogram_1s": {
+      "corpus": "repeats",
+      "query": "--since 2000-01-01T00:00:00Z --histogram 1s --limit 10",
+      "pairs": 9,
+      "elapsed_ms": {
+        "base": 4.4,
+        "new": 4.43,
+        "ratio": 1.007
+      }
+    }
+  },
+  "peak_rss": {
+    "note": "spark, /usr/bin/time -l, median of three, MB.",
+    "all_events_histogram_1m": {
+      "base": 234,
+      "new": 225
+    },
+    "window_over_four_blocks_histogram_1m": {
+      "base": 135,
+      "new": 77,
+      "why": "The same cause as the time: eleven of twelve blocks stop building rows, so they stop decoding the variable columns those rows read."
+    }
+  },
+  "were_repeats_the_only_hazard": {
+    "answer": "No, and they were not even the bug. Three hazards, and only the first is about repeats.",
+    "the_anchor_generalises": "A page row that is a REPEAT clones the row before it. A window is free to start in the middle of a run, and on a block that arrived out of order more than one run can have its head outside the window and its repeats inside -- OTLP does not promise ordered batches. So `anchor: Option<usize>` became a mask, and the removal became one per anchor taken from the back. `a_backwards_block_with_a_window_still_pages_from_inside_it` dates every run's head a year into the future and every one of its repeats inside the window, so each selected run needs an anchor of its own and a body cloned from the wrong run is visible.",
+    "the_descriptions_stopped_inheriting_correctly": "The one I introduced, and it is the reason the second bug above was found. A counted REPEAT read its identity off the last description recorded, which is only the row before it when the built rows are a prefix of the block. A chosen page interleaves them. This is the hazard the brief could not have named, because it is created by the fix.",
+    "the_fast_path_depends_on_dropping_the_window": "Every query the CLI sends carries a `--since`, so without dropping a window that holds the whole block, every query in the workload would take the double walk. The gate is met because of one line, and `a_window_around_the_whole_block_changes_nothing` is what keeps that line honest."
+  },
+  "tests_added": {
+    "note": "Both test files are pure addition: 350 and 114 lines inserted, none removed.",
+    "crates/codec/tests/block_mask.rs": [
+      "a_window_inside_the_block_fills_the_page_from_inside_it -- the page is the first or last k rows the window holds, at six page sizes from both ends, with built plus counted still accounting for the whole block.",
+      "a_window_starting_mid_run_still_has_a_body -- runs of seven with both ends of the window three rows into a run, bodies and timestamps checked against a full decode.",
+      "a_window_around_the_whole_block_changes_nothing -- the page, the mask and the descriptions must be identical to the same decode with no window, which is what the timings rest on.",
+      "a_backwards_block_with_a_window_still_pages_from_inside_it -- out-of-order block where every run head is outside the window and every repeat is inside, so each run the page touches needs its own anchor.",
+      "a_counted_repeat_is_described_by_the_row_it_repeats -- a cap of zero describes every row and is the reference; every other page must describe the same rows minus the ones it built, at eight page sizes, both ends, with and without a window."
+    ],
+    "crates/agent/tests/query.rs": [
+      "a_window_inside_a_block_returns_the_rows_it_counted -- both corpora, both orders, five page sizes, three aggregates. The page must equal the page a plain row query returns for the same window, and every total must be 101."
+    ],
+    "do_they_bite": "Checked by removing the fix and leaving the tests: three of the four new codec window tests fail, the agent test fails, and every pre-existing test still passes. `a_window_around_the_whole_block_changes_nothing` correctly still passes, because it pins the case the fix does not change.",
+    "contract_tests": "the_pushdown_never_changes_an_answer, a_histogram_counts_everything_it_matched_not_everything_it_built and every_group_by_axis_counts_the_whole_range all pass UNEDITED."
+  },
+  "suite": {
+    "before": 587,
+    "after": 593,
+    "fmt": "clean",
+    "clippy": "clean, warnings as errors",
+    "cleanup_check": "all clear",
+    "the_flake": "Under load, one agent-spawn test out of 593 fails per run, a different one each time, always with `Error: no such table: blocks` from the harness before any query runs -- a store-open race in `crates/agent/tests/common/mod.rs`, not a query. Four of six consecutive runs were 593/593; the failures pass alone, five times out of five. The clean base worktree runs 587/587."
+  },
+  "still_open": {
+    "host_is_the_same_shape_of_bug_on_another_axis": {
+      "what": "`--host` is applied by the query layer to rows the decoder has already chosen, exactly as time was. A page row the host filter prunes is not replaced, so a `--host` aggregate can return a short page.",
+      "why_it_was_not_fixed_here": "It cannot be reproduced on any corpus in this file: `--host` matches only forwarded events, and everything here is ingested locally. Fixing it means pushing the block's resource table into the same choice, which is a different axis and its own decision. Reported, not measured.",
+      "why_it_is_smaller": "The page comes back short rather than empty, because the cap now picks rows the window holds and only some of those are pruned."
+    },
+    "the_second_walk_is_paid_per_cut_block": "A window that cuts a block makes that block walk twice. On every shape measured here that is at most two blocks of twelve and it is invisible next to what the corrected page saves. A store with many small blocks all cut by the window -- one block per second, say, with a window of hours -- would pay it on every block. Not measured, because no corpus here has that shape."
+  }
+}

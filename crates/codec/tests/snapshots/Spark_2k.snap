@@ -1,0 +1,23 @@
+dataset: Spark_2k
+lines: 2000
+templated: 1971
+overflow: 29
+live_templates: 17
+---
+   374  <*> INFO python.PythonRunner: Times: total = <*>, boot = <*>, init = <*>, finish = <*>
+   304  <*> INFO executor.CoarseGrainedExecutorBackend: Got assigned task <*>
+   304  <*> INFO executor.Executor: Running task <*> in stage <*> (TID <*>)
+   299  <*> INFO executor.Executor: Finished task <*> in stage <*> (TID <*>). <*> bytes result sent to driver
+   256  <*> INFO storage.BlockManager: Found block <#> locally
+   145  <*> INFO storage.MemoryStore: Block <#> stored as <#> in memory (estimated size <*> <#> free <*> KB)
+    74  <*> INFO spark.CacheManager: Partition <#> not found, computing it
+    44  <*> INFO rdd.HadoopRDD: Input split: hdfs://<*>:<*>/pjhe/logs/<*>kSOSP.log:<*>+<*>
+    36  <*> INFO broadcast.TorrentBroadcast: Reading broadcast variable <*> took <*> ms
+    36  <*> INFO broadcast.TorrentBroadcast: Started reading broadcast variable <*>
+    29  <*> INFO mapred.SparkHadoopMapRedUtil: <#> Committed
+    29  <*> INFO output.FileOutputCommitter: File Output Committer Algorithm version is <*>
+    29  <*> INFO output.FileOutputCommitter: Saved output of task <*> to <#>
+     4  <*> INFO Configuration.deprecation: <#> is deprecated. Instead, use <#>
+     3  <*> INFO spark.SecurityManager: Changing <#> acls to: yarn,curi
+     1  <*> INFO spark.SecurityManager: SecurityManager: authentication disabled; ui acls disabled; users with view permissions: Set(yarn, curi); users with modify permissions: Set(yarn, curi)
+     1  <*> INFO util.Utils: Successfully started service <*> on port <*>.

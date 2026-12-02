@@ -1,0 +1,23 @@
+[package]
+name = "logpress-otlp"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "OpenTelemetry protocol decoding for logpress: logs, spans and metrics to and from stored events"
+repository = "https://github.com/logpress/logpress"
+keywords = ["opentelemetry", "otlp", "observability", "tracing", "metrics"]
+categories = ["encoding", "parser-implementations"]
+
+[dependencies]
+logpress-codec.workspace = true
+logpress-wire.workspace = true
+logpress-config.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+serde_json.workspace = true
+prost = "0.14"
+opentelemetry-proto = { version = "0.33", default-features = false, features = ["gen-tonic", "logs", "trace", "metrics"] }
+
+[lints]
+workspace = true

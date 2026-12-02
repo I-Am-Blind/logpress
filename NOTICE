@@ -1,0 +1,69 @@
+logpress
+Copyright 2026 The logpress Authors
+
+This product includes software developed by the logpress project
+(https://github.com/logpress/logpress).
+
+Licensed under the GNU Affero General Public License, Version 3 (the
+"License"); you may not use this file except in compliance with the License.
+You may obtain a copy of the License in the LICENSE file at the root of this
+repository, or at:
+
+    https://www.gnu.org/licenses/agpl-3.0.html
+
+This covers the engine: the `logpress-codec` and `logpress-agent` crates and
+the binary built from them. Self-host and modify it freely; offer a modified
+version to others over a network and the modified source has to be published
+too.
+
+The client libraries are deliberately not under it. `sdk/node` and
+`sdk/node/otel` stay Apache-2.0, because a library you link into your own
+application must not put your application's licence in question -- which is the
+same split MongoDB and Elastic use, and the reason their drivers stay
+permissive while their servers do not.
+
+The desktop client under `client/` is AGPL like the engine. It is an
+application rather than a library, so the reason for the SDK carve-out --
+that a library must not put your application's licence in question -- does
+not reach it.
+
+LICENSING.md at the root of this repository has the full breakdown by path,
+and each published crate and npm package ships the licence text that covers
+it.
+
+
+--------------------------------------------------------------------------
+Third-party content
+--------------------------------------------------------------------------
+
+Loghub log corpora (test fixtures)
+----------------------------------
+
+The following files are samples from the Loghub collection of system log
+datasets, vendored unmodified as golden test fixtures:
+
+    crates/codec/tests/data/Apache_2k.log
+    crates/codec/tests/data/HDFS_2k.log
+    crates/codec/tests/data/OpenSSH_2k.log
+    crates/codec/tests/data/Spark_2k.log
+
+Loghub is maintained by the LogPAI team and is distributed under the
+Creative Commons Attribution 4.0 International license (CC BY 4.0):
+
+    https://creativecommons.org/licenses/by/4.0/
+
+Source:
+    Repository: https://github.com/logpai/loghub
+    Zenodo:     https://doi.org/10.5281/zenodo.8275861 (record 8275861)
+
+Please cite:
+    Jieming Zhu, Shilin He, Pinjia He, Jinyang Liu, Michael R. Lyu.
+    "Loghub: A Large Collection of System Log Datasets for AI-driven Log
+    Analytics." IEEE International Symposium on Software Reliability
+    Engineering (ISSRE), 2023.
+
+These corpora are used only as test input. They are not part of the logpress
+binaries and are not covered by the licence above; they remain under CC BY 4.0.
+
+The larger Loghub-2.0 corpora referenced in bench/ and docs/ are NOT vendored
+in this repository. They must be downloaded separately from the sources above.

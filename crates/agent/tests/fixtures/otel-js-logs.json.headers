@@ -1,0 +1,7 @@
+{
+  "content-type": "application/json",
+  "user-agent": "OTel-OTLP-Exporter-JavaScript/0.221.0",
+  "host": "127.0.0.1:52779",
+  "connection": "keep-alive",
+  "transfer-encoding": "chunked"
+}

@@ -1,0 +1,104 @@
+[workspace]
+members = ["crates/codec", "crates/util", "crates/version", "crates/wire",
+           "crates/config", "crates/otlp", "crates/store", "crates/auth",
+           "crates/ingest", "crates/query", "crates/detect",
+           "crates/receivers", "crates/agent"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+# AGPL-3.0: self-host and modify freely, but a modified version offered as a
+# network service must publish its source.
+license = "AGPL-3.0-only"
+# Measured, not declared: `cargo check --workspace --locked --all-targets`
+# needs 1.88, since tonic and tonic-prost declare it. The `msrv` job in
+# .github/workflows/ci.yml builds with this same number; raise both together.
+rust-version = "1.88"
+
+# Lint policy, applied to every target including tests. Lints meant for
+# shipped code only (panic and its kin, unreachable_pub, too_many_lines,
+# cognitive_complexity) are denied per crate root under
+# cfg_attr(not(test), ...), since test code panics through assert! by design.
+#
+# clippy::pedantic is off: most of what it reports is the cast_* family, and
+# the codec narrows integers by design.
+#
+# Complexity thresholds are in .clippy.toml. A function over them carries an
+# #[allow] that says why. `make complexity` lists every function over them.
+
+[workspace.lints.rust]
+# Catches a public type with no Debug before someone tries to log it. Fires
+# only in library crates; a binary has no public types to check.
+#
+# Not always a derive: a type holding buffered records or a secret needs a
+# hand-written impl that prints bookkeeping and finish_non_exhaustive()s the
+# rest, so a derive there would not leak it into a log.
+missing_debug_implementations = "warn"
+
+
+[workspace.dependencies]
+# Both keys, always: `path` for a workspace build, `version` for whatever
+# depends on the published crate. `cargo publish` refuses a path dependency
+# with no version fallback. Must match `workspace.package.version` above.
+logpress-codec = { path = "crates/codec", version = "0.1.0" }
+logpress-util = { path = "crates/util", version = "0.1.0" }
+logpress-version = { path = "crates/version", version = "0.1.0" }
+logpress-wire = { path = "crates/wire", version = "0.1.0" }
+logpress-config = { path = "crates/config", version = "0.1.0" }
+logpress-otlp = { path = "crates/otlp", version = "0.1.0" }
+logpress-store = { path = "crates/store", version = "0.1.0" }
+logpress-auth = { path = "crates/auth", version = "0.1.0" }
+logpress-ingest = { path = "crates/ingest", version = "0.1.0" }
+logpress-query = { path = "crates/query", version = "0.1.0" }
+logpress-detect = { path = "crates/detect", version = "0.1.0" }
+logpress-receivers = { path = "crates/receivers", version = "0.1.0" }
+anyhow = "1"
+# `legacy` compiles decoders for old frame formats logpress never reads, so
+# it is off. `zdict_builder` is required: crates/ingest/src/writer/dicts.rs
+# trains zstd dictionaries with it.
+zstd = { version = "0.13", default-features = false, features = ["arrays", "zdict_builder"] }
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Parser only, not toml_edit's format-preserving model (nothing here rewrites
+# a file in place). Needs error spans: Config::parse_error turns them into a
+# diagnostic pointing at the bad key.
+toml = "1.1"
+# What every crate touching a socket needs. The binary adds its own runtime
+# features (rt-multi-thread, macros, signal) on top; a library that only
+# reads and writes a stream asks for no runtime.
+tokio = { version = "1", features = ["net", "sync", "time", "io-util"] }
+tracing = "0.1"
+# Already pulled in via regex -> aho-corasick, so this only names it in the
+# manifest. Used in crates/codec/src/block/probe.rs for memmem over column
+# bodies, which are not guaranteed UTF-8; Seams::hit uses str::contains
+# instead, for short values.
+memchr = "2"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "unwind"
+
+# Optimised for build speed, not runtime: unlike `release`, no single codegen
+# unit or thin LTO. Use this while working; only quote timings from
+# `--release`, since the two binaries are optimised differently.
+[profile.quick]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true
+debug = 0
+strip = "debuginfo"
+
+# An unoptimised build makes the test suite slow to run, not slow to compile.
+# opt-level 1 buys back most of that at a small compile-time cost.
+[profile.dev]
+opt-level = 1
+incremental = true
+
+# Dependencies change almost never, so optimise them properly once.
+[profile.dev.package."*"]
+opt-level = 2

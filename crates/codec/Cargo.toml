@@ -1,0 +1,27 @@
+[package]
+name = "logpress-codec"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Log template mining + columnar compression codec for logpress"
+repository = "https://github.com/logpress/logpress"
+readme = "README.md"
+keywords = ["logging", "compression", "columnar", "observability", "drain"]
+categories = ["compression", "encoding", "parser-implementations"]
+
+[features]
+# Exposes block-internal primitives for offline measurement harnesses.
+internals = []
+
+[dependencies]
+zstd.workspace = true
+regex.workspace = true
+memchr.workspace = true
+
+[dev-dependencies]
+proptest = "1"
+
+# Inherits the workspace lint policy, so local clippy runs match CI.
+[lints]
+workspace = true

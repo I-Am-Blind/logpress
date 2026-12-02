@@ -1,0 +1,65 @@
+{
+  "question": "On OpenObserve's own benchmark corpus, how many bytes does each store keep for the same records?",
+  "measured_utc": "2026-08-23T16:02:16Z",
+  "corpus": {
+    "generator": "generator/k8s_gen.py from github.com/openobserve/o2-vs-elasticsearch-benchmark",
+    "records": 146645104,
+    "raw_bytes": 107374180244,
+    "bytes_per_record_raw": 732.2,
+    "deviations_from_their_harness": [
+      "_timestamp rewritten to a synthetic 1_700_000_000_000_000_000 ns base + 1 ms/record, because their generator stamps wall-clock at production time and six parallel producers interleave.",
+      "ONE LINE of their generator changed, kept as k8s_gen_seeded.py beside a byte-identical k8s_gen.py: random.seed(42) reads K8S_GEN_SEED. This is a FIX to their harness, not a deviation from it -- seeding at module scope means their README's recommended parallel generators all emit the identical stream. A first run without it produced six exact copies of one 24.4 M-record sequence and was discarded."
+    ],
+    "verification": "Six 50,000-line slices, one per part boundary, hashed with the embedded wall-clock stripped from `log`: all six distinct. The run aborts if they are not."
+  },
+  "hardware": "Azure Standard_E8pds_v5, 8 vCPU / 64 GB / local NVMe, aarch64, chosen to match the ARM Graviton r7gd.2xlarge they used.",
+  "measured_logpress": {
+    "stored_bytes": 3755835392,
+    "ratio_vs_raw": 28.59,
+    "bytes_per_record": 25.612,
+    "templates": 13,
+    "blocks": 560
+  },
+  "measured_openobserve": {
+    "version": "v0.92.2",
+    "stored_bytes": 7191482223,
+    "ratio_vs_raw": 14.93,
+    "bytes_per_record": 49.04,
+    "parquet_bytes": 5698950505,
+    "inverted_index_bytes": 1492531718,
+    "index_share_pct": 20.8,
+    "rows_readable": 146645104,
+    "converged": "stable across three polls after the settle gate"
+  },
+  "measured_delta": {
+    "logpress_smaller_by": 1.91,
+    "logpress_smaller_by_vs_parquet_only": 1.52,
+    "bytes_saved": 3435646831
+  },
+  "published_by_openobserve": {
+    "ratio": 9.5,
+    "source": "results/storage_benchmark_results.md, read 2026-08-23",
+    "note": "Measured here at 14.93x on the same generator -- they understate their own product by more than half. Quoting their 9.5x against logpress would have inflated our lead from 1.91x to about 3x, which is why the store was run rather than cited."
+  },
+  "duplication_re_run": {
+    "why": "The first run's corpus was six identical copies; see the SUPERSEDED note in the previous version of this file.",
+    "logpress": {
+      "duplicated": 3754532864,
+      "corrected": 3755835392,
+      "change_pct": 0.035
+    },
+    "openobserve": {
+      "duplicated": 7261522057,
+      "corrected": 7191482223,
+      "change_pct": -0.96
+    },
+    "ratio": {
+      "duplicated": 1.93,
+      "corrected": 1.91
+    },
+    "my_prediction_was_wrong": "I wrote that duplication 'almost certainly flatters logpress more'. It flattered neither: both moved under 1%, and OpenObserve moved the other way. Their generator draws from fixed pools, so a new seed reshuffles the order of values but not the set of them, and both engines compress against the set. The re-run was still correct -- this could not have been known without measuring."
+  },
+  "caveat": "THIS CORPUS SUITS A COLUMNAR ENGINE, NOT US. logpress is 5.93x smaller on five real Loghub corpora and only 1.91x here, because their generator emits 14 structured fields from tiny fixed pools plus one message. Dictionary-encoded parquet is near optimal on that and template mining only helps the text field -- which is also why their inverted index is 20.8% of storage here against 59% on Loghub. The rule of thumb: our advantage grows with how much of a record is real text. Their own disclaimer claims this corpus is LESS compressible than production; on this evidence the opposite is true.",
+  "not_measured": "Ingest throughput is not compared. OpenObserve is fed over HTTP from a second VM using all 8 cores; logpress reads a local file on ONE core (measured 1.00). Its 10,172 rec/s against OpenObserve's 332,643 rec/s is one core against eight, and the first ~10 minutes were contended by a stray process. Storage is unaffected by either.",
+  "CORRECTION": "`not_measured` says logpress ingest runs on ONE core (measured 1.00). That was true of the binary measured on 2026-08-23 and is false now. `std::thread::scope` reached the ingest path at crates/agent/src/ingest/mined.rs:115 (map_in_order, via prepare_batch and ingest.rs:1406 / ingest.rs:3721), and the Linux campaign at 9e865d7 measures 1.82-2.92 cores across five corpora on both ISAs -- bench/out/campaign-aarch64/ingest.json and bench/out/campaign-x86_64/ingest.json. Thunderbird went 51,716 to 243,465 rec/s with every block payload digest unchanged (bench/results/ingest-parallel-prepare.json). The 10,172 rec/s figure and the 'one core against eight' caveat are left as written because they are the honest record of that run; do not re-quote either as current, and do not quote 'logpress ingest is single-threaded' from anywhere. What is still true is that MINING is sequential and stays sequential -- see bench/results/ingest-phases.json, why_mining_cannot_be_split. The storage figures this file exists for are unaffected either way."
+}

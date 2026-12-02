@@ -1,0 +1,102 @@
+{
+  "question": "How large is the shipped binary, and what is it made of?",
+  "answer": "6,335,632 bytes release, 5,594,520 stripped. Down 566,976 bytes (8.2%) from the 6,902,608-byte baseline, entirely by removing code that could not be reached rather than by giving anything up.",
+  "date": "2026-08-19",
+  "machine": "darwin 25.5.0, arm64",
+  "build": "cargo build --release, opt-level 3, lto thin, codegen-units 1, panic unwind",
+  "baseline_bytes": 6902608,
+  "current_bytes": 6335632,
+  "current_stripped_bytes": 5594520,
+  "superseded_note": "current_bytes is the figure as of this measurement. tikv-jemallocator landed afterwards and added 359,744 bytes, taking the release binary to 6,695,376 -- bought for 3.5x less peak RSS at -1.3% throughput (memory.json). The reductions and rejections below are unaffected; only current_bytes is stale. bench/results/otlp-binary-cost.json measures from the post-jemalloc baseline. SUPERSEDED AGAIN, 2026-08-25: `linux_campaign` below carries the shipped size on both Linux hosts at commit 9e865d7 -- 12,649,072 bytes on aarch64 and 13,389,712 on x86_64, roughly 1.9x and 2.0x the post-jemalloc darwin figure. Those are the numbers to quote for a binary anyone deploys. `answer`, `current_bytes`, `current_stripped_bytes` and `machine` are left exactly as written, because they are the record of what the reductions below were measured against and deleting them would leave those reductions unattached to anything.",
+  "linux_campaign": {
+    "what_this_answers": "How large is the binary that actually ships, on each of the two ISAs the campaign runs? The rows above answer the same question on darwin/arm64 on 2026-08-19 and are kept; these are the deployable figures.",
+    "date": "2026-08-25",
+    "commit": "9e865d7",
+    "git_dirty": false,
+    "toolchain": "rustc 1.98.0 (88d9e12ae 2026-08-18), cargo 1.98.0 (797e8a9bc 2026-08-05)",
+    "build": "cargo build --release, opt-level 3, lto thin, codegen-units 1, panic unwind -- byte for byte the same profile as the darwin row above, so the profile is not what moved.",
+    "written_by": "bench/binary-size/measure.py under bench/campaign/run.sh. Raw output: bench/out/campaign-aarch64/binary-size.json and bench/out/campaign-x86_64/binary-size.json. Promoted here 2026-08-26.",
+    "method": "No build is performed by the harness. Sizes are os.path.getsize over whatever is in target/, with each binary's sha256 and link mtime recorded so a figure can be tied to the artifact that produced it. stripped_bytes comes from bare `strip` over a COPY in scratch; the original is never modified, because other harnesses digest it to prove an A/B pair differs. The machine string is bench/common/hostinfo.py rather than a typed literal -- this file's `machine` field was a literal, and it is the field that goes stale first when the campaign moves host.",
+    "hosts": {
+      "aarch64": {
+        "machine": "linux 6.17.0-1022-azure, aarch64, 8 cores",
+        "cpu": "Neoverse-N1",
+        "path": "target/release/logpress",
+        "bytes": 12649072,
+        "stripped_bytes": 10059552,
+        "symbol_bytes": 2589520,
+        "sha256": "df12f1f6c8576bd392aa9f88809eb3f6b2f2f973ccb656ef9383a72ec87b805c",
+        "drift_vs_recorded_darwin_bytes": 6313440
+      },
+      "x86_64": {
+        "machine": "linux 6.17.0-1022-azure, x86_64, 8 cores",
+        "cpu": "Intel(R) Xeon(R) 6973P-C",
+        "path": "target/release/logpress",
+        "bytes": 13389712,
+        "stripped_bytes": 11424008,
+        "symbol_bytes": 1965704,
+        "sha256": "cefec5a6e955fd8f7e2d5ca70c7c44034fd1a7ba03f2c233ea7663e1d47b82ef",
+        "drift_vs_recorded_darwin_bytes": 7054080
+      }
+    },
+    "reading": {
+      "the_two_isas": "740,640 bytes separate them unstripped, 5.9%. Stripped the gap widens to 1,364,456 bytes, 13.6%, with x86_64 the larger -- so the extra is code, not symbols. aarch64 in fact carries MORE symbol table (2,589,520 B against 1,965,704 B) and is still the smaller binary. That is instruction encoding, not a decision anyone made, and there is nothing to act on in it.",
+      "against_the_darwin_row": "6,313,440 and 7,054,080 bytes above the 6,335,632 recorded on 2026-08-19. This measurement DOES NOT say Linux costs six megabytes. The darwin row records no commit, so the two ends of that subtraction differ in operating system, libc, linker, object format, ISA, toolchain version and six days of feature work all at once. What is safe to say is that a deployed logpress is 12.6-13.4 MB today. Attributing that to any one of those causes would need an A/B this campaign did not run."
+    },
+    "what_this_does_not_tell_you": [
+      "Where the bytes went. cargo-bloat is not installed on either host, so `crate_breakdown` came back `available: false` in both raw files, with the probe stderr recorded. The per-crate attribution that would make this actionable does not exist yet: `cargo install cargo-bloat`, then re-run bench/binary-size/measure.py.",
+      "Whether the reductions listed below still hold. They were measured on darwin at a different commit. The SQLite flags live in .cargo/config.toml and the zstd and toml changes live in Cargo.toml, so all three should still apply -- but 'should' is not 'measured', and no Linux A/B was run to confirm any of them.",
+      "Anything about a stripped shipping binary being the right choice. `stripped_bytes` is recorded because it bounds what stripping would buy (2.59 MB on aarch64, 1.97 MB on x86_64); nothing in the release process strips today."
+    ]
+  },
+  "reductions_taken": [
+    {
+      "what": "SQLite modules the agent cannot reach: FTS3, FTS3_PARENTHESIS, FTS5, RTREE, STAT4, DBSTAT_VTAB, LOAD_EXTENSION, SOUNDEX",
+      "bytes": 533424,
+      "how": "LIBSQLITE3_FLAGS in .cargo/config.toml, appended after libsqlite3-sys's own defines so -U wins",
+      "safe_because": "the whole SQL surface is ~15 plain statements plus three pragmas over eight tables; no MATCH, no virtual table, no json_* call, no extension loading anywhere in the workspace"
+    },
+    {
+      "what": "zstd's `legacy` default feature, which compiles the ZSTDv01..v07 decoders for 2015-2016 frame formats",
+      "bytes": 155280,
+      "safe_because": "logpress only ever reads frames it wrote itself"
+    },
+    {
+      "what": "toml 0.8 -> 0.9, which splits the parser from toml_edit's format-preserving document model",
+      "bytes": 104032,
+      "how": "one line in Cargo.toml; no source change was needed",
+      "also_removed": ["toml_edit", "indexmap"]
+    }
+  ],
+  "rejected": [
+    {
+      "what": "SQLITE_ENABLE_JSON1",
+      "bytes": 0,
+      "why": "the macro has been a no-op since SQLite 3.38, when the JSON functions became core. Undefining it measured at exactly zero. Removing JSON would take SQLITE_OMIT_JSON, which is a capability cut rather than dead-code removal."
+    },
+    {
+      "what": "basic-toml instead of toml",
+      "bytes": -100000,
+      "why": "it does not carry the error spans Config::parse_error turns into a pointed diagnostic. For an agent that fails to start because of one bad key, that diagnostic is worth more than 100 KB."
+    },
+    {
+      "what": "panic = \"abort\"",
+      "bytes": -380000,
+      "why": "with unwind, a panic in a connection task kills that task; with abort it kills the agent and everything buffered. Wrong trade for a telemetry agent whose value is not losing data."
+    },
+    {
+      "what": "hand-written matcher instead of regex",
+      "bytes": -250000,
+      "why": "mask.rs depends on leftmost-first alternation across 15 preference-ordered patterns and on word-boundary semantics that have already caused one documented failure (5,345 templates for 208k OpenStack lines). A hand-written matcher fails silently by degrading the compression ratio. env-filter keeps regex-automata linked regardless, so the real recovery is ~250 KB, not the 555 KB regex appears to cost."
+    },
+    {
+      "what": "mimalloc",
+      "bytes": -140000,
+      "why": "added 140 KB and made peak memory worse. See memory.json."
+    }
+  ],
+  "not_yet_taken": [
+    "Feature-gating `advise`, an offline tuning tool by its own module doc, estimated at 90-110 KB.",
+    "clap default-features = false, 30-60 KB, but it loses coloured help and did-you-mean suggestions. A UX regression, so it is a decision rather than a free win."
+  ]
+}

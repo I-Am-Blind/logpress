@@ -1,0 +1,52 @@
+[package]
+name = "logpress-ingest"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "The logpress write path: records in, a write-ahead log, group commit, and sealed blocks on disk"
+repository = "https://github.com/logpress/logpress"
+keywords = ["ingest", "write-ahead-log", "durability", "log-storage", "observability"]
+categories = ["database-implementations", "asynchronous"]
+
+# Only crates below this one. Nothing that reads blocks back belongs here: this
+# crate ends at the point a block is durable, and what happens to it afterwards
+# is somebody else's question.
+[dependencies]
+logpress-auth.workspace = true
+logpress-codec.workspace = true
+logpress-config.workspace = true
+logpress-otlp.workspace = true
+logpress-store.workspace = true
+logpress-util.workspace = true
+logpress-wire.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+zstd.workspace = true
+# Channels and a semaphore permit, and no runtime: the writer is a plain
+# thread, and `tokio::sync` is what the async side hands it work through.
+tokio.workspace = true
+
+# Three test helpers (a small export, and the two lines that make
+# `Store::write_block` refuse) are behind a feature, not `#[cfg(test)]`,
+# because `#[cfg(test)]` compiles an item only while its own crate is under
+# test, and this crate is an ordinary dependency when another crate's tests
+# run. The gate is `any(test, feature = "testkit")`, so
+# `cargo test -p logpress-ingest` needs no feature and a consumer turns it on
+# from its `[dev-dependencies]`, which, by the resolver v2 rule, keeps it out
+# of a normal build entirely.
+[features]
+testkit = []
+
+# Declared here, not inherited from whatever else is in the build, so
+# `cargo test -p logpress-ingest` passes on its own.
+[dev-dependencies]
+tempfile = "3"
+# The writer's tests open a sealed day file and count its blocks with SQL,
+# because "the block reached the store" is a question about the file and not
+# about the writer's own bookkeeping. `bundled` to match the store's, so the
+# test reads the same SQLite the store wrote.
+rusqlite = { version = "0.40", features = ["bundled"] }
+
+[lints]
+workspace = true

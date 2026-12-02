@@ -1,0 +1,58 @@
+{
+  "note": "How many bytes the wire protocol puts on the socket, measured by a counting server that accepts the connection and discards. 1,000,000 events from crates/agent/examples/loadgen.rs, default (uncorrelated) workload, measured 2026-08-19. This exists to answer a deployment question with a number: does a local agent earn its keep, or should the SDK talk to a central collector?",
+  "per_event_bytes": {
+    "rendered_log_text": 116.14,
+    "logpress_wire_protocol": 50.86,
+    "stored_after_block_encoding": 5.45
+  },
+  "totals_for_1m_events": {
+    "rendered": 116138585,
+    "wire": 50864030
+  },
+  "finding": "The wire format is only 2.28x smaller than rendered text. Nearly all of the compression -- 9.3x -- happens in the block encoder at seal time, because it needs many events transposed into columns before anything can be encoded as a type rather than as text. A single event on the wire cannot be compressed that way, so no protocol change would close this.",
+  "consequence_for_topology": {
+    "sdk_direct_to_central": "Ships 50.9 bytes/event across the network. Simple to operate, no daemonset, and the central store gets the biggest blocks and one shared dictionary, which is the best case for compression. Costs network.",
+    "local_agent_then_forward": "Ships 50.9 bytes/event over a Unix socket, which is free, then forwards sealed blocks at 5.4 bytes/event. That is 9.3x less cross-network traffic, which is the actual argument for a local agent -- not compression quality, which centralising would improve.",
+    "when_each_wins": "Same cluster with cheap network: SDK direct is simpler and compresses at least as well. Egress-billed, cross-AZ, or shipping to a cloud: the local agent pays for itself 9.3x over. Neither is universally right, which is why it belongs in config."
+  },
+  "caveat": "Stream-compressing the TCP connection would recover some of the 9.3x -- the wire is varint binary and zstd would find cross-event redundancy in its window -- but it cannot reach the block encoder's ratio, which comes from transposing values into typed columns across the whole block. Not measured; do not quote a figure for it without measuring.",
+  "durability_note": "Separate from bytes: a local agent also provides the WAL and fsync-ACK, amortises one fsync across every process on the host, and holds un-acked data across an application restart. An SDK writing its own WAL would be one file per process, with the fsync on the runtime's own event loop.",
+  "CORRECTION": "The 9.3x figure below compares the wire UNCOMPRESSED against stored blocks. Nobody would deploy an uncompressed network connection, so that comparison overstates the case for a local agent. Measured with stream compression, the honest figure is about 2.2x.",
+  "stream_compression_measured": {
+    "note": "A real captured frame stream, 1,000,000 events, compressed offline at several levels. Throughput measured on the same file, single-threaded.",
+    "raw_wire_bytes": 50864030,
+    "levels": {
+      "1": {
+        "bytes": 22018414,
+        "bytes_per_event": 22.02,
+        "vs_stored_blocks": 4.04,
+        "compress_mb_per_sec": 1272,
+        "sustainable_events_per_sec": 25001981
+      },
+      "3": {
+        "bytes": 14685420,
+        "bytes_per_event": 14.69,
+        "vs_stored_blocks": 2.69,
+        "compress_mb_per_sec": 1272,
+        "sustainable_events_per_sec": 25001981
+      },
+      "7": {
+        "bytes": 12079680,
+        "bytes_per_event": 12.08,
+        "vs_stored_blocks": 2.22,
+        "compress_mb_per_sec": 391,
+        "sustainable_events_per_sec": 7692917
+      },
+      "19": {
+        "bytes": 7852499,
+        "bytes_per_event": 7.85,
+        "vs_stored_blocks": 1.44,
+        "compress_mb_per_sec": 5,
+        "sustainable_events_per_sec": 91082
+      }
+    },
+    "verdict": "zstd -19 reaches 7.85 bytes/event, within 1.44x of stored blocks, but sustains only ~91,000 events/sec -- an order of magnitude below the ~1M/sec this ingests, so it is not deployable. zstd -7 is the realistic choice: 12.08 bytes/event at ~7.7M events/sec. Against 5.45 for forwarded blocks that is 2.2x, not 9.3x.",
+    "consequence": "The local agent's bandwidth argument is real but much smaller than first stated. 2.2x still matters on egress-billed or cross-region traffic and is worth having, but it does not by itself justify requiring a sidecar. The agent's stronger and unaffected arguments are durability -- WAL, fsync ACK, one group commit amortised across every process on the host, and holding un-acked data across an application restart."
+  },
+  "headline": "Wire is 50.9 bytes/event raw and 12.1 with zstd -7; stored blocks are 5.4. Forwarding blocks rather than events saves about 2.2x on the network once the connection is compressed, not the 9.3x an uncompressed comparison suggests."
+}

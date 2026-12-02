@@ -1,0 +1,188 @@
+{
+  "note": "Five Loghub-2.0 corpora, real production logs, the same records to both stores. Measured on one Azure Standard_E8pds_v5 (8 vCPU, 64 GB, local NVMe, aarch64) so neither store gets a different machine.",
+  "source": "https://zenodo.org/records/8275861",
+  "measured_utc": "2026-10-23T00:05:58Z",
+  "openobserve_version": "v0.92.2",
+  "openobserve_image_digest": "sha256:88fb692ac791d3eaff69653a4a4686f1c7eceb9e105491d58d29ac2739560b3b",
+  "basis": "Bytes are every regular file under each store's own data directory. For OpenObserve, per-stream attribution from the directory tree; the shared metastore and the GeoLite2 asset are reported separately rather than charged to a corpus.",
+  "datasets": [
+    {
+      "name": "openstack",
+      "records": 207632,
+      "raw_bytes": 61407564,
+      "openobserve_bytes": 11654817,
+      "openobserve_ratio_vs_raw": 5.27,
+      "openobserve_bytes_per_record": 56.13,
+      "openobserve_rows_readable": 207632,
+      "openobserve_breakdown": {
+        "parquet_bytes": 4665383,
+        "inverted_index_bytes": 6989434,
+        "metadata_bytes": 0,
+        "index_share_pct": 60.0,
+        "bytes_by_ext": {
+          ".ttv": 6989434,
+          ".parquet": 4665383
+        },
+        "bytes_by_dir": {
+          "stream/openstack_logs": 6989434,
+          "stream/openstack": 4665383
+        }
+      },
+      "logpress_bytes": 3059712,
+      "logpress_ratio_vs_raw": 20.07,
+      "logpress_bytes_per_record": 14.74,
+      "logpress_smaller_by": 3.81
+    },
+    {
+      "name": "hadoop",
+      "records": 179993,
+      "raw_bytes": 31887283,
+      "openobserve_bytes": 5791801,
+      "openobserve_ratio_vs_raw": 5.51,
+      "openobserve_bytes_per_record": 32.18,
+      "openobserve_rows_readable": 179993,
+      "openobserve_breakdown": {
+        "parquet_bytes": 2121823,
+        "inverted_index_bytes": 3669978,
+        "metadata_bytes": 0,
+        "index_share_pct": 63.4,
+        "bytes_by_ext": {
+          ".ttv": 3669978,
+          ".parquet": 2121823
+        },
+        "bytes_by_dir": {
+          "stream/hadoop_logs": 3669978,
+          "stream/hadoop": 2121823
+        }
+      },
+      "logpress_bytes": 1097728,
+      "logpress_ratio_vs_raw": 29.05,
+      "logpress_bytes_per_record": 6.1,
+      "logpress_smaller_by": 5.28
+    },
+    {
+      "name": "hdfs",
+      "records": 11167740,
+      "raw_bytes": 1565682217,
+      "openobserve_bytes": 336175116,
+      "openobserve_ratio_vs_raw": 4.66,
+      "openobserve_bytes_per_record": 30.1,
+      "openobserve_rows_readable": 11167740,
+      "openobserve_breakdown": {
+        "parquet_bytes": 161483326,
+        "inverted_index_bytes": 174691790,
+        "metadata_bytes": 0,
+        "index_share_pct": 52.0,
+        "bytes_by_ext": {
+          ".ttv": 174691790,
+          ".parquet": 161483326
+        },
+        "bytes_by_dir": {
+          "stream/hdfs_logs": 174691790,
+          "stream/hdfs": 161483326
+        }
+      },
+      "logpress_bytes": 72798208,
+      "logpress_ratio_vs_raw": 21.51,
+      "logpress_bytes_per_record": 6.52,
+      "logpress_smaller_by": 4.62
+    },
+    {
+      "name": "spark",
+      "records": 16075117,
+      "raw_bytes": 1629352119,
+      "openobserve_bytes": 277136599,
+      "openobserve_ratio_vs_raw": 5.88,
+      "openobserve_bytes_per_record": 17.24,
+      "openobserve_rows_readable": 16075117,
+      "openobserve_breakdown": {
+        "parquet_bytes": 105096934,
+        "inverted_index_bytes": 172039665,
+        "metadata_bytes": 0,
+        "index_share_pct": 62.1,
+        "bytes_by_ext": {
+          ".ttv": 172039665,
+          ".parquet": 105096934
+        },
+        "bytes_by_dir": {
+          "stream/spark_logs": 172039665,
+          "stream/spark": 105096934
+        }
+      },
+      "logpress_bytes": 25468928,
+      "logpress_ratio_vs_raw": 63.97,
+      "logpress_bytes_per_record": 1.58,
+      "logpress_smaller_by": 10.88
+    },
+    {
+      "name": "thunderbird",
+      "records": 16601745,
+      "raw_bytes": 2516177713,
+      "openobserve_bytes": 400124870,
+      "openobserve_ratio_vs_raw": 6.29,
+      "openobserve_bytes_per_record": 24.1,
+      "openobserve_rows_readable": 16601745,
+      "openobserve_breakdown": {
+        "parquet_bytes": 154014892,
+        "inverted_index_bytes": 246109978,
+        "metadata_bytes": 0,
+        "index_share_pct": 61.5,
+        "bytes_by_ext": {
+          ".ttv": 246109978,
+          ".parquet": 154014892
+        },
+        "bytes_by_dir": {
+          "stream/thunderbird_logs": 246109978,
+          "stream/thunderbird": 154014892
+        }
+      },
+      "logpress_bytes": 73232384,
+      "logpress_ratio_vs_raw": 34.36,
+      "logpress_bytes_per_record": 4.41,
+      "logpress_smaller_by": 5.46
+    }
+  ],
+  "aggregate": {
+    "corpora": 5,
+    "records": 44232227,
+    "raw_bytes": 5804506896,
+    "openobserve_bytes": 1030883203,
+    "openobserve_ratio_vs_raw": 5.63,
+    "openobserve_bytes_per_record": 23.31,
+    "logpress_bytes": 175656960,
+    "logpress_ratio_vs_raw": 33.04,
+    "logpress_bytes_per_record": 3.97,
+    "logpress_smaller_by": 5.87,
+    "bytes_saved": 855226243,
+    "openobserve_parquet_bytes": 427382358,
+    "openobserve_inverted_index_bytes": 603500845,
+    "openobserve_index_share_pct": 58.5,
+    "logpress_smaller_by_vs_parquet_only": 2.43
+  },
+  "openobserve_overheads": {
+    "data_dir_bytes": 2169818085,
+    "empty_store_bytes": 64635906,
+    "geolite_mmdb_bytes": 59614754,
+    "shared_bytes": 1138934882,
+    "ambiguous_bytes": 0,
+    "attribution_closes": true,
+    "staged_in_wal_bytes": 1073741824,
+    "settled": true,
+    "settle_seconds": 920
+  },
+  "date": "2026-10-23",
+  "binary": {
+    "path": "/mnt/work/measure/target/release/logpress",
+    "sha256": "10f95a56b18a8ba3284c9b932bcb01107a18c887e5a62c985e30a3359cd7c86e",
+    "version": "logpress 0.1.0 (93bff88b4bcf 2026-10-22)"
+  },
+  "host": {
+    "os": "linux",
+    "release": "7.0.0-1017-azure",
+    "arch": "aarch64",
+    "cpu": "Neoverse-N1",
+    "cores": 8,
+    "memory_bytes": 67279081472,
+    "machine": "linux 7.0.0-1017-azure, aarch64, 8 cores"
+  }
+}

@@ -1,0 +1,108 @@
+# cargo-deny: what may enter the dependency tree of an AGPL binary.
+#
+# Checks two things: an unpatched RUSTSEC advisory, and a transitive licence
+# the shipped binary can't legally absorb (the inbound half; the `Publishable`
+# job in ci.yml checks the outbound half, that each artefact ships the
+# licence it declares). Read LICENSING.md before editing [licenses].
+#
+# Scope: the root workspace only. client/src-tauri/deny.toml is the desktop
+# app's own policy, since it declares a separate workspace; bench/metrics-poc
+# is checked by neither, since it never ships.
+
+# Run by the `deny` job in .github/workflows/ci.yml, which fetches the
+# RUSTSEC database and needs network; not in make ci for that reason.
+
+[graph]
+# Resolves with every feature on, so an optional dependency can't skip the
+# check by being off by default. targets is left unset, checking all of them.
+all-features = true
+
+[advisories]
+# A yanked crate isn't a vulnerability, but it's always a mistake: a fresh
+# checkout may stop resolving it at all.
+yanked = "deny"
+
+# "all" covers the whole tree, not just direct deps, since most of the tree
+# sits below the crates' own few dependencies. ignore = [] because none has
+# needed waiving; an entry needs a one-line reason:
+#
+#   ignore = [
+#     { id = "RUSTSEC-0000-0000", reason = "why this one cannot reach us" },
+#   ]
+unsound = "all"
+unmaintained = "all"
+ignore = []
+
+# db-urls is unset: the default is the official RUSTSEC database.
+
+[licenses]
+# The binary is AGPL-3.0-only (Cargo.toml, LICENSING.md), which can
+# incorporate permissive code but not the reverse, so this list is
+# permissive-only plus the project's own licence. Exactly the set that
+# appears in Cargo.lock today; add one only with a dependency behind it.
+allow = [
+    # The project's own licence, covering the logpress crates themselves.
+    "AGPL-3.0-only",
+
+    "MIT",
+    "Apache-2.0",
+
+    # Not strictly required (plain Apache-2.0 already satisfies rustix et al.'s OR), but matches what they actually offer.
+    "Apache-2.0 WITH LLVM-exception",
+
+    # REQUIRED: matchit is "MIT AND BSD-3-Clause", and AND means both apply.
+    "BSD-3-Clause",
+
+    # REQUIRED: unicode-ident is "(MIT OR Apache-2.0) AND Unicode-3.0"; not in cargo-deny's own default allow-list.
+    "Unicode-3.0",
+
+    # REQUIRED: foldhash is "Zlib" alone, no OR to fall back to.
+    "Zlib",
+
+    # Each is what a crate genuinely offers (zerocopy, adler2, aho-corasick/memchr), satisfiable via MIT or Apache-2.0 anyway.
+    "BSD-2-Clause",
+    "0BSD",
+    "Unlicense",
+]
+
+# Absent, each for a reason:
+#
+# - LGPL-2.1-or-later: present via r-efi (through getrandom), but its OR
+#   with MIT means the project takes it under MIT, not this term.
+# - GPL-2.0-only: not compatible with AGPL-3.0 in the direction that matters.
+# - MPL-2.0, EPL-2.0, CDDL-1.0: none in the tree; client/src-tauri/deny.toml
+#   grants MPL-2.0 for its own tree. Add with reasoning, don't pre-grant.
+# - SSPL, BUSL-1.1, and other source-available licences: not free software,
+#   and an AGPL binary can't ship them.
+
+# cargo-deny's default; a licence match below this confidence is reported, not guessed.
+confidence-threshold = 0.93
+
+# Per-crate overrides of allow. Empty, and should stay empty: an exception needs a reason in writing.
+exceptions = []
+
+[bans]
+# Five crates sit at two versions each, all pulled in transitively mid-migration:
+# getrandom, hashbrown, r-efi, syn, winnow. syn is the one worth watching,
+# since both majors compile from source on every clean build.
+#
+# "warn", not "deny": only getrandom is reachable from a direct dependency,
+# so denying would fail the build on upstream state this project can't fix.
+# Move to "deny" with `skip` entries once the duplicates are down to the
+# ones genuinely wanted.
+multiple-versions = "warn"
+
+# No dependency here uses a `*` requirement; denying keeps it that way,
+# since a wildcard leaves the lockfile as the only thing deciding what's built.
+wildcards = "deny"
+# The logpress crates are path dependencies of each other; each also carries
+# an explicit version (Cargo.toml), so this isn't a real exemption.
+allow-wildcard-paths = true
+
+[sources]
+# Every entry in Cargo.lock resolves to crates.io and nothing else: no git
+# dependency, which is the kind that can change under a fixed version number.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

@@ -1,0 +1,12 @@
+{
+  "finding": "The synthetic generator, not the codec, is now the binding constraint on measured compression. Making the workload realistic improved storage 19.9% with no codec change whatsoever.",
+  "method": "Identical 10M events and identical codec. Default mode picks call site, severity and service uniformly at random and independently. --correlated fixes each site's severity (as source code does), walks a fixed sequence of sites per request (as a handler does), and keeps a process on one service.",
+  "uniform_random": { "rendered_bytes": 1161903520, "stored_bytes": 55443456, "ratio": 20.96 },
+  "correlated":     { "rendered_bytes": 1164836785, "stored_bytes": 44425216, "ratio": 26.22 },
+  "improvement_pct": 19.9,
+  "where_it_came_from": {
+    "tpl": "5,737,472 -> 1,508 bytes (6631x). A predictable sequence of call sites costs almost nothing; a uniformly random one costs log2(21) bits per event.",
+    "sev": "2,174,119 bytes -> negligible. A statement's level is fixed in source, so it is constant per template."
+  },
+  "implication": "Every remaining large column is limited the same way: var:dict references draw uniformly from a 20k pool where real access is Zipf-skewed; var:int_for holds uniform ints in a fixed range where real durations and sizes are log-normal; var:ipv4 holds uniform random addresses where real client IPs are heavily skewed. Optimisations targeting those (frequency-ranked dictionary ids, chunked frame-of-reference, dictionary-encoded addresses) would measure as worthless on this generator and pay on real data. Validating them therefore requires real corpora, not a better generator."
+}

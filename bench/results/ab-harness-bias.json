@@ -1,0 +1,412 @@
+{
+ "question": "An A/B of two binaries differing only in three help strings measured +1.09% on ingest. Where does that come from, how much of the published record does it touch, and what can this harness actually resolve?",
+ "answer": "It is the order of the loads, not the data directory. The machine's own speed wanders by a few percent over minutes, so the second load of a pair carries whatever happened during the first; three of the four ingest A/Bs ran base first every round and handed all of it to new. On a pair of binaries differing only in three help strings the position is worth +0.49% to +0.94%, and the data directory -- the reported cause -- is worth -0.13%. Counterbalancing the order, four loads to a block base new new base, recovers the zero: -0.15% +/- 0.46 over twelve blocks of six corpus days, -0.51% +/- 2.91 over three blocks of all thirty. Those two intervals are the other half of the answer. What this harness can resolve is not a constant -- it ran from +/-0.22% on a quiet machine to +/-3.85% on a busy one -- so it is now computed from each run and published beside the change.",
+ "date": "2026-08-23",
+ "machine": "darwin 25.5.0, arm64, 12 cores, 24 GB. Shared with another agent throughout, which is the normal condition here and part of what is being measured.",
+ "status": "COMPLETE. Cause identified and separated from two other candidates, fix applied to the four ingest A/B harnesses, resolution stated, affected results annotated. No product source changed.",
+ "the_null_pair": {
+  "why": "Nothing else can tell a harness defect from a real effect. Two release binaries from the same commit, differing only in three clap help strings, so not one new instruction can execute on the ingest path. Anything either one measures against the other is the harness.",
+  "built_from": "HEAD (165b8e2) in two worktrees sharing one CARGO_TARGET_DIR, every source file touched before each build so cargo cannot call the second one fresh.",
+  "changed": [
+   "--log help string",
+   "stats --json help string",
+   "query --limit help string"
+  ],
+  "sha256": {
+   "a": "55d401d5469e16766264420b7d23922594d7b6c43e88db6968e7f8ff5a4c38dc",
+   "b": "bee5cfce304259b28903eefd5f3733cfe0a7f87fb5bea9b0e6060aa7a9ac5b9d"
+  }
+ },
+ "corpus": {
+  "path": "the first six days of bench/data/corpus30, 20260701 to 20260706",
+  "why_not_all_thirty": "2,225,638 events instead of 11,351,504, and 6 day files instead of 30, but the same 6,950 to 7,760 ns of agent CPU an event -- the same quantity the published A/Bs report, at a fifth of the wall time. Sixty-four loads fit in the time about twelve of the full corpus would have taken, and twelve cannot separate three effects. The conclusion is then confirmed on the whole corpus below.",
+  "caveat_that_must_appear_beside_any_number_measured_here": "bench/corpus30 is SYNTHETIC -- see bench/corpus30/README.md. Nothing here is a claim about the product's speed; every figure is a property of the measuring apparatus.",
+  "config": "bench/alert-rollups/logpress.toml, unchanged, the same one the A/Bs it is diagnosing use."
+ },
+ "experiment_1_which_of_the_three_it_is": {
+  "why": "Binary, data directory and position in the pair all change together in the old harness, so none of them can be blamed from its output. Sixteen loads with all three crossed: each binary runs in each directory and in each position an equal number of times, so each effect is estimated with the other two cancelled.",
+  "loads_in_order": [
+   {
+    "position": 1,
+    "binary": "a",
+    "dir": "A",
+    "agent_ns_per_event": 6953.8
+   },
+   {
+    "position": 2,
+    "binary": "b",
+    "dir": "B",
+    "agent_ns_per_event": 7137.3
+   },
+   {
+    "position": 1,
+    "binary": "b",
+    "dir": "B",
+    "agent_ns_per_event": 7101.7
+   },
+   {
+    "position": 2,
+    "binary": "a",
+    "dir": "A",
+    "agent_ns_per_event": 7136.7
+   },
+   {
+    "position": 1,
+    "binary": "a",
+    "dir": "B",
+    "agent_ns_per_event": 7139.4
+   },
+   {
+    "position": 2,
+    "binary": "b",
+    "dir": "A",
+    "agent_ns_per_event": 7237.2
+   },
+   {
+    "position": 1,
+    "binary": "b",
+    "dir": "A",
+    "agent_ns_per_event": 7293.1
+   },
+   {
+    "position": 2,
+    "binary": "a",
+    "dir": "B",
+    "agent_ns_per_event": 7234.1
+   },
+   {
+    "position": 1,
+    "binary": "a",
+    "dir": "A",
+    "agent_ns_per_event": 7089.2
+   },
+   {
+    "position": 2,
+    "binary": "b",
+    "dir": "B",
+    "agent_ns_per_event": 7105.6
+   },
+   {
+    "position": 1,
+    "binary": "b",
+    "dir": "B",
+    "agent_ns_per_event": 7106.3
+   },
+   {
+    "position": 2,
+    "binary": "a",
+    "dir": "A",
+    "agent_ns_per_event": 7157.8
+   },
+   {
+    "position": 1,
+    "binary": "a",
+    "dir": "B",
+    "agent_ns_per_event": 7087.0
+   },
+   {
+    "position": 2,
+    "binary": "b",
+    "dir": "A",
+    "agent_ns_per_event": 7209.2
+   },
+   {
+    "position": 1,
+    "binary": "b",
+    "dir": "A",
+    "agent_ns_per_event": 7399.1
+   },
+   {
+    "position": 2,
+    "binary": "a",
+    "dir": "B",
+    "agent_ns_per_event": 7490.9
+   }
+  ],
+  "second_load_of_a_pair_pct": 0.94,
+  "data_directory_pct": -0.13,
+  "binary_pct": 0.52,
+  "per_pair_second_over_first_pct": [
+   2.64,
+   0.49,
+   1.37,
+   -0.81,
+   0.23,
+   0.72,
+   1.72,
+   1.24
+  ],
+  "reads": "Position is the only one of the three that is worth anything. The data directory is the effect the report named and it is nothing. The binary difference here is not significant against the scatter and experiment 2, with three times the data, puts it at zero."
+ },
+ "experiment_2_what_the_fix_is_worth": {
+  "why": "Forty-eight loads of the null pair, four to a block, base new new base. Each block yields three numbers from the same four loads: what the old harness would have said, what it would have said with the order reversed, and what counterbalancing says. They are therefore compared on identical data.",
+  "base_first_new_second_this_is_the_old_harness": {
+   "blocks": 12,
+   "per_block_pct": [
+    0.02,
+    1.75,
+    -0.37,
+    0.3,
+    0.98,
+    -0.93,
+    0.61,
+    -1.77,
+    0.09,
+    1.87,
+    -0.63,
+    2.43
+   ],
+   "mean_pct": 0.36,
+   "median_pct": 0.2,
+   "block_to_block_sd_pct": 1.24,
+   "half_width_95_pct": 0.7
+  },
+  "new_first_base_second": {
+   "blocks": 12,
+   "per_block_pct": [
+    0.34,
+    -0.08,
+    -1.18,
+    -1.21,
+    0.05,
+    -0.83,
+    -0.8,
+    -0.95,
+    1.15,
+    0.48,
+    0.08,
+    -4.56
+   ],
+   "mean_pct": -0.63,
+   "median_pct": -0.44,
+   "block_to_block_sd_pct": 1.44,
+   "half_width_95_pct": 0.82
+  },
+  "counterbalanced_base_new_new_base": {
+   "blocks": 12,
+   "per_block_pct": [
+    0.18,
+    0.83,
+    -0.78,
+    -0.47,
+    0.51,
+    -0.88,
+    -0.1,
+    -1.36,
+    0.62,
+    1.15,
+    -0.27,
+    -1.19
+   ],
+   "mean_pct": -0.15,
+   "median_pct": -0.18,
+   "block_to_block_sd_pct": 0.82,
+   "half_width_95_pct": 0.46
+  },
+  "position_effect_pct": 0.49,
+  "binary_effect_pct": -0.14,
+  "reads": "Reversing the order reverses the sign, which is what a position effect does and what a real effect does not. Half the difference is the position and half the sum is the binary: the position is worth about half a percent here and the binary, a null pair, is worth nothing. Counterbalancing recovers the zero and shrinks the 95% interval from 0.70 to 0.46."
+ },
+ "experiment_3_the_whole_corpus_and_the_published_run_length": {
+  "why": "Experiments 1 and 2 used six days of the corpus so that sixty-four loads would fit. This is the same null pair on all thirty days at the new default -- three blocks, twelve loads, eighteen minutes -- which is exactly what a published A/B now runs.",
+  "loads_in_order": [
+   {
+    "block": 1,
+    "step": 1,
+    "side": "base",
+    "agent_ns_per_event": 7072.6,
+    "wall_seconds": 86.83
+   },
+   {
+    "block": 1,
+    "step": 2,
+    "side": "new",
+    "agent_ns_per_event": 7322.5,
+    "wall_seconds": 92.64
+   },
+   {
+    "block": 1,
+    "step": 3,
+    "side": "new",
+    "agent_ns_per_event": 7218.2,
+    "wall_seconds": 86.89
+   },
+   {
+    "block": 1,
+    "step": 4,
+    "side": "base",
+    "agent_ns_per_event": 7169.3,
+    "wall_seconds": 85.04
+   },
+   {
+    "block": 2,
+    "step": 1,
+    "side": "new",
+    "agent_ns_per_event": 7105.6,
+    "wall_seconds": 84.14
+   },
+   {
+    "block": 2,
+    "step": 2,
+    "side": "base",
+    "agent_ns_per_event": 7432.1,
+    "wall_seconds": 90.05
+   },
+   {
+    "block": 2,
+    "step": 3,
+    "side": "base",
+    "agent_ns_per_event": 7536.4,
+    "wall_seconds": 93.2
+   },
+   {
+    "block": 2,
+    "step": 4,
+    "side": "new",
+    "agent_ns_per_event": 7407.2,
+    "wall_seconds": 90.18
+   },
+   {
+    "block": 3,
+    "step": 1,
+    "side": "base",
+    "agent_ns_per_event": 7634.5,
+    "wall_seconds": 95.03
+   },
+   {
+    "block": 3,
+    "step": 2,
+    "side": "new",
+    "agent_ns_per_event": 7575.9,
+    "wall_seconds": 94.67
+   },
+   {
+    "block": 3,
+    "step": 3,
+    "side": "new",
+    "agent_ns_per_event": 7174.8,
+    "wall_seconds": 85.25
+   },
+   {
+    "block": 3,
+    "step": 4,
+    "side": "base",
+    "agent_ns_per_event": 7203.7,
+    "wall_seconds": 85.55
+   }
+  ],
+  "spread_over_twelve_loads_of_one_pair_pct": 7.94,
+  "new_over_base_with_base_running_first_pct": [
+   3.53,
+   -1.71,
+   -0.77
+  ],
+  "new_over_base_with_new_running_first_pct": [
+   0.68,
+   -4.39,
+   -0.4
+  ],
+  "position_effect_pct": 0.86,
+  "counterbalanced_block_change_pct": [
+   2.1,
+   -3.04,
+   -0.59
+  ],
+  "counterbalanced_mean_pct": -0.51,
+  "resolution_pct": 2.91,
+  "reads": "The position effect reproduces at +0.86%, between the +0.94% of experiment 1 and the +0.49% of experiment 2. The counterbalanced answer is -0.51%, which is correct for a null pair. What does not carry over is the precision: the blocks scatter by 2.6% against each other where the six-day blocks scattered by 0.8%. A block of the whole corpus spans six minutes rather than one, so the machine has more room to move inside it, and this run was on a busier machine."
+ },
+ "the_cause": {
+  "what": "The machine's own throughput, not anything about the store.",
+  "evidence_1_the_loads_wander": "Forty-eight loads of two functionally identical binaries span 6951.9 to 7757.0 ns an event, 11.6%.",
+  "evidence_2_a_pure_cpu_control_wanders_with_them": "A fixed SHA-256 workload over an in-memory buffer -- no file, no socket, no store -- was timed before every load. It spans 154.63 to 230.65 ms, 49.2%, and correlates with the load's cost at r = 0.6. The store is not what is changing.",
+  "evidence_3_it_does_not_follow_the_directory": "Experiment 1, -0.13%.",
+  "evidence_4_it_does_not_follow_the_binary": "Experiment 2, -0.14% for a pair that cannot differ.",
+  "so": "Two loads run back to back are not interchangeable, because the machine between them is not the same machine. Any schedule that gives one side the later position every time charges that side with the drift. Which side that hurts depends only on which way the machine happened to be drifting, and the sign is not fixed: bench/bloom-minutes/measure.py records the same defect running the other way, a first round that put the changed side 4.5% AHEAD of the unchanged one, which is why that one harness already alternated.",
+  "what_was_ruled_out": {
+   "the_data_directory": "-0.13% with the binary and the position cancelled. bench/results/day-file-atomicity.json separately reports the two stores coming out identical page for page; that check is not repeated here and is not what the conclusion rests on.",
+   "the_page_cache_over_the_corpus": "Both sides read the same corpus files in the same order every load, and the effect survives with the directories swapped.",
+   "the_binary_layout": "A rebuild moves symbol addresses and can move performance. Here it does not: the null pair measures zero once the order is counterbalanced, which retires the claim that rebuilding alone is worth 0.45%."
+  }
+ },
+ "the_fix": {
+  "what": "corpus30.ab_blocks: four loads to a block, base new new base, blocks alternating to new base base new. Each side takes each position, so drift that is straight across four loads cancels exactly and drift that bends across eight cancels too. The change is the mean of a block's two new loads against the mean of its two base loads; nothing in one block is compared with anything in another.",
+  "applied_to": [
+   "bench/day-file-atomicity/measure.py",
+   "bench/red-rollups/measure.py",
+   "bench/alert-rollups/measure.py",
+   "bench/bloom-minutes/measure.py"
+  ],
+  "not_the_fix": "Swapping the stores along with the binaries, which is what the report proposed. It would have left the defect in place, because the stores are not what the sides differ by.",
+  "verified_by": "The null test twice. Two binaries that cannot differ measure -0.15% +/- 0.46 over twelve blocks of a six-day corpus, and -0.51% +/- 2.91 over three blocks of the whole thirty-day one. Both intervals cover zero; neither would have, run base-first.",
+  "run_end_to_end": "bench/day-file-atomicity/measure.py was run on the corrected code with the null pair, two blocks over the six-day corpus, through to its two direct-timing tests: it reported block_change_pct [0.69, 2.13], change_pct 1.41 and resolution_pct 1.41. The interval covers zero, which is the right answer for a null pair, and two blocks is visibly the bare minimum."
+ },
+ "what_this_harness_can_resolve": {
+  "the_short_answer": "It depends on the machine that hour, so the harness now computes it and publishes it with every run as `resolution_pct`. Do not carry a number from one run to the next.",
+  "measured_here": {
+   "six_day_corpus_twelve_blocks_quiet": "+/- 0.46%, from a block-to-block sd of 0.82%.",
+   "thirty_day_corpus_three_blocks_busy": "+/- 2.91%, from a block-to-block sd of 2.57%."
+  },
+  "the_same_thing_in_the_published_runs": {
+   "how": "Each published A/B's own pairs, as a 95% half-width on their mean. This is what each run could have resolved on the day, whatever the harness assumed.",
+   "alert_rollups_json": "+/- 0.22% on three pairs. A quiet machine, and +6.82% is beyond doubt.",
+   "day_file_atomicity_json": "+/- 0.68% to +/- 0.86% per set. Its 1% gate is inside that.",
+   "red_rollups_json": "+/- 2.85% on four pairs. Its -2.69% does not clear its own scatter.",
+   "codec_bloom_minutes_json": "+/- 3.85% on four pairs. Its -2.59% does not clear it either."
+  },
+  "read_this_as": "The instrument is not consistently bad, it is inconsistently good. On a quiet machine three pairs settle a 7% effect to a fifth of a percent; on a busy one four pairs cannot settle 3%. That is why the number has to be computed from the run rather than assumed, and why a gate should be quoted against it.",
+  "and_the_alternative": "A timer inside the process. The day-file change is 0.05% of ingest by direct timing and no A/B of this shape will ever see it; that is not a failure of the A/B, it is the wrong instrument."
+ },
+ "what_it_touches_in_bench_results": {
+  "how_the_list_was_made": "Every harness that loads a corpus twice with two binaries and compares the two: bench/day-file-atomicity, bench/red-rollups, bench/alert-rollups and bench/bloom-minutes. Three of the four ran base first every round. The fourth already alternated. The query A/Bs are the same shape at a different scale and are listed last.",
+  "the_rule_for_reading_the_list": "An effect of 7% is not threatened by a bias of half a percent. What is flagged is a margin comparable with the bias or with the harness's 0.9% floor.",
+  "day_file_atomicity_json": {
+   "headline": "+0.83% against HEAD, inside a 1% gate.",
+   "verdict": "FLAGGED. The margin is smaller than what the harness can resolve.",
+   "what_holds": "The slot bias it found is real and its arithmetic for cancelling it across sets 4 and 5 is right. 0.64% is a fair size for that session's drift.",
+   "what_does_not": "The cause it names -- the data directory -- is wrong. 'control_over_base 0.45%, the cost of rebuilding' is not supported either: a null pair measures -0.14% once the order is counterbalanced, so that 0.45% was more of the same drift. +0.83% is therefore not a measurement of the change; it is inside the floor and the A/B has nothing to say.",
+   "what_to_read_instead": "The direct timings in the same file, which are unaffected: 663 us per day-file creation, 0.03% of this load, and 1.57 to 1.59 ns an event for the directory probe, 0.02%. 0.05% in total. The 1% gate is met on those, not on the A/B -- the A/B's own sets resolve +/-0.68% to +/-0.86%, so 1% is inside their noise."
+  },
+  "red_rollups_json": {
+   "headline": "-2.69%, deleting the write path's walk over each sealed block.",
+   "verdict": "THE A/B LEG IS WEAKER THAN IT READS. The conclusion still holds, on the other leg.",
+   "detail": "Base ran first every round, so the new side carried the drift, and the bias works against a gain: the real gain is at least as large as published. But its four adjacent pairs are -4.01, -0.72, +0.14 and -6.12 -- a 95% half-width of 2.85% on a mean of -2.68%, which does not clear zero. The A/B did not settle this on its own.",
+   "why_the_conclusion_survives": "The file does not rest on the A/B and says so: the walk was timed directly over every block of the store at 186 ns an event, 2.63% of ingest, and its own text calls that 'the honest way to size it' because the spread is larger than the effect. That judgement was right. What should be read more loosely is the sentence that the two ways of sizing the walk give 'the same figure from the other side' -- one of the two has an interval three times the figure.",
+   "the_harness_since": "bench/red-rollups/measure.py now runs four loads to a block and reports what the run could resolve."
+  },
+  "alert_rollups_json": {
+   "headline": "+6.82% for the minute counters, against a 2% gate.",
+   "verdict": "HOLDS, and comfortably. Its three adjacent pairs are +6.71%, +7.09% and +6.82% -- a 95% half-width of 0.22%. That run was on a quiet machine and is the best evidence in the repo that this harness can be precise when the machine lets it.",
+   "the_harness_since": "bench/alert-rollups/measure.py now runs four loads to a block."
+  },
+  "codec_bloom_minutes_json": {
+   "headline": "-2.59% ingest against a 2% gate, for the block-level minute bloom.",
+   "verdict": "DIRECTION HOLDS, MAGNITUDE UNSETTLED.",
+   "detail": "This harness already alternated the order inside a pair, and its comment records the defect running the other way -- a first round that put the changed side 4.5% ahead. So the ordering defect is small here. The scatter is not: four adjacent pairs of -1.2, -10.14, -4.51 and -2.59, a 95% half-width of 3.85% on a mean of -4.61%. All four are negative and the gate asks only that ingest not get worse, which the sign supports; the -2.59% itself is not resolved by this run.",
+   "the_harness_since": "bench/bloom-minutes/measure.py now runs four loads to a block rather than alternating pairs, which also cancels a drift that bends, and reports its resolution."
+  },
+  "block_metadata_json": {
+   "headline": "-0.2% on Spark and -2.6% on Thunderbird, against a 5% gate.",
+   "verdict": "HOLDS. Best-of over alternating runs with a fresh data directory each time, and the file already calls both figures noise rather than a speedup. Both are inside the floor, which is what it says.",
+   "what_it_does_to_this_file": "Nothing that the file does not already say. -0.2% on Spark and -2.6% on Thunderbird are best-of over two and three runs with a run-to-run spread of up to 6%, and `verdict` already calls both figures noise rather than a speedup. The 5% gate is met with room."
+  },
+  "the_query_a_bs": {
+   "files": [
+    "query-bitmask.json",
+    "query-correctness.json",
+    "query-window-page.json",
+    "query-host-page.json",
+    "query-startup.json",
+    "bit-reader.json"
+   ],
+   "verdict": "SAME SHAPE, NOT MEASURED HERE. Each runs two binaries over one store alternating run by run without saying that the side which goes first alternates too. The drift between the two halves of a pair is what the bias is worth, and a query pair is milliseconds apart where an ingest pair is a minute and a half apart, so it should be far smaller -- but 'should be' is not a measurement and none was taken. constant-columns.json and query-groupby-parallel.json already alternate which side goes first and say so; they are the pattern the others should follow."
+  },
+  "not_affected": "Everything measured by direct timing inside the process, everything measured in stored bytes, and corpus30's repeat A/B, which compares two corpora by size and not by time."
+ },
+ "what_the_brief_got_wrong": {
+  "the_data_directory": "The reported suspicion was that the two slots differ by data directory and that swapping the stores with the binaries would remove the bias. The directory is worth -0.13%. Swapping the stores would have left the defect in place and looked like a fix.",
+  "a_fixed_bias_of_0_64_pct": "It is not a constant and it does not have a fixed sign. It is the machine's drift, assigned by an unbalanced schedule. The same defect in bench/bloom-minutes ran the other way at 4.5%. Quoting 0.64% as a correction to subtract from future runs would be a second mistake.",
+  "rebuilding_costs_0_45_pct": "Not supported. A binary rebuilt with three help strings changed measures -0.14% +/- 0.46 against its twin. The 0.45% was the residual of the same drift.",
+  "one_percent_gates": "The brief treats a 1% gate as readable from this harness. At the run lengths anyone uses it is not: the three-block run of the whole corpus here resolved +/-2.91%, and the best any published ingest A/B managed was +/-0.22% on a quiet machine. The gate is not wrong, the instrument is, and a timer inside the process is the one that fits."
+ }
+}

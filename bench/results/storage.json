@@ -1,0 +1,1451 @@
+{
+ "question": "What does each corpus cost to store, and which encodings spent it?",
+ "harness": "bench/storage/measure.py",
+ "date": "2026-10-22",
+ "host": {
+  "os": "linux",
+  "release": "7.0.0-1017-azure",
+  "arch": "aarch64",
+  "cpu": "Neoverse-N1",
+  "cores": 8,
+  "memory_bytes": 67279081472,
+  "machine": "linux 7.0.0-1017-azure, aarch64, 8 cores"
+ },
+ "scratch": {
+  "path": "/mnt/work/measure/bench/out/scratch",
+  "fstype": "ext4",
+  "from_env": false
+ },
+ "binary": {
+  "path": "/mnt/work/measure/target/release/logpress",
+  "sha256": "10f95a56b18a8ba3284c9b932bcb01107a18c887e5a62c985e30a3359cd7c86e",
+  "version": "logpress 0.1.0 (93bff88b4bcf 2026-10-22)"
+ },
+ "method": "`ingest-file` with NO --service flag, one fresh store per corpus. TWO size figures, deliberately, because they answer different questions. `stored_bytes` is the whole data directory -- block files plus meta.db -- which is what an operator pays for and what docs/BENCHMARKS.md has always measured; it is page-rounded and cannot see a change smaller than 4 KiB. `payload_bytes` is the sum of block payload lengths, and `payload_sha256` over them is the gate: it sees a single byte, and it is why four different page-rounded Spark sizes could sit in bench/results/ for months without anyone noticing they disagreed. Ratios are computed against `stored_bytes`, the honest one. Attribution from `logpress stats --columns --json`.",
+ "corpora": [
+  {
+   "corpus": "Spark",
+   "path": "bench/data/lh2_Spark/Spark/Spark_full.log",
+   "raw_bytes": 1629352119,
+   "records": 16075117,
+   "stored_bytes": 25571328,
+   "payload_bytes": 24257056,
+   "bytes_per_record": 1.591,
+   "ratio_vs_raw": 63.72,
+   "templates": 416,
+   "template_text_bytes": 39349,
+   "blocks": 62,
+   "global_dict_chunks": 11,
+   "ingest_seconds": 77.39,
+   "payload_sha256": "8081e6618920d0d71076951ac01918f7721c450c6c1f6db1c8af52c9665925d1",
+   "stats": {
+    "version": "0.1.0 (93bff88b4bcf 2026-10-22)",
+    "events": 16075117,
+    "blocks": 62,
+    "raw_bytes": 1999079810,
+    "stored_bytes": 24257056,
+    "db_bytes": 25571328,
+    "cache_bytes": 0,
+    "ratio": 82.412,
+    "templates": 416,
+    "attr_keys": 0,
+    "global_dict": 84266,
+    "day_files": 2,
+    "dropped_records": 0,
+    "forward_dropped_blocks": 0,
+    "forward_oversize_blocks": 0,
+    "forward_unresolved_blocks": 0,
+    "forward_backfilled_blocks": 0,
+    "forward_superseded_blocks": 0,
+    "capture_dropped": {
+     "TRACE": 0,
+     "DEBUG": 0,
+     "INFO": 0,
+     "WARN": 0,
+     "ERROR": 0,
+     "FATAL": 0
+    },
+    "capture_dropped_total": 0,
+    "trace_id_lines": 0,
+    "untraced_lines": 16075117,
+    "trace_coverage": 0.0,
+    "trace_context_lines": 0,
+    "trace_context_requests": 0,
+    "trace_context_governed": 0
+   },
+   "by_role": [
+    {
+     "name": "var",
+     "code": 32,
+     "columns": 15724,
+     "stored_bytes": 21246015,
+     "raw_bytes": 67953604,
+     "pct_of_stored": 88.248
+    },
+    {
+     "name": "tpl",
+     "code": 5,
+     "columns": 62,
+     "stored_bytes": 2144294,
+     "raw_bytes": 15683013,
+     "pct_of_stored": 8.907
+    },
+    {
+     "name": "repeat",
+     "code": 3,
+     "columns": 62,
+     "stored_bytes": 351132,
+     "raw_bytes": 2009390,
+     "pct_of_stored": 1.458
+    },
+    {
+     "name": "dict",
+     "code": 1,
+     "columns": 62,
+     "stored_bytes": 302240,
+     "raw_bytes": 937363,
+     "pct_of_stored": 1.255
+    },
+    {
+     "name": "sev",
+     "code": 7,
+     "columns": 62,
+     "stored_bytes": 14039,
+     "raw_bytes": 5880516,
+     "pct_of_stored": 0.058
+    },
+    {
+     "name": "overflow",
+     "code": 19,
+     "columns": 14,
+     "stored_bytes": 5021,
+     "raw_bytes": 8861,
+     "pct_of_stored": 0.021
+    },
+    {
+     "name": "res",
+     "code": 10,
+     "columns": 62,
+     "stored_bytes": 1546,
+     "raw_bytes": 15681298,
+     "pct_of_stored": 0.006
+    },
+    {
+     "name": "scope",
+     "code": 11,
+     "columns": 62,
+     "stored_bytes": 1546,
+     "raw_bytes": 15681298,
+     "pct_of_stored": 0.006
+    },
+    {
+     "name": "dropped",
+     "code": 17,
+     "columns": 62,
+     "stored_bytes": 1546,
+     "raw_bytes": 15681298,
+     "pct_of_stored": 0.006
+    },
+    {
+     "name": "flags",
+     "code": 18,
+     "columns": 62,
+     "stored_bytes": 1546,
+     "raw_bytes": 15681298,
+     "pct_of_stored": 0.006
+    },
+    {
+     "name": "kind",
+     "code": 4,
+     "columns": 62,
+     "stored_bytes": 1520,
+     "raw_bytes": 5880516,
+     "pct_of_stored": 0.006
+    },
+    {
+     "name": "restbl",
+     "code": 12,
+     "columns": 62,
+     "stored_bytes": 1302,
+     "raw_bytes": 1302,
+     "pct_of_stored": 0.005
+    },
+    {
+     "name": "ts",
+     "code": 2,
+     "columns": 62,
+     "stored_bytes": 1240,
+     "raw_bytes": 2009452,
+     "pct_of_stored": 0.005
+    },
+    {
+     "name": "idpres",
+     "code": 14,
+     "columns": 62,
+     "stored_bytes": 1178,
+     "raw_bytes": 3920344,
+     "pct_of_stored": 0.005
+    },
+    {
+     "name": "scopetbl",
+     "code": 13,
+     "columns": 62,
+     "stored_bytes": 930,
+     "raw_bytes": 930,
+     "pct_of_stored": 0.004
+    },
+    {
+     "name": "obs",
+     "code": 6,
+     "columns": 62,
+     "stored_bytes": 186,
+     "raw_bytes": 186,
+     "pct_of_stored": 0.001
+    },
+    {
+     "name": "sevtext",
+     "code": 9,
+     "columns": 62,
+     "stored_bytes": 124,
+     "raw_bytes": 124,
+     "pct_of_stored": 0.001
+    }
+   ],
+   "by_vtype": [
+    {
+     "name": "int_delta",
+     "code": 13,
+     "columns": 775,
+     "stored_bytes": 7656211,
+     "raw_bytes": 15697271,
+     "pct_of_stored": 31.801
+    },
+    {
+     "name": "front",
+     "code": 11,
+     "columns": 1119,
+     "stored_bytes": 5153140,
+     "raw_bytes": 27246198,
+     "pct_of_stored": 21.404
+    },
+    {
+     "name": "rle",
+     "code": 12,
+     "columns": 3210,
+     "stored_bytes": 3935086,
+     "raw_bytes": 8871693,
+     "pct_of_stored": 16.345
+    },
+    {
+     "name": "dict",
+     "code": 1,
+     "columns": 3475,
+     "stored_bytes": 2366222,
+     "raw_bytes": 5268900,
+     "pct_of_stored": 9.828
+    },
+    {
+     "name": "dec",
+     "code": 4,
+     "columns": 468,
+     "stored_bytes": 1796030,
+     "raw_bytes": 10137820,
+     "pct_of_stored": 7.46
+    },
+    {
+     "name": "int",
+     "code": 3,
+     "columns": 300,
+     "stored_bytes": 166847,
+     "raw_bytes": 479027,
+     "pct_of_stored": 0.693
+    },
+    {
+     "name": "int_for",
+     "code": 9,
+     "columns": 987,
+     "stored_bytes": 94362,
+     "raw_bytes": 177798,
+     "pct_of_stored": 0.392
+    },
+    {
+     "name": "const",
+     "code": 0,
+     "columns": 5468,
+     "stored_bytes": 82322,
+     "raw_bytes": 82918,
+     "pct_of_stored": 0.342
+    },
+    {
+     "name": "hex",
+     "code": 10,
+     "columns": 41,
+     "stored_bytes": 461,
+     "raw_bytes": 461,
+     "pct_of_stored": 0.002
+    },
+    {
+     "name": "raw",
+     "code": 2,
+     "columns": 12,
+     "stored_bytes": 406,
+     "raw_bytes": 430,
+     "pct_of_stored": 0.002
+    },
+    {
+     "name": "uuid",
+     "code": 5,
+     "columns": 4,
+     "stored_bytes": 216,
+     "raw_bytes": 216,
+     "pct_of_stored": 0.001
+    },
+    {
+     "name": "ipv4",
+     "code": 6,
+     "columns": 3,
+     "stored_bytes": 43,
+     "raw_bytes": 43,
+     "pct_of_stored": 0.0
+    }
+   ],
+   "columns": 16668,
+   "unaccounted_bytes": 496,
+   "summary_line": "ingested 16075117 records (1629352119 raw bytes) into 62 blocks in 77.4s (207749 rec/s)",
+   "digest_matches_recorded_baseline": true,
+   "advise_baseline": {
+    "max_events": 262144,
+    "zstd_level": 7,
+    "stored_bytes": 24257056,
+    "header_bytes": 181651,
+    "blocks": 62,
+    "events": 16075117,
+    "templates": 416,
+    "seconds": 127.537273892,
+    "ratio_vs_raw": 67.17023364253271
+   },
+   "advise_baseline_equals_payload": true,
+   "gzip_6": {
+    "bytes": 94445598,
+    "seconds": 16.03
+   },
+   "zstd_3": {
+    "bytes": 99230219,
+    "seconds": 2.92
+   }
+  },
+  {
+   "corpus": "Thunderbird",
+   "path": "bench/data/lh2_Thunderbird/Thunderbird/Thunderbird_full.log",
+   "raw_bytes": 2516177713,
+   "records": 16601745,
+   "stored_bytes": 73269248,
+   "payload_bytes": 69029003,
+   "bytes_per_record": 4.413,
+   "ratio_vs_raw": 34.34,
+   "templates": 11800,
+   "template_text_bytes": 910507,
+   "blocks": 64,
+   "global_dict_chunks": 12,
+   "ingest_seconds": 166.99,
+   "payload_sha256": "f2472168d93aaaede131bb83de77ab9b459dbd68186037fa6e7e5e439cd0c6fb",
+   "stats": {
+    "version": "0.1.0 (93bff88b4bcf 2026-10-22)",
+    "events": 16601745,
+    "blocks": 64,
+    "raw_bytes": 2898017848,
+    "stored_bytes": 69029003,
+    "db_bytes": 73269248,
+    "cache_bytes": 0,
+    "ratio": 41.983,
+    "templates": 11800,
+    "attr_keys": 0,
+    "global_dict": 93546,
+    "day_files": 2,
+    "dropped_records": 0,
+    "forward_dropped_blocks": 0,
+    "forward_oversize_blocks": 0,
+    "forward_unresolved_blocks": 0,
+    "forward_backfilled_blocks": 0,
+    "forward_superseded_blocks": 0,
+    "capture_dropped": {
+     "TRACE": 0,
+     "DEBUG": 0,
+     "INFO": 0,
+     "WARN": 0,
+     "ERROR": 0,
+     "FATAL": 0
+    },
+    "capture_dropped_total": 0,
+    "trace_id_lines": 0,
+    "untraced_lines": 16601745,
+    "trace_coverage": 0.0,
+    "trace_context_lines": 0,
+    "trace_context_requests": 0,
+    "trace_context_governed": 0
+   },
+   "by_role": [
+    {
+     "name": "var",
+     "code": 32,
+     "columns": 327161,
+     "stored_bytes": 58384084,
+     "raw_bytes": 133117346,
+     "pct_of_stored": 88.809
+    },
+    {
+     "name": "tpl",
+     "code": 5,
+     "columns": 64,
+     "stored_bytes": 3896672,
+     "raw_bytes": 16662306,
+     "pct_of_stored": 5.927
+    },
+    {
+     "name": "dict",
+     "code": 1,
+     "columns": 64,
+     "stored_bytes": 2951869,
+     "raw_bytes": 9595365,
+     "pct_of_stored": 4.49
+    },
+    {
+     "name": "repeat",
+     "code": 3,
+     "columns": 64,
+     "stored_bytes": 456015,
+     "raw_bytes": 2075219,
+     "pct_of_stored": 0.694
+    },
+    {
+     "name": "overflow",
+     "code": 19,
+     "columns": 51,
+     "stored_bytes": 34363,
+     "raw_bytes": 82777,
+     "pct_of_stored": 0.052
+    },
+    {
+     "name": "sev",
+     "code": 7,
+     "columns": 64,
+     "stored_bytes": 3415,
+     "raw_bytes": 5769941,
+     "pct_of_stored": 0.005
+    },
+    {
+     "name": "kind",
+     "code": 4,
+     "columns": 64,
+     "stored_bytes": 3086,
+     "raw_bytes": 5769941,
+     "pct_of_stored": 0.005
+    },
+    {
+     "name": "res",
+     "code": 10,
+     "columns": 64,
+     "stored_bytes": 1594,
+     "raw_bytes": 15386434,
+     "pct_of_stored": 0.002
+    },
+    {
+     "name": "scope",
+     "code": 11,
+     "columns": 64,
+     "stored_bytes": 1594,
+     "raw_bytes": 15386434,
+     "pct_of_stored": 0.002
+    },
+    {
+     "name": "dropped",
+     "code": 17,
+     "columns": 64,
+     "stored_bytes": 1594,
+     "raw_bytes": 15386434,
+     "pct_of_stored": 0.002
+    },
+    {
+     "name": "flags",
+     "code": 18,
+     "columns": 64,
+     "stored_bytes": 1594,
+     "raw_bytes": 15386434,
+     "pct_of_stored": 0.002
+    },
+    {
+     "name": "restbl",
+     "code": 12,
+     "columns": 64,
+     "stored_bytes": 1344,
+     "raw_bytes": 1344,
+     "pct_of_stored": 0.002
+    },
+    {
+     "name": "ts",
+     "code": 2,
+     "columns": 64,
+     "stored_bytes": 1280,
+     "raw_bytes": 2075282,
+     "pct_of_stored": 0.002
+    },
+    {
+     "name": "idpres",
+     "code": 14,
+     "columns": 64,
+     "stored_bytes": 1216,
+     "raw_bytes": 3846630,
+     "pct_of_stored": 0.002
+    },
+    {
+     "name": "scopetbl",
+     "code": 13,
+     "columns": 64,
+     "stored_bytes": 960,
+     "raw_bytes": 960,
+     "pct_of_stored": 0.001
+    },
+    {
+     "name": "obs",
+     "code": 6,
+     "columns": 64,
+     "stored_bytes": 192,
+     "raw_bytes": 192,
+     "pct_of_stored": 0.0
+    },
+    {
+     "name": "sevtext",
+     "code": 9,
+     "columns": 64,
+     "stored_bytes": 128,
+     "raw_bytes": 128,
+     "pct_of_stored": 0.0
+    }
+   ],
+   "by_vtype": [
+    {
+     "name": "dict",
+     "code": 1,
+     "columns": 72948,
+     "stored_bytes": 32529910,
+     "raw_bytes": 67844277,
+     "pct_of_stored": 49.482
+    },
+    {
+     "name": "front",
+     "code": 11,
+     "columns": 6815,
+     "stored_bytes": 9777916,
+     "raw_bytes": 35394858,
+     "pct_of_stored": 14.873
+    },
+    {
+     "name": "int_delta",
+     "code": 13,
+     "columns": 17377,
+     "stored_bytes": 7148526,
+     "raw_bytes": 12854576,
+     "pct_of_stored": 10.874
+    },
+    {
+     "name": "rle",
+     "code": 12,
+     "columns": 43137,
+     "stored_bytes": 5654998,
+     "raw_bytes": 11652402,
+     "pct_of_stored": 8.602
+    },
+    {
+     "name": "int_for",
+     "code": 9,
+     "columns": 9611,
+     "stored_bytes": 1637912,
+     "raw_bytes": 3121417,
+     "pct_of_stored": 2.491
+    },
+    {
+     "name": "const",
+     "code": 0,
+     "columns": 172720,
+     "stored_bytes": 1310167,
+     "raw_bytes": 1311382,
+     "pct_of_stored": 1.993
+    },
+    {
+     "name": "ipv4",
+     "code": 6,
+     "columns": 56,
+     "stored_bytes": 125055,
+     "raw_bytes": 379796,
+     "pct_of_stored": 0.19
+    },
+    {
+     "name": "raw",
+     "code": 2,
+     "columns": 2040,
+     "stored_bytes": 89264,
+     "raw_bytes": 296863,
+     "pct_of_stored": 0.136
+    },
+    {
+     "name": "int",
+     "code": 3,
+     "columns": 2005,
+     "stored_bytes": 60865,
+     "raw_bytes": 185786,
+     "pct_of_stored": 0.093
+    },
+    {
+     "name": "dec",
+     "code": 4,
+     "columns": 190,
+     "stored_bytes": 57674,
+     "raw_bytes": 94893,
+     "pct_of_stored": 0.088
+    },
+    {
+     "name": "hex",
+     "code": 10,
+     "columns": 441,
+     "stored_bytes": 26480,
+     "raw_bytes": 64193,
+     "pct_of_stored": 0.04
+    }
+   ],
+   "columns": 328172,
+   "unaccounted_bytes": 512,
+   "summary_line": "ingested 16601745 records (2516177713 raw bytes) into 64 blocks in 167.0s (99432 rec/s)",
+   "digest_matches_recorded_baseline": true,
+   "gzip_6": {
+    "bytes": 167282275,
+    "seconds": 26.69
+   },
+   "zstd_3": {
+    "bytes": 141759943,
+    "seconds": 4.47
+   }
+  },
+  {
+   "corpus": "HDFS",
+   "path": "bench/data/lh2_HDFS/HDFS/HDFS_full.log",
+   "raw_bytes": 1565682217,
+   "records": 11167740,
+   "stored_bytes": 72896512,
+   "payload_bytes": 66813944,
+   "bytes_per_record": 6.527,
+   "ratio_vs_raw": 21.48,
+   "templates": 65,
+   "template_text_bytes": 7506,
+   "blocks": 43,
+   "global_dict_chunks": 59,
+   "ingest_seconds": 77.7,
+   "payload_sha256": "a05847fb82e8d8e4007c0628774769feff7430f4b9b255cc943bf9567897cfe6",
+   "stats": {
+    "version": "0.1.0 (93bff88b4bcf 2026-10-22)",
+    "events": 11167740,
+    "blocks": 43,
+    "raw_bytes": 1822540237,
+    "stored_bytes": 66813944,
+    "db_bytes": 72896512,
+    "cache_bytes": 0,
+    "ratio": 27.278,
+    "templates": 65,
+    "attr_keys": 0,
+    "global_dict": 482483,
+    "day_files": 2,
+    "dropped_records": 0,
+    "forward_dropped_blocks": 0,
+    "forward_oversize_blocks": 0,
+    "forward_unresolved_blocks": 0,
+    "forward_backfilled_blocks": 0,
+    "forward_superseded_blocks": 0,
+    "capture_dropped": {
+     "TRACE": 0,
+     "DEBUG": 0,
+     "INFO": 0,
+     "WARN": 0,
+     "ERROR": 0,
+     "FATAL": 0
+    },
+    "capture_dropped_total": 0,
+    "trace_id_lines": 0,
+    "untraced_lines": 11167740,
+    "trace_coverage": 0.0,
+    "trace_context_lines": 0,
+    "trace_context_requests": 0,
+    "trace_context_governed": 0
+   },
+   "by_role": [
+    {
+     "name": "var",
+     "code": 32,
+     "columns": 4502,
+     "stored_bytes": 57234327,
+     "raw_bytes": 102314043,
+     "pct_of_stored": 85.732
+    },
+    {
+     "name": "dict",
+     "code": 1,
+     "columns": 43,
+     "stored_bytes": 7792430,
+     "raw_bytes": 15037787,
+     "pct_of_stored": 11.672
+    },
+    {
+     "name": "tpl",
+     "code": 5,
+     "columns": 43,
+     "stored_bytes": 1582158,
+     "raw_bytes": 11165611,
+     "pct_of_stored": 2.37
+    },
+    {
+     "name": "sev",
+     "code": 7,
+     "columns": 43,
+     "stored_bytes": 133458,
+     "raw_bytes": 4187128,
+     "pct_of_stored": 0.2
+    },
+    {
+     "name": "repeat",
+     "code": 3,
+     "columns": 43,
+     "stored_bytes": 7443,
+     "raw_bytes": 1395968,
+     "pct_of_stored": 0.011
+    },
+    {
+     "name": "overflow",
+     "code": 19,
+     "columns": 6,
+     "stored_bytes": 1337,
+     "raw_bytes": 1928,
+     "pct_of_stored": 0.002
+    },
+    {
+     "name": "res",
+     "code": 10,
+     "columns": 43,
+     "stored_bytes": 1075,
+     "raw_bytes": 11165622,
+     "pct_of_stored": 0.002
+    },
+    {
+     "name": "scope",
+     "code": 11,
+     "columns": 43,
+     "stored_bytes": 1075,
+     "raw_bytes": 11165622,
+     "pct_of_stored": 0.002
+    },
+    {
+     "name": "dropped",
+     "code": 17,
+     "columns": 43,
+     "stored_bytes": 1075,
+     "raw_bytes": 11165622,
+     "pct_of_stored": 0.002
+    },
+    {
+     "name": "flags",
+     "code": 18,
+     "columns": 43,
+     "stored_bytes": 1075,
+     "raw_bytes": 11165622,
+     "pct_of_stored": 0.002
+    },
+    {
+     "name": "kind",
+     "code": 4,
+     "columns": 43,
+     "stored_bytes": 950,
+     "raw_bytes": 4187128,
+     "pct_of_stored": 0.001
+    },
+    {
+     "name": "restbl",
+     "code": 12,
+     "columns": 43,
+     "stored_bytes": 903,
+     "raw_bytes": 903,
+     "pct_of_stored": 0.001
+    },
+    {
+     "name": "ts",
+     "code": 2,
+     "columns": 43,
+     "stored_bytes": 860,
+     "raw_bytes": 1396011,
+     "pct_of_stored": 0.001
+    },
+    {
+     "name": "idpres",
+     "code": 14,
+     "columns": 43,
+     "stored_bytes": 817,
+     "raw_bytes": 2791423,
+     "pct_of_stored": 0.001
+    },
+    {
+     "name": "scopetbl",
+     "code": 13,
+     "columns": 43,
+     "stored_bytes": 645,
+     "raw_bytes": 645,
+     "pct_of_stored": 0.001
+    },
+    {
+     "name": "obs",
+     "code": 6,
+     "columns": 43,
+     "stored_bytes": 129,
+     "raw_bytes": 129,
+     "pct_of_stored": 0.0
+    },
+    {
+     "name": "sevtext",
+     "code": 9,
+     "columns": 43,
+     "stored_bytes": 86,
+     "raw_bytes": 86,
+     "pct_of_stored": 0.0
+    }
+   ],
+   "by_vtype": [
+    {
+     "name": "dict",
+     "code": 1,
+     "columns": 1632,
+     "stored_bytes": 32439775,
+     "raw_bytes": 45271824,
+     "pct_of_stored": 48.592
+    },
+    {
+     "name": "front",
+     "code": 11,
+     "columns": 115,
+     "stored_bytes": 12610953,
+     "raw_bytes": 40642478,
+     "pct_of_stored": 18.89
+    },
+    {
+     "name": "int_delta",
+     "code": 13,
+     "columns": 295,
+     "stored_bytes": 5207441,
+     "raw_bytes": 6774291,
+     "pct_of_stored": 7.8
+    },
+    {
+     "name": "int_for",
+     "code": 9,
+     "columns": 404,
+     "stored_bytes": 3973436,
+     "raw_bytes": 4254303,
+     "pct_of_stored": 5.952
+    },
+    {
+     "name": "rle",
+     "code": 12,
+     "columns": 695,
+     "stored_bytes": 2989970,
+     "raw_bytes": 5358935,
+     "pct_of_stored": 4.479
+    },
+    {
+     "name": "const",
+     "code": 0,
+     "columns": 1394,
+     "stored_bytes": 13854,
+     "raw_bytes": 13905,
+     "pct_of_stored": 0.021
+    },
+    {
+     "name": "int",
+     "code": 3,
+     "columns": 54,
+     "stored_bytes": 340,
+     "raw_bytes": 340,
+     "pct_of_stored": 0.001
+    },
+    {
+     "name": "raw",
+     "code": 2,
+     "columns": 5,
+     "stored_bytes": 110,
+     "raw_bytes": 110,
+     "pct_of_stored": 0.0
+    }
+   ],
+   "columns": 5153,
+   "unaccounted_bytes": 344,
+   "summary_line": "ingested 11167740 records (1565682217 raw bytes) into 43 blocks in 77.7s (143755 rec/s)",
+   "gzip_6": {
+    "bytes": 155296858,
+    "seconds": 21.54
+   },
+   "zstd_3": {
+    "bytes": 152003832,
+    "seconds": 4.44
+   }
+  },
+  {
+   "corpus": "OpenStack",
+   "path": "bench/data/lh2_OpenStack/OpenStack/OpenStack_full.log",
+   "raw_bytes": 61407564,
+   "records": 207632,
+   "stored_bytes": 3125248,
+   "payload_bytes": 2773179,
+   "bytes_per_record": 15.052,
+   "ratio_vs_raw": 19.65,
+   "templates": 74,
+   "template_text_bytes": 10605,
+   "blocks": 1,
+   "global_dict_chunks": 0,
+   "ingest_seconds": 2.9,
+   "payload_sha256": "e0f31d7028cf123f74a83daedd95d6b945f70af0621748482acc563f8cfa4fce",
+   "stats": {
+    "version": "0.1.0 (93bff88b4bcf 2026-10-22)",
+    "events": 207632,
+    "blocks": 1,
+    "raw_bytes": 66183100,
+    "stored_bytes": 2773179,
+    "db_bytes": 3125248,
+    "cache_bytes": 0,
+    "ratio": 23.865,
+    "templates": 74,
+    "attr_keys": 0,
+    "global_dict": 0,
+    "day_files": 1,
+    "dropped_records": 0,
+    "forward_dropped_blocks": 0,
+    "forward_oversize_blocks": 0,
+    "forward_unresolved_blocks": 0,
+    "forward_backfilled_blocks": 0,
+    "forward_superseded_blocks": 0,
+    "capture_dropped": {
+     "TRACE": 0,
+     "DEBUG": 0,
+     "INFO": 0,
+     "WARN": 0,
+     "ERROR": 0,
+     "FATAL": 0
+    },
+    "capture_dropped_total": 0,
+    "trace_id_lines": 0,
+    "untraced_lines": 207632,
+    "trace_coverage": 0.0,
+    "trace_context_lines": 0,
+    "trace_context_requests": 0,
+    "trace_context_governed": 0
+   },
+   "by_role": [
+    {
+     "name": "var",
+     "code": 32,
+     "columns": 625,
+     "stored_bytes": 2585854,
+     "raw_bytes": 4168718,
+     "pct_of_stored": 93.453
+    },
+    {
+     "name": "dict",
+     "code": 1,
+     "columns": 1,
+     "stored_bytes": 144579,
+     "raw_bytes": 448879,
+     "pct_of_stored": 5.225
+    },
+    {
+     "name": "tpl",
+     "code": 5,
+     "columns": 1,
+     "stored_bytes": 32082,
+     "raw_bytes": 207632,
+     "pct_of_stored": 1.159
+    },
+    {
+     "name": "sev",
+     "code": 7,
+     "columns": 1,
+     "stored_bytes": 4273,
+     "raw_bytes": 77862,
+     "pct_of_stored": 0.154
+    },
+    {
+     "name": "res",
+     "code": 10,
+     "columns": 1,
+     "stored_bytes": 25,
+     "raw_bytes": 207632,
+     "pct_of_stored": 0.001
+    },
+    {
+     "name": "scope",
+     "code": 11,
+     "columns": 1,
+     "stored_bytes": 25,
+     "raw_bytes": 207632,
+     "pct_of_stored": 0.001
+    },
+    {
+     "name": "dropped",
+     "code": 17,
+     "columns": 1,
+     "stored_bytes": 25,
+     "raw_bytes": 207632,
+     "pct_of_stored": 0.001
+    },
+    {
+     "name": "flags",
+     "code": 18,
+     "columns": 1,
+     "stored_bytes": 25,
+     "raw_bytes": 207632,
+     "pct_of_stored": 0.001
+    },
+    {
+     "name": "kind",
+     "code": 4,
+     "columns": 1,
+     "stored_bytes": 21,
+     "raw_bytes": 77862,
+     "pct_of_stored": 0.001
+    },
+    {
+     "name": "restbl",
+     "code": 12,
+     "columns": 1,
+     "stored_bytes": 21,
+     "raw_bytes": 21,
+     "pct_of_stored": 0.001
+    },
+    {
+     "name": "ts",
+     "code": 2,
+     "columns": 1,
+     "stored_bytes": 20,
+     "raw_bytes": 25955,
+     "pct_of_stored": 0.001
+    },
+    {
+     "name": "repeat",
+     "code": 3,
+     "columns": 1,
+     "stored_bytes": 19,
+     "raw_bytes": 25954,
+     "pct_of_stored": 0.001
+    },
+    {
+     "name": "idpres",
+     "code": 14,
+     "columns": 1,
+     "stored_bytes": 19,
+     "raw_bytes": 51908,
+     "pct_of_stored": 0.001
+    },
+    {
+     "name": "scopetbl",
+     "code": 13,
+     "columns": 1,
+     "stored_bytes": 15,
+     "raw_bytes": 15,
+     "pct_of_stored": 0.001
+    },
+    {
+     "name": "obs",
+     "code": 6,
+     "columns": 1,
+     "stored_bytes": 3,
+     "raw_bytes": 3,
+     "pct_of_stored": 0.0
+    },
+    {
+     "name": "sevtext",
+     "code": 9,
+     "columns": 1,
+     "stored_bytes": 2,
+     "raw_bytes": 2,
+     "pct_of_stored": 0.0
+    }
+   ],
+   "by_vtype": [
+    {
+     "name": "uuid",
+     "code": 5,
+     "columns": 16,
+     "stored_bytes": 1545584,
+     "raw_bytes": 1545584,
+     "pct_of_stored": 55.858
+    },
+    {
+     "name": "front",
+     "code": 11,
+     "columns": 78,
+     "stored_bytes": 539231,
+     "raw_bytes": 1503164,
+     "pct_of_stored": 19.488
+    },
+    {
+     "name": "dec",
+     "code": 4,
+     "columns": 14,
+     "stored_bytes": 304378,
+     "raw_bytes": 391403,
+     "pct_of_stored": 11.0
+    },
+    {
+     "name": "dict",
+     "code": 1,
+     "columns": 77,
+     "stored_bytes": 91597,
+     "raw_bytes": 276426,
+     "pct_of_stored": 3.31
+    },
+    {
+     "name": "rle",
+     "code": 12,
+     "columns": 134,
+     "stored_bytes": 76992,
+     "raw_bytes": 406772,
+     "pct_of_stored": 2.783
+    },
+    {
+     "name": "int_for",
+     "code": 9,
+     "columns": 18,
+     "stored_bytes": 23070,
+     "raw_bytes": 40367,
+     "pct_of_stored": 0.834
+    },
+    {
+     "name": "const",
+     "code": 0,
+     "columns": 283,
+     "stored_bytes": 4979,
+     "raw_bytes": 4979,
+     "pct_of_stored": 0.18
+    },
+    {
+     "name": "int_delta",
+     "code": 13,
+     "columns": 4,
+     "stored_bytes": 19,
+     "raw_bytes": 19,
+     "pct_of_stored": 0.001
+    },
+    {
+     "name": "int",
+     "code": 3,
+     "columns": 3,
+     "stored_bytes": 9,
+     "raw_bytes": 9,
+     "pct_of_stored": 0.0
+    }
+   ],
+   "columns": 640,
+   "unaccounted_bytes": 8,
+   "summary_line": "ingested 207632 records (61407564 raw bytes) into 1 blocks in 2.9s (71991 rec/s)",
+   "gzip_6": {
+    "bytes": 5386892,
+    "seconds": 0.65
+   },
+   "zstd_3": {
+    "bytes": 5030271,
+    "seconds": 0.2
+   }
+  },
+  {
+   "corpus": "Hadoop",
+   "path": "bench/data/lh2_Hadoop/Hadoop/Hadoop_full.log",
+   "raw_bytes": 31887283,
+   "records": 179993,
+   "stored_bytes": 1163264,
+   "payload_bytes": 876952,
+   "bytes_per_record": 6.463,
+   "ratio_vs_raw": 27.41,
+   "templates": 275,
+   "template_text_bytes": 39194,
+   "blocks": 1,
+   "global_dict_chunks": 0,
+   "ingest_seconds": 1.25,
+   "payload_sha256": "73bebe9a53b0440e822232926b139b192e89d647920aef957a9b0fa95d27dcf2",
+   "stats": {
+    "version": "0.1.0 (93bff88b4bcf 2026-10-22)",
+    "events": 179993,
+    "blocks": 1,
+    "raw_bytes": 36027122,
+    "stored_bytes": 876952,
+    "db_bytes": 1163264,
+    "cache_bytes": 0,
+    "ratio": 41.082,
+    "templates": 275,
+    "attr_keys": 0,
+    "global_dict": 0,
+    "day_files": 1,
+    "dropped_records": 0,
+    "forward_dropped_blocks": 0,
+    "forward_oversize_blocks": 0,
+    "forward_unresolved_blocks": 0,
+    "forward_backfilled_blocks": 0,
+    "forward_superseded_blocks": 0,
+    "capture_dropped": {
+     "TRACE": 0,
+     "DEBUG": 0,
+     "INFO": 0,
+     "WARN": 0,
+     "ERROR": 0,
+     "FATAL": 0
+    },
+    "capture_dropped_total": 0,
+    "trace_id_lines": 0,
+    "untraced_lines": 179993,
+    "trace_coverage": 0.0,
+    "trace_context_lines": 0,
+    "trace_context_requests": 0,
+    "trace_context_governed": 0
+   },
+   "by_role": [
+    {
+     "name": "var",
+     "code": 32,
+     "columns": 995,
+     "stored_bytes": 715379,
+     "raw_bytes": 1866673,
+     "pct_of_stored": 82.661
+    },
+    {
+     "name": "dict",
+     "code": 1,
+     "columns": 1,
+     "stored_bytes": 125963,
+     "raw_bytes": 324182,
+     "pct_of_stored": 14.555
+    },
+    {
+     "name": "tpl",
+     "code": 5,
+     "columns": 1,
+     "stored_bytes": 21151,
+     "raw_bytes": 182498,
+     "pct_of_stored": 2.444
+    },
+    {
+     "name": "overflow",
+     "code": 19,
+     "columns": 1,
+     "stored_bytes": 1490,
+     "raw_bytes": 3911,
+     "pct_of_stored": 0.172
+    },
+    {
+     "name": "sev",
+     "code": 7,
+     "columns": 1,
+     "stored_bytes": 930,
+     "raw_bytes": 67454,
+     "pct_of_stored": 0.107
+    },
+    {
+     "name": "repeat",
+     "code": 3,
+     "columns": 1,
+     "stored_bytes": 264,
+     "raw_bytes": 22500,
+     "pct_of_stored": 0.031
+    },
+    {
+     "name": "kind",
+     "code": 4,
+     "columns": 1,
+     "stored_bytes": 76,
+     "raw_bytes": 67454,
+     "pct_of_stored": 0.009
+    },
+    {
+     "name": "res",
+     "code": 10,
+     "columns": 1,
+     "stored_bytes": 25,
+     "raw_bytes": 179876,
+     "pct_of_stored": 0.003
+    },
+    {
+     "name": "scope",
+     "code": 11,
+     "columns": 1,
+     "stored_bytes": 25,
+     "raw_bytes": 179876,
+     "pct_of_stored": 0.003
+    },
+    {
+     "name": "dropped",
+     "code": 17,
+     "columns": 1,
+     "stored_bytes": 25,
+     "raw_bytes": 179876,
+     "pct_of_stored": 0.003
+    },
+    {
+     "name": "flags",
+     "code": 18,
+     "columns": 1,
+     "stored_bytes": 25,
+     "raw_bytes": 179876,
+     "pct_of_stored": 0.003
+    },
+    {
+     "name": "restbl",
+     "code": 12,
+     "columns": 1,
+     "stored_bytes": 21,
+     "raw_bytes": 21,
+     "pct_of_stored": 0.002
+    },
+    {
+     "name": "ts",
+     "code": 2,
+     "columns": 1,
+     "stored_bytes": 20,
+     "raw_bytes": 22500,
+     "pct_of_stored": 0.002
+    },
+    {
+     "name": "idpres",
+     "code": 14,
+     "columns": 1,
+     "stored_bytes": 19,
+     "raw_bytes": 44969,
+     "pct_of_stored": 0.002
+    },
+    {
+     "name": "scopetbl",
+     "code": 13,
+     "columns": 1,
+     "stored_bytes": 15,
+     "raw_bytes": 15,
+     "pct_of_stored": 0.002
+    },
+    {
+     "name": "obs",
+     "code": 6,
+     "columns": 1,
+     "stored_bytes": 3,
+     "raw_bytes": 3,
+     "pct_of_stored": 0.0
+    },
+    {
+     "name": "sevtext",
+     "code": 9,
+     "columns": 1,
+     "stored_bytes": 2,
+     "raw_bytes": 2,
+     "pct_of_stored": 0.0
+    }
+   ],
+   "by_vtype": [
+    {
+     "name": "front",
+     "code": 11,
+     "columns": 249,
+     "stored_bytes": 431118,
+     "raw_bytes": 1168043,
+     "pct_of_stored": 49.815
+    },
+    {
+     "name": "dict",
+     "code": 1,
+     "columns": 222,
+     "stored_bytes": 205682,
+     "raw_bytes": 555613,
+     "pct_of_stored": 23.766
+    },
+    {
+     "name": "int_for",
+     "code": 9,
+     "columns": 96,
+     "stored_bytes": 50810,
+     "raw_bytes": 57648,
+     "pct_of_stored": 5.871
+    },
+    {
+     "name": "rle",
+     "code": 12,
+     "columns": 125,
+     "stored_bytes": 20474,
+     "raw_bytes": 59293,
+     "pct_of_stored": 2.366
+    },
+    {
+     "name": "int_delta",
+     "code": 13,
+     "columns": 30,
+     "stored_bytes": 5070,
+     "raw_bytes": 22056,
+     "pct_of_stored": 0.586
+    },
+    {
+     "name": "const",
+     "code": 0,
+     "columns": 246,
+     "stored_bytes": 2125,
+     "raw_bytes": 2125,
+     "pct_of_stored": 0.246
+    },
+    {
+     "name": "dur",
+     "code": 7,
+     "columns": 3,
+     "stored_bytes": 1091,
+     "raw_bytes": 1110,
+     "pct_of_stored": 0.126
+    },
+    {
+     "name": "hex",
+     "code": 10,
+     "columns": 3,
+     "stored_bytes": 249,
+     "raw_bytes": 265,
+     "pct_of_stored": 0.029
+    },
+    {
+     "name": "raw",
+     "code": 2,
+     "columns": 2,
+     "stored_bytes": 148,
+     "raw_bytes": 182,
+     "pct_of_stored": 0.017
+    },
+    {
+     "name": "int",
+     "code": 3,
+     "columns": 20,
+     "stored_bytes": 91,
+     "raw_bytes": 4238,
+     "pct_of_stored": 0.011
+    },
+    {
+     "name": "bool",
+     "code": 8,
+     "columns": 2,
+     "stored_bytes": 16,
+     "raw_bytes": 16,
+     "pct_of_stored": 0.002
+    }
+   ],
+   "columns": 1011,
+   "unaccounted_bytes": 8,
+   "summary_line": "ingested 179993 records (31887283 raw bytes) into 1 blocks in 1.2s (145118 rec/s)",
+   "gzip_6": {
+    "bytes": 2319335,
+    "seconds": 0.31
+   },
+   "zstd_3": {
+    "bytes": 1819062,
+    "seconds": 0.07
+   }
+  }
+ ]
+}

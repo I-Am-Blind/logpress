@@ -1,0 +1,2625 @@
+{
+  "files": {
+    "crates/codec/src/bigram.rs": {
+      "lines": 347,
+      "production_lines": 236,
+      "items": 24,
+      "longest_function": 36,
+      "longest_function_name": "decode",
+      "functions_over_150": 0,
+      "undocumented_pub": 4
+    },
+    "crates/codec/src/bitmask.rs": {
+      "lines": 218,
+      "production_lines": 136,
+      "items": 15,
+      "longest_function": 22,
+      "longest_function_name": "count_range",
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/codec/src/bits.rs": {
+      "lines": 171,
+      "production_lines": 121,
+      "items": 14,
+      "longest_function": 18,
+      "longest_function_name": "get_signed",
+      "functions_over_150": 0,
+      "undocumented_pub": 9
+    },
+    "crates/codec/src/bloom.rs": {
+      "lines": 164,
+      "production_lines": 127,
+      "items": 17,
+      "longest_function": 17,
+      "longest_function_name": "decode",
+      "functions_over_150": 0,
+      "undocumented_pub": 6
+    },
+    "crates/codec/src/column.rs": {
+      "lines": 64,
+      "production_lines": 64,
+      "items": 8,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/codec/src/drain.rs": {
+      "lines": 61,
+      "production_lines": 56,
+      "items": 7,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/codec/src/error.rs": {
+      "lines": 51,
+      "production_lines": 51,
+      "items": 5,
+      "longest_function": 21,
+      "longest_function_name": "fmt",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/codec/src/event.rs": {
+      "lines": 167,
+      "production_lines": 167,
+      "items": 14,
+      "longest_function": 19,
+      "longest_function_name": "default",
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/codec/src/hash.rs": {
+      "lines": 144,
+      "production_lines": 110,
+      "items": 17,
+      "longest_function": 15,
+      "longest_function_name": "write",
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/codec/src/keys.rs": {
+      "lines": 133,
+      "production_lines": 88,
+      "items": 9,
+      "longest_function": 17,
+      "longest_function_name": "restore",
+      "functions_over_150": 0,
+      "undocumented_pub": 4
+    },
+    "crates/codec/src/lib.rs": {
+      "lines": 71,
+      "production_lines": 71,
+      "items": 21,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/codec/src/mask.rs": {
+      "lines": 524,
+      "production_lines": 341,
+      "items": 26,
+      "longest_function": 57,
+      "longest_function_name": "mask_with",
+      "functions_over_150": 0,
+      "undocumented_pub": 3
+    },
+    "crates/codec/src/resource.rs": {
+      "lines": 156,
+      "production_lines": 94,
+      "items": 7,
+      "longest_function": 18,
+      "longest_function_name": "host",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/codec/src/semconv.rs": {
+      "lines": 176,
+      "production_lines": 76,
+      "items": 4,
+      "longest_function": 16,
+      "longest_function_name": "key_name",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/codec/src/stack.rs": {
+      "lines": 116,
+      "production_lines": 73,
+      "items": 4,
+      "longest_function": 36,
+      "longest_function_name": "split_stack",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/codec/src/template.rs": {
+      "lines": 297,
+      "production_lines": 108,
+      "items": 6,
+      "longest_function": 35,
+      "longest_function_name": "next",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/codec/src/token.rs": {
+      "lines": 490,
+      "production_lines": 487,
+      "items": 53,
+      "longest_function": 45,
+      "longest_function_name": "of",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/codec/src/value.rs": {
+      "lines": 371,
+      "production_lines": 250,
+      "items": 15,
+      "longest_function": 48,
+      "longest_function_name": "canon_uuid",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/codec/src/varint.rs": {
+      "lines": 216,
+      "production_lines": 168,
+      "items": 20,
+      "longest_function": 24,
+      "longest_function_name": "uvarint",
+      "functions_over_150": 0,
+      "undocumented_pub": 15
+    },
+    "crates/codec/src/token/recent.rs": {
+      "lines": 106,
+      "production_lines": 65,
+      "items": 8,
+      "longest_function": 24,
+      "longest_function_name": "check_and_hold",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/codec/src/token/scan.rs": {
+      "lines": 365,
+      "production_lines": 251,
+      "items": 18,
+      "longest_function": 44,
+      "longest_function_name": "short_segment_tokens",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/codec/src/token/tests.rs": {
+      "lines": 591,
+      "production_lines": 0,
+      "items": 0,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/codec/src/column/attr.rs": {
+      "lines": 201,
+      "production_lines": 171,
+      "items": 4,
+      "longest_function": 74,
+      "longest_function_name": "encode_attr_column",
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/codec/src/column/decode_int.rs": {
+      "lines": 178,
+      "production_lines": 99,
+      "items": 4,
+      "longest_function": 61,
+      "longest_function_name": "decode_int_column",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/codec/src/column/decode_str.rs": {
+      "lines": 547,
+      "production_lines": 498,
+      "items": 20,
+      "longest_function": 159,
+      "longest_function_name": "for_each_value",
+      "functions_over_150": 1,
+      "undocumented_pub": 10
+    },
+    "crates/codec/src/column/dict.rs": {
+      "lines": 294,
+      "production_lines": 173,
+      "items": 12,
+      "longest_function": 49,
+      "longest_function_name": "decode_dict",
+      "functions_over_150": 0,
+      "undocumented_pub": 3
+    },
+    "crates/codec/src/column/encode.rs": {
+      "lines": 896,
+      "production_lines": 457,
+      "items": 12,
+      "longest_function": 176,
+      "longest_function_name": "encode_str_column_inner",
+      "functions_over_150": 1,
+      "undocumented_pub": 0
+    },
+    "crates/codec/src/column/global.rs": {
+      "lines": 213,
+      "production_lines": 182,
+      "items": 28,
+      "longest_function": 25,
+      "longest_function_name": "as_strs",
+      "functions_over_150": 0,
+      "undocumented_pub": 6
+    },
+    "crates/codec/src/column/opts.rs": {
+      "lines": 88,
+      "production_lines": 88,
+      "items": 3,
+      "longest_function": 11,
+      "longest_function_name": "default",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/codec/src/column/tags.rs": {
+      "lines": 104,
+      "production_lines": 104,
+      "items": 23,
+      "longest_function": 52,
+      "longest_function_name": "vtype_name",
+      "functions_over_150": 0,
+      "undocumented_pub": 17
+    },
+    "crates/codec/src/drain/config.rs": {
+      "lines": 55,
+      "production_lines": 55,
+      "items": 5,
+      "longest_function": 12,
+      "longest_function_name": "default",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/codec/src/drain/helpers.rs": {
+      "lines": 170,
+      "production_lines": 170,
+      "items": 10,
+      "longest_function": 25,
+      "longest_function_name": "matched_tokens",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/codec/src/drain/matcher.rs": {
+      "lines": 207,
+      "production_lines": 207,
+      "items": 8,
+      "longest_function": 110,
+      "longest_function_name": "matches",
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/codec/src/drain/miner.rs": {
+      "lines": 707,
+      "production_lines": 707,
+      "items": 29,
+      "longest_function": 112,
+      "longest_function_name": "restore",
+      "functions_over_150": 0,
+      "undocumented_pub": 7
+    },
+    "crates/codec/src/drain/render.rs": {
+      "lines": 144,
+      "production_lines": 144,
+      "items": 8,
+      "longest_function": 44,
+      "longest_function_name": "for_each_piece_kind",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/codec/src/drain/shape_tests.rs": {
+      "lines": 69,
+      "production_lines": 0,
+      "items": 0,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/codec/src/drain/stats.rs": {
+      "lines": 106,
+      "production_lines": 106,
+      "items": 7,
+      "longest_function": 22,
+      "longest_function_name": "snapshot",
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/codec/src/drain/tests.rs": {
+      "lines": 722,
+      "production_lines": 0,
+      "items": 0,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/codec/src/drain/types.rs": {
+      "lines": 128,
+      "production_lines": 128,
+      "items": 11,
+      "longest_function": 17,
+      "longest_function_name": "n_markers",
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/codec/src/block/build.rs": {
+      "lines": 363,
+      "production_lines": 137,
+      "items": 14,
+      "longest_function": 6,
+      "longest_function_name": "is_stack",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/codec/src/block/codecs.rs": {
+      "lines": 484,
+      "production_lines": 484,
+      "items": 22,
+      "longest_function": 61,
+      "longest_function_name": "compress_column",
+      "functions_over_150": 0,
+      "undocumented_pub": 9
+    },
+    "crates/codec/src/block/decode.rs": {
+      "lines": 338,
+      "production_lines": 338,
+      "items": 25,
+      "longest_function": 154,
+      "longest_function_name": "decode_block_filtered",
+      "functions_over_150": 1,
+      "undocumented_pub": 0
+    },
+    "crates/codec/src/block/format.rs": {
+      "lines": 114,
+      "production_lines": 114,
+      "items": 44,
+      "longest_function": 33,
+      "longest_function_name": "role_name",
+      "functions_over_150": 0,
+      "undocumented_pub": 37
+    },
+    "crates/codec/src/block/mod.rs": {
+      "lines": 68,
+      "production_lines": 68,
+      "items": 5,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/codec/src/block/probe.rs": {
+      "lines": 797,
+      "production_lines": 546,
+      "items": 12,
+      "longest_function": 173,
+      "longest_function_name": "block_may_contain",
+      "functions_over_150": 1,
+      "undocumented_pub": 0
+    },
+    "crates/codec/src/block/decode/columns.rs": {
+      "lines": 186,
+      "production_lines": 124,
+      "items": 7,
+      "longest_function": 31,
+      "longest_function_name": "decompress_columns",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/codec/src/block/decode/cursors.rs": {
+      "lines": 95,
+      "production_lines": 95,
+      "items": 6,
+      "longest_function": 33,
+      "longest_function_name": "skip",
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/codec/src/block/decode/filter.rs": {
+      "lines": 251,
+      "production_lines": 251,
+      "items": 14,
+      "longest_function": 37,
+      "longest_function_name": "holds_all",
+      "functions_over_150": 0,
+      "undocumented_pub": 3
+    },
+    "crates/codec/src/block/decode/group_columns.rs": {
+      "lines": 135,
+      "production_lines": 135,
+      "items": 5,
+      "longest_function": 49,
+      "longest_function_name": "decode",
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/codec/src/block/decode/header.rs": {
+      "lines": 251,
+      "production_lines": 251,
+      "items": 5,
+      "longest_function": 81,
+      "longest_function_name": "decode_header",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/codec/src/block/decode/memo.rs": {
+      "lines": 145,
+      "production_lines": 145,
+      "items": 5,
+      "longest_function": 48,
+      "longest_function_name": "can_match",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/codec/src/block/decode/output.rs": {
+      "lines": 237,
+      "production_lines": 237,
+      "items": 9,
+      "longest_function": 22,
+      "longest_function_name": "repackable",
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/codec/src/block/decode/plan.rs": {
+      "lines": 281,
+      "production_lines": 281,
+      "items": 15,
+      "longest_function": 63,
+      "longest_function_name": "for_filter",
+      "functions_over_150": 0,
+      "undocumented_pub": 3
+    },
+    "crates/codec/src/block/decode/preamble.rs": {
+      "lines": 286,
+      "production_lines": 250,
+      "items": 6,
+      "longest_function": 155,
+      "longest_function_name": "read_preamble",
+      "functions_over_150": 1,
+      "undocumented_pub": 2
+    },
+    "crates/codec/src/block/decode/streams.rs": {
+      "lines": 555,
+      "production_lines": 555,
+      "items": 19,
+      "longest_function": 115,
+      "longest_function_name": "read",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/codec/src/block/decode/walk.rs": {
+      "lines": 702,
+      "production_lines": 702,
+      "items": 15,
+      "longest_function": 145,
+      "longest_function_name": "pass",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/codec/src/block/build/builder.rs": {
+      "lines": 119,
+      "production_lines": 119,
+      "items": 10,
+      "longest_function": 22,
+      "longest_function_name": "new",
+      "functions_over_150": 0,
+      "undocumented_pub": 4
+    },
+    "crates/codec/src/block/build/compress.rs": {
+      "lines": 73,
+      "production_lines": 73,
+      "items": 2,
+      "longest_function": 40,
+      "longest_function_name": "compress_columns",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/codec/src/block/build/config.rs": {
+      "lines": 69,
+      "production_lines": 69,
+      "items": 7,
+      "longest_function": 11,
+      "longest_function_name": "default",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/codec/src/block/build/prepare.rs": {
+      "lines": 88,
+      "production_lines": 88,
+      "items": 9,
+      "longest_function": 18,
+      "longest_function_name": "of",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/codec/src/block/build/push.rs": {
+      "lines": 561,
+      "production_lines": 561,
+      "items": 11,
+      "longest_function": 148,
+      "longest_function_name": "push_analysed",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/codec/src/block/build/seal.rs": {
+      "lines": 634,
+      "production_lines": 634,
+      "items": 23,
+      "longest_function": 105,
+      "longest_function_name": "seal",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/codec/src/block/build/sealed.rs": {
+      "lines": 211,
+      "production_lines": 211,
+      "items": 12,
+      "longest_function": 61,
+      "longest_function_name": "count_rows",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/codec/src/block/build/seal/columns.rs": {
+      "lines": 198,
+      "production_lines": 198,
+      "items": 10,
+      "longest_function": 40,
+      "longest_function_name": "context_columns",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/util/src/fmt.rs": {
+      "lines": 185,
+      "production_lines": 101,
+      "items": 8,
+      "longest_function": 19,
+      "longest_function_name": "textwrap",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/util/src/host.rs": {
+      "lines": 47,
+      "production_lines": 28,
+      "items": 2,
+      "longest_function": 16,
+      "longest_function_name": "name",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/util/src/lib.rs": {
+      "lines": 38,
+      "production_lines": 38,
+      "items": 6,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/util/src/limits.rs": {
+      "lines": 133,
+      "production_lines": 89,
+      "items": 4,
+      "longest_function": 25,
+      "longest_function_name": "free_disk_bytes",
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/util/src/parallel.rs": {
+      "lines": 77,
+      "production_lines": 43,
+      "items": 1,
+      "longest_function": 22,
+      "longest_function_name": "map_indexed",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/util/src/stall.rs": {
+      "lines": 234,
+      "production_lines": 135,
+      "items": 11,
+      "longest_function": 18,
+      "longest_function_name": "failed",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/util/src/time.rs": {
+      "lines": 574,
+      "production_lines": 388,
+      "items": 18,
+      "longest_function": 60,
+      "longest_function_name": "parse_rfc3339",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/version/src/lib.rs": {
+      "lines": 44,
+      "production_lines": 44,
+      "items": 1,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/wire/src/forward.rs": {
+      "lines": 748,
+      "production_lines": 505,
+      "items": 29,
+      "longest_function": 70,
+      "longest_function_name": "parse_block",
+      "functions_over_150": 0,
+      "undocumented_pub": 14
+    },
+    "crates/wire/src/http1.rs": {
+      "lines": 745,
+      "production_lines": 599,
+      "items": 24,
+      "longest_function": 79,
+      "longest_function_name": "parse_head",
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/wire/src/lib.rs": {
+      "lines": 43,
+      "production_lines": 43,
+      "items": 6,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/wire/src/outbound.rs": {
+      "lines": 81,
+      "production_lines": 81,
+      "items": 4,
+      "longest_function": 27,
+      "longest_function_name": "block_frame",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/wire/src/proto.rs": {
+      "lines": 830,
+      "production_lines": 543,
+      "items": 62,
+      "longest_function": 75,
+      "longest_function_name": "parse_log_batch",
+      "functions_over_150": 0,
+      "undocumented_pub": 31
+    },
+    "crates/wire/src/templates.rs": {
+      "lines": 292,
+      "production_lines": 127,
+      "items": 4,
+      "longest_function": 34,
+      "longest_function_name": "template_to_codec",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/wire/src/transport.rs": {
+      "lines": 656,
+      "production_lines": 448,
+      "items": 40,
+      "longest_function": 42,
+      "longest_function_name": "bind",
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/config/src/ceilings.rs": {
+      "lines": 492,
+      "production_lines": 308,
+      "items": 15,
+      "longest_function": 147,
+      "longest_function_name": "check_ceilings",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/config/src/env.rs": {
+      "lines": 422,
+      "production_lines": 216,
+      "items": 8,
+      "longest_function": 15,
+      "longest_function_name": "apply_env",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/config/src/ingest.rs": {
+      "lines": 372,
+      "production_lines": 335,
+      "items": 13,
+      "longest_function": 27,
+      "longest_function_name": "default",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/config/src/lib.rs": {
+      "lines": 588,
+      "production_lines": 332,
+      "items": 30,
+      "longest_function": 32,
+      "longest_function_name": "apply_cli",
+      "functions_over_150": 0,
+      "undocumented_pub": 5
+    },
+    "crates/config/src/load.rs": {
+      "lines": 238,
+      "production_lines": 172,
+      "items": 8,
+      "longest_function": 61,
+      "longest_function_name": "parse",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/config/src/logging.rs": {
+      "lines": 109,
+      "production_lines": 109,
+      "items": 7,
+      "longest_function": 19,
+      "longest_function_name": "parse",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/config/src/profiles.rs": {
+      "lines": 306,
+      "production_lines": 161,
+      "items": 5,
+      "longest_function": 39,
+      "longest_function_name": "profile",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/config/src/query.rs": {
+      "lines": 246,
+      "production_lines": 174,
+      "items": 8,
+      "longest_function": 24,
+      "longest_function_name": "default",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/config/src/server.rs": {
+      "lines": 161,
+      "production_lines": 161,
+      "items": 8,
+      "longest_function": 17,
+      "longest_function_name": "default",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/config/src/severity.rs": {
+      "lines": 272,
+      "production_lines": 174,
+      "items": 14,
+      "longest_function": 30,
+      "longest_function_name": "deserialize",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/config/src/storage.rs": {
+      "lines": 215,
+      "production_lines": 203,
+      "items": 17,
+      "longest_function": 31,
+      "longest_function_name": "threshold",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/config/src/validate.rs": {
+      "lines": 453,
+      "production_lines": 290,
+      "items": 7,
+      "longest_function": 87,
+      "longest_function_name": "check_scalar_floors",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/otlp/src/blob.rs": {
+      "lines": 130,
+      "production_lines": 130,
+      "items": 6,
+      "longest_function": 30,
+      "longest_function_name": "blob_of",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/otlp/src/export.rs": {
+      "lines": 90,
+      "production_lines": 90,
+      "items": 4,
+      "longest_function": 28,
+      "longest_function_name": "log_record_from",
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/otlp/src/json.rs": {
+      "lines": 391,
+      "production_lines": 391,
+      "items": 20,
+      "longest_function": 55,
+      "longest_function_name": "json_record",
+      "functions_over_150": 0,
+      "undocumented_pub": 9
+    },
+    "crates/otlp/src/lib.rs": {
+      "lines": 111,
+      "production_lines": 108,
+      "items": 8,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/otlp/src/metrics.rs": {
+      "lines": 160,
+      "production_lines": 157,
+      "items": 8,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/otlp/src/model.rs": {
+      "lines": 137,
+      "production_lines": 137,
+      "items": 15,
+      "longest_function": 17,
+      "longest_function_name": "guard_body_size",
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/otlp/src/proto.rs": {
+      "lines": 206,
+      "production_lines": 206,
+      "items": 10,
+      "longest_function": 61,
+      "longest_function_name": "from_original_format",
+      "functions_over_150": 0,
+      "undocumented_pub": 4
+    },
+    "crates/otlp/src/render.rs": {
+      "lines": 51,
+      "production_lines": 51,
+      "items": 2,
+      "longest_function": 29,
+      "longest_function_name": "render_value",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/otlp/src/spans.rs": {
+      "lines": 141,
+      "production_lines": 138,
+      "items": 7,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/otlp/src/tests.rs": {
+      "lines": 852,
+      "production_lines": 0,
+      "items": 0,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/otlp/src/metrics/export.rs": {
+      "lines": 338,
+      "production_lines": 338,
+      "items": 16,
+      "longest_function": 79,
+      "longest_function_name": "read_row",
+      "functions_over_150": 0,
+      "undocumented_pub": 10
+    },
+    "crates/otlp/src/metrics/json.rs": {
+      "lines": 257,
+      "production_lines": 257,
+      "items": 15,
+      "longest_function": 48,
+      "longest_function_name": "json_metric",
+      "functions_over_150": 0,
+      "undocumented_pub": 11
+    },
+    "crates/otlp/src/metrics/keys.rs": {
+      "lines": 80,
+      "production_lines": 80,
+      "items": 28,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 8
+    },
+    "crates/otlp/src/metrics/order.rs": {
+      "lines": 55,
+      "production_lines": 55,
+      "items": 4,
+      "longest_function": 16,
+      "longest_function_name": "in_series_order",
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/otlp/src/metrics/point.rs": {
+      "lines": 180,
+      "production_lines": 180,
+      "items": 7,
+      "longest_function": 110,
+      "longest_function_name": "row",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/otlp/src/metrics/proto.rs": {
+      "lines": 167,
+      "production_lines": 167,
+      "items": 7,
+      "longest_function": 53,
+      "longest_function_name": "read_metric",
+      "functions_over_150": 0,
+      "undocumented_pub": 6
+    },
+    "crates/otlp/src/metrics/template.rs": {
+      "lines": 39,
+      "production_lines": 39,
+      "items": 1,
+      "longest_function": 22,
+      "longest_function_name": "templated",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/otlp/src/metrics/tests.rs": {
+      "lines": 479,
+      "production_lines": 0,
+      "items": 0,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/otlp/src/metrics/text.rs": {
+      "lines": 198,
+      "production_lines": 198,
+      "items": 15,
+      "longest_function": 33,
+      "longest_function_name": "unpack_exemplars",
+      "functions_over_150": 0,
+      "undocumented_pub": 10
+    },
+    "crates/otlp/src/spans/export.rs": {
+      "lines": 195,
+      "production_lines": 195,
+      "items": 11,
+      "longest_function": 74,
+      "longest_function_name": "rebuild_spans",
+      "functions_over_150": 0,
+      "undocumented_pub": 7
+    },
+    "crates/otlp/src/spans/json.rs": {
+      "lines": 127,
+      "production_lines": 127,
+      "items": 7,
+      "longest_function": 57,
+      "longest_function_name": "json_span",
+      "functions_over_150": 0,
+      "undocumented_pub": 4
+    },
+    "crates/otlp/src/spans/keys.rs": {
+      "lines": 73,
+      "production_lines": 73,
+      "items": 22,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/otlp/src/spans/lines.rs": {
+      "lines": 104,
+      "production_lines": 104,
+      "items": 4,
+      "longest_function": 32,
+      "longest_function_name": "number_line",
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/otlp/src/spans/proto.rs": {
+      "lines": 139,
+      "production_lines": 139,
+      "items": 8,
+      "longest_function": 46,
+      "longest_function_name": "span_from",
+      "functions_over_150": 0,
+      "undocumented_pub": 5
+    },
+    "crates/otlp/src/spans/renumber.rs": {
+      "lines": 296,
+      "production_lines": 296,
+      "items": 22,
+      "longest_function": 37,
+      "longest_function_name": "sweep",
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/otlp/src/spans/rows.rs": {
+      "lines": 265,
+      "production_lines": 265,
+      "items": 10,
+      "longest_function": 75,
+      "longest_function_name": "span_row",
+      "functions_over_150": 0,
+      "undocumented_pub": 3
+    },
+    "crates/otlp/src/spans/tests.rs": {
+      "lines": 1123,
+      "production_lines": 0,
+      "items": 0,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/store/src/blob.rs": {
+      "lines": 88,
+      "production_lines": 88,
+      "items": 7,
+      "longest_function": 26,
+      "longest_function_name": "read_at",
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/store/src/buckets.rs": {
+      "lines": 723,
+      "production_lines": 265,
+      "items": 14,
+      "longest_function": 54,
+      "longest_function_name": "split_window",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/store/src/cmd.rs": {
+      "lines": 606,
+      "production_lines": 606,
+      "items": 15,
+      "longest_function": 142,
+      "longest_function_name": "print_stats_text",
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/store/src/compact.rs": {
+      "lines": 904,
+      "production_lines": 435,
+      "items": 13,
+      "longest_function": 135,
+      "longest_function_name": "replace_blocks",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/store/src/day_file.rs": {
+      "lines": 490,
+      "production_lines": 272,
+      "items": 17,
+      "longest_function": 36,
+      "longest_function_name": "day_conn_for_stamp",
+      "functions_over_150": 0,
+      "undocumented_pub": 3
+    },
+    "crates/store/src/decode.rs": {
+      "lines": 302,
+      "production_lines": 302,
+      "items": 16,
+      "longest_function": 49,
+      "longest_function_name": "walk_rows",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/store/src/dictionaries.rs": {
+      "lines": 341,
+      "production_lines": 301,
+      "items": 22,
+      "longest_function": 34,
+      "longest_function_name": "save_templates",
+      "functions_over_150": 0,
+      "undocumented_pub": 3
+    },
+    "crates/store/src/forward.rs": {
+      "lines": 359,
+      "production_lines": 359,
+      "items": 23,
+      "longest_function": 35,
+      "longest_function_name": "save_forward_loss",
+      "functions_over_150": 0,
+      "undocumented_pub": 4
+    },
+    "crates/store/src/handle.rs": {
+      "lines": 307,
+      "production_lines": 234,
+      "items": 13,
+      "longest_function": 32,
+      "longest_function_name": "open_with",
+      "functions_over_150": 0,
+      "undocumented_pub": 3
+    },
+    "crates/store/src/headers.rs": {
+      "lines": 402,
+      "production_lines": 188,
+      "items": 11,
+      "longest_function": 35,
+      "longest_function_name": "column_report",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/store/src/lib.rs": {
+      "lines": 118,
+      "production_lines": 83,
+      "items": 24,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/store/src/query_cache.rs": {
+      "lines": 32,
+      "production_lines": 32,
+      "items": 2,
+      "longest_function": 13,
+      "longest_function_name": "query_cache_bytes",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/store/src/reindex.rs": {
+      "lines": 846,
+      "production_lines": 231,
+      "items": 2,
+      "longest_function": 143,
+      "longest_function_name": "reindex",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/store/src/retention.rs": {
+      "lines": 767,
+      "production_lines": 436,
+      "items": 20,
+      "longest_function": 71,
+      "longest_function_name": "enforce_retention",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/store/src/rollup.rs": {
+      "lines": 507,
+      "production_lines": 355,
+      "items": 12,
+      "longest_function": 132,
+      "longest_function_name": "rollup_catch_up",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/store/src/rollup_check.rs": {
+      "lines": 206,
+      "production_lines": 134,
+      "items": 6,
+      "longest_function": 54,
+      "longest_function_name": "rollup_check",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/store/src/rollup_query.rs": {
+      "lines": 1976,
+      "production_lines": 786,
+      "items": 33,
+      "longest_function": 88,
+      "longest_function_name": "counter_cut",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/store/src/rollup_red.rs": {
+      "lines": 461,
+      "production_lines": 190,
+      "items": 11,
+      "longest_function": 51,
+      "longest_function_name": "red_query",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/store/src/scan.rs": {
+      "lines": 731,
+      "production_lines": 463,
+      "items": 18,
+      "longest_function": 148,
+      "longest_function_name": "scan_blocks_lazy",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/store/src/schema.rs": {
+      "lines": 655,
+      "production_lines": 500,
+      "items": 14,
+      "longest_function": 60,
+      "longest_function_name": "stamp_versions",
+      "functions_over_150": 0,
+      "undocumented_pub": 3
+    },
+    "crates/store/src/stacks.rs": {
+      "lines": 134,
+      "production_lines": 134,
+      "items": 9,
+      "longest_function": 32,
+      "longest_function_name": "load_stacks",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/store/src/stats.rs": {
+      "lines": 447,
+      "production_lines": 358,
+      "items": 22,
+      "longest_function": 55,
+      "longest_function_name": "stats",
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/store/src/summaries.rs": {
+      "lines": 251,
+      "production_lines": 251,
+      "items": 17,
+      "longest_function": 35,
+      "longest_function_name": "blocks",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/store/src/testkit.rs": {
+      "lines": 901,
+      "production_lines": 0,
+      "items": 0,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/store/src/window.rs": {
+      "lines": 101,
+      "production_lines": 69,
+      "items": 7,
+      "longest_function": 8,
+      "longest_function_name": "new",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/store/src/write.rs": {
+      "lines": 742,
+      "production_lines": 394,
+      "items": 16,
+      "longest_function": 55,
+      "longest_function_name": "write_block",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/auth/src/lib.rs": {
+      "lines": 624,
+      "production_lines": 405,
+      "items": 23,
+      "longest_function": 33,
+      "longest_function_name": "write_query_token",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/ingest/src/file_ingest.rs": {
+      "lines": 205,
+      "production_lines": 205,
+      "items": 3,
+      "longest_function": 120,
+      "longest_function_name": "ingest_file",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/ingest/src/lib.rs": {
+      "lines": 41,
+      "production_lines": 41,
+      "items": 5,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/ingest/src/mined.rs": {
+      "lines": 659,
+      "production_lines": 560,
+      "items": 40,
+      "longest_function": 59,
+      "longest_function_name": "next",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/ingest/src/outbox.rs": {
+      "lines": 116,
+      "production_lines": 116,
+      "items": 7,
+      "longest_function": 12,
+      "longest_function_name": "new",
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/ingest/src/wal.rs": {
+      "lines": 220,
+      "production_lines": 143,
+      "items": 9,
+      "longest_function": 42,
+      "longest_function_name": "replay",
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/ingest/src/writer.rs": {
+      "lines": 379,
+      "production_lines": 372,
+      "items": 24,
+      "longest_function": 54,
+      "longest_function_name": "small_export",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/ingest/src/writer/admit.rs": {
+      "lines": 409,
+      "production_lines": 409,
+      "items": 9,
+      "longest_function": 133,
+      "longest_function_name": "repack",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/ingest/src/writer/capture.rs": {
+      "lines": 232,
+      "production_lines": 232,
+      "items": 16,
+      "longest_function": 33,
+      "longest_function_name": "flush_held",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/ingest/src/writer/conn.rs": {
+      "lines": 89,
+      "production_lines": 89,
+      "items": 6,
+      "longest_function": 5,
+      "longest_function_name": "text",
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/ingest/src/writer/dicts.rs": {
+      "lines": 129,
+      "production_lines": 129,
+      "items": 4,
+      "longest_function": 80,
+      "longest_function_name": "train_zdicts",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/ingest/src/writer/forward.rs": {
+      "lines": 384,
+      "production_lines": 384,
+      "items": 9,
+      "longest_function": 129,
+      "longest_function_name": "offer_upstream",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/ingest/src/writer/health.rs": {
+      "lines": 209,
+      "production_lines": 209,
+      "items": 11,
+      "longest_function": 50,
+      "longest_function_name": "publish_counters",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/ingest/src/writer/ingest_paths.rs": {
+      "lines": 670,
+      "production_lines": 670,
+      "items": 13,
+      "longest_function": 125,
+      "longest_function_name": "apply_export",
+      "functions_over_150": 0,
+      "undocumented_pub": 4
+    },
+    "crates/ingest/src/writer/lifecycle.rs": {
+      "lines": 282,
+      "production_lines": 282,
+      "items": 5,
+      "longest_function": 140,
+      "longest_function_name": "new",
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/ingest/src/writer/maintenance.rs": {
+      "lines": 196,
+      "production_lines": 196,
+      "items": 6,
+      "longest_function": 67,
+      "longest_function_name": "merge_blocks",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/ingest/src/writer/msg.rs": {
+      "lines": 152,
+      "production_lines": 152,
+      "items": 5,
+      "longest_function": 20,
+      "longest_function_name": "fmt",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/ingest/src/writer/peer.rs": {
+      "lines": 414,
+      "production_lines": 414,
+      "items": 11,
+      "longest_function": 76,
+      "longest_function_name": "on_hello",
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/ingest/src/writer/promote.rs": {
+      "lines": 33,
+      "production_lines": 33,
+      "items": 5,
+      "longest_function": 8,
+      "longest_function_name": "default",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/ingest/src/writer/run.rs": {
+      "lines": 257,
+      "production_lines": 257,
+      "items": 4,
+      "longest_function": 199,
+      "longest_function_name": "run",
+      "functions_over_150": 1,
+      "undocumented_pub": 0
+    },
+    "crates/ingest/src/writer/seal.rs": {
+      "lines": 192,
+      "production_lines": 192,
+      "items": 6,
+      "longest_function": 101,
+      "longest_function_name": "seal_if_any",
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/ingest/src/writer/tests.rs": {
+      "lines": 662,
+      "production_lines": 0,
+      "items": 0,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/ingest/src/writer/trace_context.rs": {
+      "lines": 406,
+      "production_lines": 406,
+      "items": 27,
+      "longest_function": 45,
+      "longest_function_name": "copy_into",
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/query/src/api.rs": {
+      "lines": 153,
+      "production_lines": 150,
+      "items": 9,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/cache.rs": {
+      "lines": 657,
+      "production_lines": 654,
+      "items": 27,
+      "longest_function": 87,
+      "longest_function_name": "key",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/query/src/cmd.rs": {
+      "lines": 737,
+      "production_lines": 737,
+      "items": 13,
+      "longest_function": 141,
+      "longest_function_name": "report_result",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/query/src/health.rs": {
+      "lines": 578,
+      "production_lines": 430,
+      "items": 18,
+      "longest_function": 73,
+      "longest_function_name": "write_ingest",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/lib.rs": {
+      "lines": 75,
+      "production_lines": 75,
+      "items": 9,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/scan.rs": {
+      "lines": 499,
+      "production_lines": 495,
+      "items": 22,
+      "longest_function": 18,
+      "longest_function_name": "parse",
+      "functions_over_150": 0,
+      "undocumented_pub": 3
+    },
+    "crates/query/src/summary.rs": {
+      "lines": 206,
+      "production_lines": 76,
+      "items": 8,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/tables.rs": {
+      "lines": 130,
+      "production_lines": 130,
+      "items": 8,
+      "longest_function": 37,
+      "longest_function_name": "load",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/throttle.rs": {
+      "lines": 441,
+      "production_lines": 340,
+      "items": 21,
+      "longest_function": 33,
+      "longest_function_name": "reserve",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/query/src/waterfall.rs": {
+      "lines": 122,
+      "production_lines": 119,
+      "items": 7,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/cmd/args.rs": {
+      "lines": 131,
+      "production_lines": 131,
+      "items": 3,
+      "longest_function": 18,
+      "longest_function_name": "parts",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/cache/tests.rs": {
+      "lines": 305,
+      "production_lines": 0,
+      "items": 0,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/waterfall/cmd.rs": {
+      "lines": 77,
+      "production_lines": 77,
+      "items": 3,
+      "longest_function": 25,
+      "longest_function_name": "run",
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/query/src/waterfall/fetch.rs": {
+      "lines": 221,
+      "production_lines": 221,
+      "items": 5,
+      "longest_function": 148,
+      "longest_function_name": "collect",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/query/src/waterfall/render.rs": {
+      "lines": 298,
+      "production_lines": 298,
+      "items": 11,
+      "longest_function": 92,
+      "longest_function_name": "findings_text",
+      "functions_over_150": 0,
+      "undocumented_pub": 3
+    },
+    "crates/query/src/waterfall/report.rs": {
+      "lines": 195,
+      "production_lines": 195,
+      "items": 14,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 12
+    },
+    "crates/query/src/waterfall/row.rs": {
+      "lines": 173,
+      "production_lines": 173,
+      "items": 16,
+      "longest_function": 27,
+      "longest_function_name": "read",
+      "functions_over_150": 0,
+      "undocumented_pub": 7
+    },
+    "crates/query/src/waterfall/shape.rs": {
+      "lines": 120,
+      "production_lines": 120,
+      "items": 7,
+      "longest_function": 34,
+      "longest_function_name": "unfinished_node",
+      "functions_over_150": 0,
+      "undocumented_pub": 6
+    },
+    "crates/query/src/waterfall/tests.rs": {
+      "lines": 629,
+      "production_lines": 0,
+      "items": 0,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/waterfall/tree.rs": {
+      "lines": 388,
+      "production_lines": 388,
+      "items": 12,
+      "longest_function": 182,
+      "longest_function_name": "rebuild",
+      "functions_over_150": 1,
+      "undocumented_pub": 1
+    },
+    "crates/query/src/scan/aggregate.rs": {
+      "lines": 353,
+      "production_lines": 353,
+      "items": 15,
+      "longest_function": 120,
+      "longest_function_name": "aggregate_block",
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/query/src/scan/buckets.rs": {
+      "lines": 279,
+      "production_lines": 279,
+      "items": 16,
+      "longest_function": 42,
+      "longest_function_name": "bucket_sorted_block",
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/query/src/scan/cost.rs": {
+      "lines": 83,
+      "production_lines": 83,
+      "items": 4,
+      "longest_function": 24,
+      "longest_function_name": "split_beats_the_scan",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/scan/counting_alloc.rs": {
+      "lines": 65,
+      "production_lines": 22,
+      "items": 2,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/query/src/scan/decode.rs": {
+      "lines": 84,
+      "production_lines": 84,
+      "items": 4,
+      "longest_function": 46,
+      "longest_function_name": "decode",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/scan/engine.rs": {
+      "lines": 494,
+      "production_lines": 494,
+      "items": 15,
+      "longest_function": 82,
+      "longest_function_name": "start",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/scan/filter.rs": {
+      "lines": 93,
+      "production_lines": 93,
+      "items": 1,
+      "longest_function": 65,
+      "longest_function_name": "row_filter",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/scan/flags.rs": {
+      "lines": 89,
+      "production_lines": 89,
+      "items": 6,
+      "longest_function": 19,
+      "longest_function_name": "origins_forced",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/scan/fold.rs": {
+      "lines": 220,
+      "production_lines": 220,
+      "items": 9,
+      "longest_function": 72,
+      "longest_function_name": "take",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/scan/names.rs": {
+      "lines": 188,
+      "production_lines": 188,
+      "items": 15,
+      "longest_function": 33,
+      "longest_function_name": "label_groups",
+      "functions_over_150": 0,
+      "undocumented_pub": 4
+    },
+    "crates/query/src/scan/render.rs": {
+      "lines": 79,
+      "production_lines": 79,
+      "items": 5,
+      "longest_function": 21,
+      "longest_function_name": "severity_name",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/scan/rollups.rs": {
+      "lines": 250,
+      "production_lines": 250,
+      "items": 3,
+      "longest_function": 112,
+      "longest_function_name": "histogram_from_rollups",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/scan/tally.rs": {
+      "lines": 92,
+      "production_lines": 92,
+      "items": 2,
+      "longest_function": 61,
+      "longest_function_name": "finish_stats",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/scan/tests.rs": {
+      "lines": 887,
+      "production_lines": 0,
+      "items": 0,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/scan/engine/batch.rs": {
+      "lines": 538,
+      "production_lines": 538,
+      "items": 14,
+      "longest_function": 155,
+      "longest_function_name": "stream_block",
+      "functions_over_150": 1,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/api/credential.rs": {
+      "lines": 88,
+      "production_lines": 88,
+      "items": 4,
+      "longest_function": 16,
+      "longest_function_name": "load_token",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/api/cursor.rs": {
+      "lines": 203,
+      "production_lines": 203,
+      "items": 8,
+      "longest_function": 60,
+      "longest_function_name": "parse_cursor",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/api/dispatch.rs": {
+      "lines": 176,
+      "production_lines": 176,
+      "items": 3,
+      "longest_function": 136,
+      "longest_function_name": "handle_request",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/api/parts.rs": {
+      "lines": 170,
+      "production_lines": 170,
+      "items": 12,
+      "longest_function": 72,
+      "longest_function_name": "into_opts",
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/query/src/api/render.rs": {
+      "lines": 223,
+      "production_lines": 223,
+      "items": 7,
+      "longest_function": 74,
+      "longest_function_name": "write_summary",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/api/request.rs": {
+      "lines": 139,
+      "production_lines": 139,
+      "items": 6,
+      "longest_function": 53,
+      "longest_function_name": "from_query_string",
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/query/src/api/serve.rs": {
+      "lines": 401,
+      "production_lines": 401,
+      "items": 15,
+      "longest_function": 173,
+      "longest_function_name": "serve_conn",
+      "functions_over_150": 1,
+      "undocumented_pub": 3
+    },
+    "crates/query/src/api/status.rs": {
+      "lines": 122,
+      "production_lines": 122,
+      "items": 4,
+      "longest_function": 46,
+      "longest_function_name": "metrics",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/api/stream.rs": {
+      "lines": 395,
+      "production_lines": 395,
+      "items": 16,
+      "longest_function": 88,
+      "longest_function_name": "stream_query",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/query/src/api/tests.rs": {
+      "lines": 59,
+      "production_lines": 0,
+      "items": 0,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/api/tests/admission.rs": {
+      "lines": 496,
+      "production_lines": 0,
+      "items": 0,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/api/tests/cors.rs": {
+      "lines": 224,
+      "production_lines": 0,
+      "items": 0,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/api/tests/damage.rs": {
+      "lines": 150,
+      "production_lines": 0,
+      "items": 0,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/api/tests/front_ends.rs": {
+      "lines": 229,
+      "production_lines": 0,
+      "items": 0,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/api/tests/harness.rs": {
+      "lines": 392,
+      "production_lines": 0,
+      "items": 0,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/api/tests/health.rs": {
+      "lines": 154,
+      "production_lines": 0,
+      "items": 0,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/api/tests/identity.rs": {
+      "lines": 190,
+      "production_lines": 0,
+      "items": 0,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/api/tests/paging.rs": {
+      "lines": 253,
+      "production_lines": 0,
+      "items": 0,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/api/tests/refusals.rs": {
+      "lines": 143,
+      "production_lines": 0,
+      "items": 0,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/api/tests/streaming.rs": {
+      "lines": 276,
+      "production_lines": 0,
+      "items": 0,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/api/tests/summary.rs": {
+      "lines": 201,
+      "production_lines": 0,
+      "items": 0,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/query/src/summary/cmd.rs": {
+      "lines": 208,
+      "production_lines": 208,
+      "items": 7,
+      "longest_function": 49,
+      "longest_function_name": "run_diff",
+      "functions_over_150": 0,
+      "undocumented_pub": 6
+    },
+    "crates/query/src/summary/diff.rs": {
+      "lines": 446,
+      "production_lines": 446,
+      "items": 22,
+      "longest_function": 74,
+      "longest_function_name": "diff",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/query/src/summary/facets.rs": {
+      "lines": 190,
+      "production_lines": 190,
+      "items": 12,
+      "longest_function": 94,
+      "longest_function_name": "facets",
+      "functions_over_150": 0,
+      "undocumented_pub": 4
+    },
+    "crates/query/src/summary/first_seen.rs": {
+      "lines": 121,
+      "production_lines": 121,
+      "items": 5,
+      "longest_function": 70,
+      "longest_function_name": "first_seen",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/query/src/summary/print.rs": {
+      "lines": 271,
+      "production_lines": 271,
+      "items": 13,
+      "longest_function": 93,
+      "longest_function_name": "print_diff",
+      "functions_over_150": 0,
+      "undocumented_pub": 9
+    },
+    "crates/query/src/summary/stats.rs": {
+      "lines": 169,
+      "production_lines": 169,
+      "items": 8,
+      "longest_function": 52,
+      "longest_function_name": "rate_test",
+      "functions_over_150": 0,
+      "undocumented_pub": 3
+    },
+    "crates/query/src/summary/summaries.rs": {
+      "lines": 185,
+      "production_lines": 185,
+      "items": 18,
+      "longest_function": 31,
+      "longest_function_name": "open",
+      "functions_over_150": 0,
+      "undocumented_pub": 3
+    },
+    "crates/detect/src/baseline.rs": {
+      "lines": 1031,
+      "production_lines": 658,
+      "items": 52,
+      "longest_function": 34,
+      "longest_function_name": "explain",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/detect/src/cmd.rs": {
+      "lines": 84,
+      "production_lines": 81,
+      "items": 10,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/detect/src/findings.rs": {
+      "lines": 687,
+      "production_lines": 165,
+      "items": 19,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/detect/src/fingerprint.rs": {
+      "lines": 916,
+      "production_lines": 501,
+      "items": 30,
+      "longest_function": 52,
+      "longest_function_name": "canonical",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/detect/src/lib.rs": {
+      "lines": 45,
+      "production_lines": 45,
+      "items": 5,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/detect/src/rules.rs": {
+      "lines": 145,
+      "production_lines": 142,
+      "items": 5,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/detect/src/cmd/anomaly.rs": {
+      "lines": 77,
+      "production_lines": 77,
+      "items": 6,
+      "longest_function": 47,
+      "longest_function_name": "declared_record",
+      "functions_over_150": 0,
+      "undocumented_pub": 3
+    },
+    "crates/detect/src/cmd/blocks.rs": {
+      "lines": 355,
+      "production_lines": 355,
+      "items": 4,
+      "longest_function": 176,
+      "longest_function_name": "scan_block_row",
+      "functions_over_150": 1,
+      "undocumented_pub": 0
+    },
+    "crates/detect/src/cmd/changes.rs": {
+      "lines": 46,
+      "production_lines": 46,
+      "items": 1,
+      "longest_function": 37,
+      "longest_function_name": "read_changes",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/detect/src/cmd/cli.rs": {
+      "lines": 110,
+      "production_lines": 110,
+      "items": 1,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/detect/src/cmd/counters.rs": {
+      "lines": 76,
+      "production_lines": 76,
+      "items": 1,
+      "longest_function": 65,
+      "longest_function_name": "counter_detectors",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/detect/src/cmd/engine.rs": {
+      "lines": 161,
+      "production_lines": 161,
+      "items": 2,
+      "longest_function": 143,
+      "longest_function_name": "detect",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/detect/src/cmd/printing.rs": {
+      "lines": 260,
+      "production_lines": 260,
+      "items": 4,
+      "longest_function": 94,
+      "longest_function_name": "print_report",
+      "functions_over_150": 0,
+      "undocumented_pub": 4
+    },
+    "crates/detect/src/cmd/readings.rs": {
+      "lines": 98,
+      "production_lines": 98,
+      "items": 4,
+      "longest_function": 29,
+      "longest_function_name": "paths_seen",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/detect/src/cmd/report.rs": {
+      "lines": 86,
+      "production_lines": 86,
+      "items": 3,
+      "longest_function": 40,
+      "longest_function_name": "band_rows",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/detect/src/cmd/suppress.rs": {
+      "lines": 33,
+      "production_lines": 33,
+      "items": 1,
+      "longest_function": 28,
+      "longest_function_name": "parse_rule",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/detect/src/cmd/tests.rs": {
+      "lines": 329,
+      "production_lines": 0,
+      "items": 0,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/detect/src/findings/card.rs": {
+      "lines": 127,
+      "production_lines": 127,
+      "items": 11,
+      "longest_function": 26,
+      "longest_function_name": "headline",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/detect/src/findings/finding.rs": {
+      "lines": 272,
+      "production_lines": 272,
+      "items": 12,
+      "longest_function": 54,
+      "longest_function_name": "sentence",
+      "functions_over_150": 0,
+      "undocumented_pub": 3
+    },
+    "crates/detect/src/findings/settings.rs": {
+      "lines": 86,
+      "production_lines": 86,
+      "items": 6,
+      "longest_function": 24,
+      "longest_function_name": "default",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/detect/src/findings/shortlist.rs": {
+      "lines": 342,
+      "production_lines": 342,
+      "items": 9,
+      "longest_function": 81,
+      "longest_function_name": "score",
+      "functions_over_150": 0,
+      "undocumented_pub": 3
+    },
+    "crates/detect/src/findings/suppress.rs": {
+      "lines": 148,
+      "production_lines": 148,
+      "items": 14,
+      "longest_function": 32,
+      "longest_function_name": "load",
+      "functions_over_150": 0,
+      "undocumented_pub": 6
+    },
+    "crates/detect/src/findings/words.rs": {
+      "lines": 51,
+      "production_lines": 51,
+      "items": 3,
+      "longest_function": 23,
+      "longest_function_name": "duration_words",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/detect/src/rules/common.rs": {
+      "lines": 114,
+      "production_lines": 114,
+      "items": 12,
+      "longest_function": 17,
+      "longest_function_name": "counts",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/detect/src/rules/declared.rs": {
+      "lines": 402,
+      "production_lines": 402,
+      "items": 17,
+      "longest_function": 105,
+      "longest_function_name": "checkpoint_findings",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/detect/src/rules/drift.rs": {
+      "lines": 143,
+      "production_lines": 143,
+      "items": 8,
+      "longest_function": 25,
+      "longest_function_name": "step_for",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/detect/src/rules/paths.rs": {
+      "lines": 74,
+      "production_lines": 74,
+      "items": 3,
+      "longest_function": 43,
+      "longest_function_name": "path_findings",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/detect/src/rules/rate.rs": {
+      "lines": 89,
+      "production_lines": 89,
+      "items": 3,
+      "longest_function": 33,
+      "longest_function_name": "judge_one",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/detect/src/rules/tests.rs": {
+      "lines": 504,
+      "production_lines": 0,
+      "items": 0,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/receivers/src/lib.rs": {
+      "lines": 35,
+      "production_lines": 35,
+      "items": 2,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/receivers/src/net.rs": {
+      "lines": 19,
+      "production_lines": 19,
+      "items": 2,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/receivers/src/otlp_receiver.rs": {
+      "lines": 16,
+      "production_lines": 16,
+      "items": 3,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/receivers/src/net/forwarder.rs": {
+      "lines": 60,
+      "production_lines": 57,
+      "items": 6,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/receivers/src/net/listener.rs": {
+      "lines": 723,
+      "production_lines": 447,
+      "items": 11,
+      "longest_function": 193,
+      "longest_function_name": "handle_frame",
+      "functions_over_150": 1,
+      "undocumented_pub": 1
+    },
+    "crates/receivers/src/net/forwarder/backfill.rs": {
+      "lines": 53,
+      "production_lines": 53,
+      "items": 2,
+      "longest_function": 36,
+      "longest_function_name": "request_block",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/receivers/src/net/forwarder/connection.rs": {
+      "lines": 398,
+      "production_lines": 398,
+      "items": 5,
+      "longest_function": 149,
+      "longest_function_name": "session",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/receivers/src/net/forwarder/credential.rs": {
+      "lines": 47,
+      "production_lines": 47,
+      "items": 5,
+      "longest_function": 16,
+      "longest_function_name": "load",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/receivers/src/net/forwarder/frames.rs": {
+      "lines": 194,
+      "production_lines": 194,
+      "items": 6,
+      "longest_function": 82,
+      "longest_function_name": "write_item",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/receivers/src/net/forwarder/queue.rs": {
+      "lines": 64,
+      "production_lines": 64,
+      "items": 1,
+      "longest_function": 37,
+      "longest_function_name": "enqueue",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/receivers/src/net/forwarder/task.rs": {
+      "lines": 102,
+      "production_lines": 102,
+      "items": 2,
+      "longest_function": 66,
+      "longest_function_name": "run",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/receivers/src/net/forwarder/tests.rs": {
+      "lines": 45,
+      "production_lines": 0,
+      "items": 0,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/receivers/src/otlp_receiver/admit.rs": {
+      "lines": 154,
+      "production_lines": 154,
+      "items": 10,
+      "longest_function": 31,
+      "longest_function_name": "oversized",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/receivers/src/otlp_receiver/grpc.rs": {
+      "lines": 279,
+      "production_lines": 279,
+      "items": 21,
+      "longest_function": 41,
+      "longest_function_name": "admit",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/receivers/src/otlp_receiver/http.rs": {
+      "lines": 396,
+      "production_lines": 396,
+      "items": 11,
+      "longest_function": 95,
+      "longest_function_name": "handle_request",
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/agent/src/advise.rs": {
+      "lines": 96,
+      "production_lines": 93,
+      "items": 10,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/agent/src/auth.rs": {
+      "lines": 162,
+      "production_lines": 162,
+      "items": 1,
+      "longest_function": 141,
+      "longest_function_name": "run",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/agent/src/cli.rs": {
+      "lines": 365,
+      "production_lines": 301,
+      "items": 3,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 3
+    },
+    "crates/agent/src/logging.rs": {
+      "lines": 184,
+      "production_lines": 184,
+      "items": 16,
+      "longest_function": 44,
+      "longest_function_name": "format_event",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/agent/src/main.rs": {
+      "lines": 341,
+      "production_lines": 341,
+      "items": 13,
+      "longest_function": 94,
+      "longest_function_name": "run_ingest_file",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/agent/src/probe.rs": {
+      "lines": 1252,
+      "production_lines": 719,
+      "items": 30,
+      "longest_function": 100,
+      "longest_function_name": "render",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/agent/src/serve.rs": {
+      "lines": 462,
+      "production_lines": 431,
+      "items": 16,
+      "longest_function": 55,
+      "longest_function_name": "bind_probe",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/agent/src/advise/analysis.rs": {
+      "lines": 469,
+      "production_lines": 469,
+      "items": 16,
+      "longest_function": 182,
+      "longest_function_name": "add_column",
+      "functions_over_150": 1,
+      "undocumented_pub": 5
+    },
+    "crates/agent/src/advise/cli.rs": {
+      "lines": 62,
+      "production_lines": 62,
+      "items": 3,
+      "longest_function": 18,
+      "longest_function_name": "parse_size",
+      "functions_over_150": 0,
+      "undocumented_pub": 2
+    },
+    "crates/agent/src/advise/driver.rs": {
+      "lines": 174,
+      "production_lines": 174,
+      "items": 3,
+      "longest_function": 166,
+      "longest_function_name": "run",
+      "functions_over_150": 1,
+      "undocumented_pub": 1
+    },
+    "crates/agent/src/advise/encodings.rs": {
+      "lines": 392,
+      "production_lines": 392,
+      "items": 12,
+      "longest_function": 147,
+      "longest_function_name": "scalar_candidates",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/agent/src/advise/header.rs": {
+      "lines": 113,
+      "production_lines": 113,
+      "items": 3,
+      "longest_function": 52,
+      "longest_function_name": "parse_groups",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/agent/src/advise/print.rs": {
+      "lines": 246,
+      "production_lines": 246,
+      "items": 4,
+      "longest_function": 116,
+      "longest_function_name": "print_encoding_section",
+      "functions_over_150": 0,
+      "undocumented_pub": 1
+    },
+    "crates/agent/src/advise/report.rs": {
+      "lines": 64,
+      "production_lines": 64,
+      "items": 3,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 3
+    },
+    "crates/agent/src/advise/sample.rs": {
+      "lines": 117,
+      "production_lines": 117,
+      "items": 4,
+      "longest_function": 53,
+      "longest_function_name": "run_config",
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    },
+    "crates/agent/src/advise/tests.rs": {
+      "lines": 194,
+      "production_lines": 0,
+      "items": 0,
+      "longest_function": 0,
+      "longest_function_name": null,
+      "functions_over_150": 0,
+      "undocumented_pub": 0
+    }
+  },
+  "totals": {
+    "files": 290,
+    "production_lines": 58276,
+    "files_over_1500": 0,
+    "files_over_800": 0,
+    "functions_over_150": 13,
+    "longest_file": 786,
+    "most_items_in_a_file": 62,
+    "longest_function": 199,
+    "undocumented_pub": 499
+  }
+}

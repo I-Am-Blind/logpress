@@ -1,0 +1,533 @@
+name: CI
+
+# Every job but macos runs on logpress-vm, three self-hosted runners sharing
+# one arm64 Ubuntu host: nothing is installed with apt-get, tools live under
+# the runner's home rather than the service PATH, scratch goes under
+# $RUNNER_TEMP, and scripts/ci-target.sh caches target/ per runner and job.
+
+on:
+  push:
+    branches: [main]
+    # A release tag runs every job against the tagged commit, `macos` included.
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  rust:
+    name: Rust (fmt, clippy, test)
+    runs-on: [self-hosted, logpress-vm]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Keep target/ between runs
+        run: scripts/ci-target.sh target
+
+      # rustup installs into ~/.cargo/bin and pipx into ~/.local/bin, neither on the runner service's PATH.
+      - name: Put cargo and ruff on PATH
+        run: |
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Show toolchain
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          cargo --version
+          rustfmt --version
+          cargo clippy --version
+
+      # Checked before make ci starts, so a missing tool fails here by name.
+      - name: The host has what make ci needs
+        run: |
+          missing=""
+          for tool in cargo-nextest ruff shellcheck sqlite3; do
+            command -v "$tool" > /dev/null || missing="$missing $tool"
+          done
+          test -z "$missing" \
+            || { echo "::error::the runner host is missing:$missing"; exit 1; }
+
+      # One entry point, so CI and a developer run the same thing.
+      - name: Verify
+        run: make ci
+
+  # The one job on GitHub's billed macOS runner, since what differs from Linux is underneath the source (fsync, flock, SQLite, jemalloc); runs only by hand or on a release tag.
+  macos:
+    name: macOS arm64 (test)
+    runs-on: macos-14
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Put cargo on PATH
+        run: echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Show toolchain
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          cargo --version
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install nextest
+        uses: taiki-e/install-action@nextest
+
+      # --profile ci's retries = 2 covers a known flake: a writer thread's group-commit fsyncs under contention, worse on a 3-core runner.
+      - name: Test
+        run: cargo nextest run --workspace --profile ci
+
+  msrv:
+    name: MSRV
+    runs-on: [self-hosted, logpress-vm]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Keep target/ between runs
+        run: scripts/ci-target.sh target
+
+      # The floor is declared once, in Cargo.toml, and read from there, so the manifest and this job can't drift apart.
+      - name: Read the declared floor
+        id: msrv
+        run: |
+          v=$(sed -n 's/^rust-version *= *"\(.*\)".*/\1/p' Cargo.toml)
+          test -n "$v" || { echo "no rust-version in Cargo.toml"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      # A no-op once the host has the toolchain, which is every run after the first.
+      - name: Install it
+        run: |
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          "$HOME/.cargo/bin/rustup" toolchain install "${{ steps.msrv.outputs.version }}" \
+            --profile minimal --no-self-update
+
+      # RUSTUP_TOOLCHAIN outranks rust-toolchain.toml's stable pin; without it this would silently test whatever stable is today.
+      - name: Build on the floor
+        env:
+          RUSTUP_TOOLCHAIN: ${{ steps.msrv.outputs.version }}
+        run: |
+          rustc --version
+          cargo check --workspace --locked --all-targets
+
+  # The only advisory check in the repository; not part of make ci, since it fetches RUSTSEC and is meant to turn red overnight without a commit.
+  deny:
+    name: Dependencies (advisories, licences)
+    runs-on: [self-hosted, logpress-vm]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Put cargo on PATH
+        run: echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      # Installed into the shared ~/.cargo/bin the first time the host lacks it, reused after.
+      - name: Is cargo-deny on the host
+        id: deny
+        run: |
+          if command -v cargo-deny > /dev/null; then
+            echo "have=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: taiki-e/install-action@cargo-deny
+        if: steps.deny.outputs.have != 'true'
+
+      # --all-features matches deny.toml's [graph] all-features = true, so an optional dependency can't skip the check by being off by default.
+      - name: Engine dependencies
+        run: cargo deny --all-features check
+
+      # Named explicitly since neither its manifest nor its policy is the root's; runs even if the engine check failed, so one run reports both.
+      - name: Desktop app dependencies
+        if: ${{ !cancelled() }}
+        run: >-
+          cargo deny --manifest-path client/src-tauri/Cargo.toml --all-features
+          --config client/src-tauri/deny.toml check
+
+  publish:
+    name: Publishable
+    runs-on: [self-hosted, logpress-vm]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Put cargo on PATH
+        run: echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      # For the SDK licence check at the end.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      # A cargo home of its own, unlike the compiling jobs: cargo treats a crate it has already unpacked as up to date by version alone.
+      - name: A fresh cargo home
+        run: echo "CARGO_HOME=$RUNNER_TEMP/cargo-home" >> "$GITHUB_ENV"
+
+      # The one workspace crate with no crates.io version yet, so the one safe to dry-run against the real registry.
+      - name: Dry-run the codec
+        run: cargo publish --dry-run --locked -p logpress-codec
+
+      # Packaging the workspace, not `cargo package -p` alone, builds each crate against its dependencies' tarballs and proves build.rs degrades without .git.
+      - name: Package the workspace
+        run: cargo package --workspace --locked
+
+      # Read from the manifests, not listed here, so a new crate is checked the day it appears.
+      - name: The crates that can be published
+        id: crates
+        run: |
+          names=$(cargo metadata --no-deps --format-version 1 --locked \
+                    | jq -r '.packages[] | select(.publish != []) | .name' \
+                    | sort | tr '\n' ' ')
+          echo "$names"
+          echo "names=$names" >> "$GITHUB_OUTPUT"
+
+      # The root README is about the binary, the wrong crates.io page for a library; cargo copies one in silently if a crate doesn't name its own.
+      - name: A crate that ships a readme ships its own
+        run: |
+          for c in ${{ steps.crates.outputs.names }}; do
+            crate=$(ls "target/package/$c"-*.crate)
+            dir=$(basename "$crate" .crate)
+            tar xzOf "$crate" "$dir/README.md" > "$RUNNER_TEMP/shipped.md" 2>/dev/null \
+              || continue
+            head -1 "$RUNNER_TEMP/shipped.md" | grep -qx "# $c" \
+              || { echo "::error::$c ships the project readme, not its own:"; \
+                   head -1 "$RUNNER_TEMP/shipped.md"; exit 1; }
+          done
+
+      # Asserted on the built tarball, not the working tree, since that's what's published and a packed LICENSE symlink would carry no text.
+      - name: Each crate ships the licence it declares
+        run: |
+          fail=0
+          while read -r c lic; do
+            crate=$(ls "target/package/$c"-*.crate)
+            dir=$(basename "$crate" .crate)
+            case "$lic" in
+              AGPL-3.0-only) want="GNU AFFERO GENERAL PUBLIC LICENSE" ;;
+              *) echo "::error::$c declares $lic, which this step has no text for"
+                 fail=1; continue ;;
+            esac
+            if ! tar xzOf "$crate" "$dir/LICENSE" > "$RUNNER_TEMP/shipped-license" 2>/dev/null; then
+              echo "::error::$c ships no LICENSE"
+              fail=1
+            elif ! grep -q "$want" "$RUNNER_TEMP/shipped-license"; then
+              echo "::error::$c declares $lic and ships a LICENSE that is not it"
+              fail=1
+            fi
+          done < <(cargo metadata --no-deps --format-version 1 --locked \
+                     | jq -r '.packages[] | select(.publish != []) | "\(.name) \(.license)"')
+          exit "$fail"
+
+      # npm won't warn about a missing or invalid license field, and a published version is immutable, so a mistake here is permanent.
+      - name: Each SDK ships and declares Apache-2.0
+        run: |
+          for d in sdk/node sdk/node/otel; do
+            test -f "$d/LICENSE" || { echo "$d ships no LICENSE"; exit 1; }
+            grep -q "Apache License" "$d/LICENSE" \
+              || { echo "$d/LICENSE is not the Apache licence"; exit 1; }
+            node -e 'const l=require("./"+process.argv[1]+"/package.json").license;
+                     if (l !== "Apache-2.0") {
+                       console.error(process.argv[1]+" declares license "+l+", want Apache-2.0");
+                       process.exit(1);
+                     }' "$d"
+          done
+
+  placeholders:
+    name: No placeholders
+    runs-on: [self-hosted, logpress-vm]
+    steps:
+      - uses: actions/checkout@v7
+
+      # The bracket keeps this file from matching its own pattern.
+      - name: No unfilled maintainer placeholder
+        run: |
+          if git grep -nE 'TODO\([m]aintainer\)'; then
+            echo "::error::a maintainer placeholder is still in the tree"
+            exit 1
+          fi
+
+  versions:
+    name: One version
+    runs-on: [self-hosted, logpress-vm]
+    steps:
+      - uses: actions/checkout@v7
+
+      # The checks below compare inside node.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      # The engine, both SDKs and the desktop app ship together and carry one number, so e.g. @logpress/node@0.2.0 can't talk to a published logpress 0.1.0 agent.
+      - name: Everything carries the workspace version
+        run: |
+          # The anchor keeps this off `logpress-codec = { ..., version = ... }` lines.
+          v=$(sed -n 's/^version *= *"\([^"]*\)".*/\1/p' Cargo.toml | head -1)
+          test -n "$v" || { echo "::error::no version in [workspace.package]"; exit 1; }
+          echo "workspace version: $v"
+
+          fail=0
+
+          # cargo publish would catch a mismatch too, but only on release day.
+          bad=$(sed -n 's/^\(logpress-[a-z]*\) *=.*version *= *"\([^"]*\)".*/\1 \2/p' Cargo.toml \
+                  | awk -v v="$v" '$2 != v')
+          if [ -n "$bad" ]; then
+            echo "::error::[workspace.dependencies] entries not at $v: $bad"
+            fail=1
+          fi
+
+          # npm version <v> moves package.json and both package-lock.json copies together; a hand edit to package.json moves only one.
+          for p in sdk/node sdk/node/otel client; do
+            # shellcheck disable=SC2016
+            node -e '
+              const p = process.argv[1], want = process.argv[2];
+              const pkg = require("./" + p + "/package.json");
+              const lock = require("./" + p + "/package-lock.json");
+              const seen = {
+                "package.json": pkg.version,
+                "package-lock.json .version": lock.version,
+                "package-lock.json .packages[\"\"].version": lock.packages[""].version,
+              };
+              let bad = 0;
+              for (const [where, got] of Object.entries(seen)) {
+                if (got !== want) {
+                  console.error(`::error::${p}/${where} is ${got}, want ${want} -- run \`npm version ${want}\` in ${p}`);
+                  bad = 1;
+                }
+              }
+              process.exit(bad);
+            ' "$p" "$v" || fail=1
+          done
+
+          exit "$fail"
+
+      # client/src-tauri declares its own workspace, so it can't inherit [workspace.package] and carries the number itself; Tauri stamps bundles from it.
+      - name: The desktop app carries the workspace version
+        run: |
+          v=$(sed -n 's/^version *= *"\([^"]*\)".*/\1/p' Cargo.toml | head -1)
+          fail=0
+
+          c=$(sed -n 's/^version *= *"\([^"]*\)".*/\1/p' client/src-tauri/Cargo.toml | head -1)
+          if [ "$c" != "$v" ]; then
+            echo "::error::client/src-tauri/Cargo.toml is $c, want $v"
+            fail=1
+          fi
+
+          # shellcheck disable=SC2016
+          node -e '
+            const want = process.argv[1];
+            const conf = require("./client/src-tauri/tauri.conf.json");
+            if (!("version" in conf)) process.exit(0);
+            const got = conf.version.endsWith(".json")
+              ? require("./client/src-tauri/" + conf.version).version
+              : conf.version;
+            if (got !== want) {
+              console.error(`::error::client/src-tauri/tauri.conf.json resolves to ${got}, want ${want}`);
+              process.exit(1);
+            }
+          ' "$v" || fail=1
+
+          exit "$fail"
+
+  node:
+    name: Node SDK
+    runs-on: [self-hosted, logpress-vm]
+    defaults:
+      run:
+        working-directory: sdk/node
+    steps:
+      - uses: actions/checkout@v7
+
+      # package.json declares engines.node >= 22; this tests the floor. No cache: npm, since the host's ~/.npm persists and is shared already.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Install
+        run: npm ci
+
+      # `npm test` runs `npm run build` first, so a type error fails here too.
+      - name: Test
+        run: npm test
+
+      # Checks the tarball npm pack actually produces, not the working tree's dist/; files is all that stands between the two. Runs after Test, which builds dist/.
+      - name: What `npm pack` actually produces
+        run: |
+          name=$(node -p "require('./package.json').name.replace('@','').replace('/','-')")
+          ver=$(node -p "require('./package.json').version")
+          tgz="$RUNNER_TEMP/$name-$ver.tgz"
+          npm pack --pack-destination "$RUNNER_TEMP"
+          test -f "$tgz" || { echo "::error::npm pack did not produce $tgz"; exit 1; }
+
+          tar tzf "$tgz" | sed 's#^package/##' | grep -v '/$' | sort > "$RUNNER_TEMP/shipped"
+          cat "$RUNNER_TEMP/shipped"
+
+          # LICENSING.md's Apache claim rests on the published tarball holding only dist/, README.md, package.json and LICENSE.
+          if grep -vE '^(dist/|package\.json$|README\.md$|LICENSE$)' "$RUNNER_TEMP/shipped"; then
+            echo "::error::the above paths are outside dist/, README.md, package.json and LICENSE -- see LICENSING.md"
+            exit 1
+          fi
+
+          # npm includes LICENSE regardless of `files`, pinned since it's the licence grant for half the shipped surface.
+          tar xzOf "$tgz" package/LICENSE | grep -q "Apache License" \
+            || { echo "::error::the tarball ships no Apache licence"; exit 1; }
+
+          # A missing `exports` entry point installs fine and throws ERR_MODULE_NOT_FOUND on require.
+          # shellcheck disable=SC2016
+          node -e '
+            const fs = require("node:fs");
+            const shipped = new Set(fs.readFileSync(process.argv[1], "utf8").trim().split("\n"));
+            const pkg = require("./package.json");
+            let bad = 0;
+            const walk = (v) => {
+              if (typeof v === "string") {
+                const p = v.replace(/^\.\//, "");
+                if (!shipped.has(p)) { console.error(`::error::exports names ${v}, which the tarball does not contain`); bad = 1; }
+              } else if (v && typeof v === "object") {
+                for (const k of Object.keys(v)) walk(v[k]);
+              }
+            };
+            walk(pkg.exports);
+            for (const k of ["main", "module", "types"]) walk(pkg[k]);
+            process.exit(bad);
+          ' "$RUNNER_TEMP/shipped"
+
+  distro:
+    name: Node distro (@logpress/otel)
+    runs-on: [self-hosted, logpress-vm]
+    defaults:
+      run:
+        working-directory: sdk/node/otel
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Keep target/ between runs
+        working-directory: .
+        run: scripts/ci-target.sh target
+
+      # The floor package.json declares, as in the `node` job.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Put cargo on PATH
+        run: echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      # The end-to-end tests send records to a real agent, so the binary must exist first.
+      - name: Build the agent
+        working-directory: .
+        run: cargo build --release
+
+      - name: Install
+        run: npm ci
+
+      - name: Test
+        run: npm test
+
+      # The same gate as the `node` job's, kept as a copy rather than a composite action so it's readable from the job that runs it.
+      - name: What `npm pack` actually produces
+        run: |
+          name=$(node -p "require('./package.json').name.replace('@','').replace('/','-')")
+          ver=$(node -p "require('./package.json').version")
+          tgz="$RUNNER_TEMP/$name-$ver.tgz"
+          npm pack --pack-destination "$RUNNER_TEMP"
+          test -f "$tgz" || { echo "::error::npm pack did not produce $tgz"; exit 1; }
+
+          tar tzf "$tgz" | sed 's#^package/##' | grep -v '/$' | sort > "$RUNNER_TEMP/shipped"
+          cat "$RUNNER_TEMP/shipped"
+
+          if grep -vE '^(dist/|package\.json$|README\.md$|LICENSE$)' "$RUNNER_TEMP/shipped"; then
+            echo "::error::the above paths are outside dist/, README.md, package.json and LICENSE -- see LICENSING.md"
+            exit 1
+          fi
+
+          tar xzOf "$tgz" package/LICENSE | grep -q "Apache License" \
+            || { echo "::error::the tarball ships no Apache licence"; exit 1; }
+
+          # shellcheck disable=SC2016
+          node -e '
+            const fs = require("node:fs");
+            const shipped = new Set(fs.readFileSync(process.argv[1], "utf8").trim().split("\n"));
+            const pkg = require("./package.json");
+            let bad = 0;
+            const walk = (v) => {
+              if (typeof v === "string") {
+                const p = v.replace(/^\.\//, "");
+                if (!shipped.has(p)) { console.error(`::error::exports names ${v}, which the tarball does not contain`); bad = 1; }
+              } else if (v && typeof v === "object") {
+                for (const k of Object.keys(v)) walk(v[k]);
+              }
+            };
+            walk(pkg.exports);
+            for (const k of ["main", "module", "types"]) walk(pkg[k]);
+            process.exit(bad);
+          ' "$RUNNER_TEMP/shipped"
+
+  # make client-check compiles client/src-tauri's own workspace and runs the app's JS unit tests; release.yml's older-image build is what proves the shipped webview.
+  client:
+    name: Desktop app
+    runs-on: [self-hosted, logpress-vm]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Keep target/ between runs
+        run: scripts/ci-target.sh target client/src-tauri/target
+
+      - name: Put cargo on PATH
+        run: echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      # Tauri's Linux build links the system webview through pkg-config; this names the missing headers if the host lacks them.
+      - name: The host has the webview's headers
+        run: |
+          pkg-config --exists webkit2gtk-4.1 \
+            || { echo "::error::the runner host is missing libwebkit2gtk-4.1-dev"; exit 1; }
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Install
+        working-directory: client
+        run: npm ci
+
+      # tauri-build copies the sidecar bundle.externalBin names; a debug build is enough since the check never runs it.
+      - name: Stage an engine
+        run: |
+          cargo build --locked -p logpress-agent --bin logpress
+          client/scripts/stage-engine.sh target/debug/logpress
+
+      - name: Check
+        run: make client-check
+
+  image:
+    name: Container image
+    runs-on: [self-hosted, logpress-vm]
+    # Not on pull requests: the release-profile build is minutes, for a file that changes rarely; a broken Dockerfile is caught on merge instead.
+    if: github.event_name != 'pull_request'
+    # One Docker daemon serves every runner, so the run id and attempt tag this build to keep concurrent runs from testing each other's image.
+    env:
+      IMAGE: logpress:ci-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # Nothing is pushed and no registry credential is available; publishing is a manual step in docs/RELEASING.md.
+      - name: Build
+        run: |
+          # crates/version/build.rs stamps LP_BUILD_DATE from this, so two builds of one commit produce identical binaries.
+          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+          docker build --build-arg "SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH" -t "$IMAGE" .
+
+      - name: It runs as the unprivileged user, and carries its licence
+        run: |
+          docker run --rm "$IMAGE" --version
+          # stats opens the image's declared volume, so this fails if the uid can't write there; --rm cleans up the anonymous volume.
+          docker run --rm "$IMAGE" stats
+          # LICENSING.md requires every published artefact to carry the licence text that covers it.
+          docker run --rm --entrypoint sh "$IMAGE" -c \
+            'grep -q "GNU AFFERO GENERAL PUBLIC LICENSE" /usr/share/doc/logpress/LICENSE' \
+            || { echo "::error::the image ships no AGPL text"; exit 1; }
+
+      # The host keeps every image it builds until something removes it.
+      - name: Remove the image
+        if: always()
+        run: docker image rm --force "$IMAGE" 2> /dev/null || true

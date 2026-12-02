@@ -1,0 +1,31 @@
+{
+  "note": "Head-to-head on real production logs rather than the synthetic generator. Same bytes to both stores: Loghub-2.0 Spark, 16,075,117 lines, ingested through logpress's mined path, which is the same raw text SigNoz receives. Measured 2026-08-19.",
+  "why_this_corpus": "The recorded SigNoz comparisons all run on bench/gen_synthetic.py, and that generator emits no monotone integers, so VT_INT_DELTA moves exactly zero bytes on it. Those comparisons cannot show a gain that is worth 36% on this corpus, which is why the real-log comparison is the one to quote for storage.",
+  "corpus": {
+    "name": "Loghub-2.0 Spark",
+    "raw_bytes": 1629352119,
+    "lines": 16075117,
+    "templates": 491
+  },
+  "signoz_logs_v2": {
+    "clickhouse_version": "25.5.6",
+    "rows": 16075117,
+    "on_disk_bytes": 337156693,
+    "ratio_vs_raw": 4.83,
+    "schema": "stock logs_v2, verified against SigNoz's Go migration by bench/signoz-baseline/check_schema.py"
+  },
+  "logpress": {
+    "on_disk_bytes": 24629248,
+    "ratio_vs_raw": 66.16,
+    "before_int_delta_bytes": 38690816,
+    "before_ratio_vs_raw": 42.11
+  },
+  "delta": {
+    "logpress_smaller_by": 13.69,
+    "logpress_smaller_by_before_int_delta": 8.71,
+    "bytes_saved": 312527445,
+    "saved_as_pct_of_signoz": 92.7
+  },
+  "headline": "On real Spark logs logpress stores 13.7x less than stock SigNoz (24,629,248 vs 337,156,693 bytes), up from 8.7x before successive differences. The synthetic comparison reads 2.5x on the raw path, so it understates the codec on real logs by a wide margin.",
+  "caveat": "This is stock SigNoz. A self-tuned SigNoz -- dropping the per-row ULID, which is 25.3% of its storage, and raising ZSTD -- closes a large part of any such gap, as recorded in the earlier variant measurements. The honest claim is against the default configuration people actually run."
+}

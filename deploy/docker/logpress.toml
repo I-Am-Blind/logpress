@@ -1,0 +1,26 @@
+# The container image's own config, baked in at /etc/logpress/logpress.toml,
+# the last place config discovery looks (docs/CONFIGURATION.md): a mounted
+# file, a LOGPRESS_* variable or a flag all override it.
+#
+# Copy logpress.toml.example (at /usr/share/doc/logpress/ in the image) for
+# the full annotated set of keys; unknown keys here are errors.
+
+[server]
+# Set here, not as LOGPRESS_DATA, so an operator's own config file can still override it.
+data_dir = "/var/lib/logpress"
+
+# OTLP ingest is off, matching the binary's defaults; both listeners are
+# unauthenticated (SECURITY.md), so enable only where your own senders can
+# reach them. 0.0.0.0, not 127.0.0.1, since a container's loopback is
+# reachable from nothing else.
+#
+# otlp_listen = "tcp:0.0.0.0:4318"
+# otlp_grpc_listen = "tcp:0.0.0.0:4317"
+
+# The probe (/healthz, /readyz, /metrics). On here, unlike the binary's own
+# default, since there's no host inside a container to collide with, and an
+# image with no health check is a problem for Docker, Kubernetes and Compose
+# alike. 0.0.0.0 for the same reason as the OTLP lines above. Unauthenticated
+# and reports build version, uptime, writer progress and free space, so only
+# publish 9110 where that's acceptable.
+probe_listen = "tcp:0.0.0.0:9110"

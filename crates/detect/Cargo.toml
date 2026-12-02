@@ -1,0 +1,41 @@
+[package]
+name = "logpress-detect"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Anomaly detection over a logpress store: what a signal normally does, what changed, and whether it is worth saying"
+repository = "https://github.com/logpress/logpress"
+keywords = ["anomaly-detection", "observability", "log-analysis", "alerting", "baseline"]
+categories = ["command-line-utilities", "database-implementations"]
+
+# The top of the library stack. `logpress-query` is here because the id tables
+# a block cannot be decoded without belong to the reader that loads them, and
+# this is a second reader of the same tables; nothing here writes.
+[dependencies]
+logpress-codec.workspace = true
+logpress-config.workspace = true
+logpress-otlp.workspace = true
+logpress-query.workspace = true
+logpress-store.workspace = true
+logpress-util.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+clap = { version = "4", features = ["derive"] }
+
+# The four examples are measurement harnesses, not demonstrations: each one
+# drives the detectors over a real corpus and writes the JSON a report in
+# `bench/` renders. Declared here, not inherited, so
+# `cargo build -p logpress-detect --examples` works on its own.
+[dev-dependencies]
+# `tests/findings.rs` writes a suppression file and reads it back: the two
+# gates it covers are about a real file on a real disk.
+tempfile = "3"
+# `examples/baseline.rs` reads a store's `meta.db` directly: the question it
+# measures, how long a band takes to settle, comes from minute counters and
+# never opens a day file.
+rusqlite = { version = "0.40", features = ["bundled"] }
+
+[lints]
+workspace = true

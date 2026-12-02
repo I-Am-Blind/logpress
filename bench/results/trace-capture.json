@@ -1,0 +1,289 @@
+{
+  "verdict": "GO. At the measured error rate of 0.01 the feature is very nearly free: 1.008x the stored bytes with the governor out of reach, and 1.003x at the shipped one, against a filter that saves 2.036x. Every line of every failed request came back and none was altered (4240 lines across 530 requests). With every request failing the governor held the store to 1.003x the filter alone at the shipped quota, against 1.836x without it, and still left a whole request of each distinct error. The worst throughput reading was 0.987x, against a negative control that came out 0.995x on the same runs.",
+  "findings": [
+    "Coverage decides how often you get context, not what it costs. From 0.25 to 1 coverage the ungoverned cost moved 1.005x to 1.008x -- nothing -- while the failures that came back whole went from 129 to 530 of the same 530. An untraced line has no request to be put back with, and the minimum severity had already dealt with it.",
+    "The governor is the whole feature during a storm and almost nothing the rest of the time. At a 0.01 error rate it changed the store by 0.005 of a ratio point. With every request failing it is the difference between 1.003x and 1.836x -- the whole of the inversion Marick described, and it is not a small one.",
+    "Rationing per error shape rather than in total is what makes the bound safe to have. With 50000 requests failing through 2 distinct errors, each error still kept its full allowance of whole requests, at the tight quota ({'request {method} {path} failed with {status} after {ms}ms': 2, 'payment {paymentId} declined by {provider}: {reason}': 2}) and at the shipped one ({'request {method} {path} failed with {status} after {ms}ms': 64, 'payment {paymentId} declined by {provider}: {reason}': 64}). A global cap of the same size would have spent itself on whichever error arrived first.",
+    "The filter's own saving falls as trace coverage rises -- 2.904x at 0.25 against 2.036x at 1 -- because the lines that survive it are then carrying 128-bit trace ids, which are the one thing the column encodings cannot compress. That is a cost of trace coverage, not of this feature, but anyone reading these two numbers together should know which one moved.",
+    "Putting lines back makes the store slightly cheaper per event, not dearer: 26.371 bytes an event with the filter alone against 25.009 with context. The restored lines are the repetitive ones the filter had removed, so they compress better than what is left without them. The same starvation effect `bench/results/buffer-ceiling.json` found, running the other way.",
+    "Throughput, and what the method can honestly say. Deltas are the median of per-round ratios with both halves measured seconds apart, because comparing the best of one arm against the best of another compares two different minutes of a machine three other builds are also using. The negative control -- the base binary against itself -- came out 0.995x, so 0.5% is the floor. With the feature off ingest read 1.008x; with it on it read 0.987x against the same binary running the filter alone. The worse of the two is 1.3% down. Anything within 0.5% of 1.0 is the method rather than the change, and a cost smaller than that would not have been visible here at all."
+  ],
+  "question": "What does keeping a failed request's other lines cost, and does the governor stop that inverting during a storm?",
+  "harness": "bench/trace-capture/measure.py",
+  "reproduce": "/tmp/lp-tc-ab/build.sh && python3 bench/trace-capture/measure.py --baseline-bin /tmp/lp-tc-ab/base-logpress --bin /tmp/lp-tc-ab/new-logpress --loadgen /tmp/lp-tc-ab/loadgen",
+  "measured": "2026-08-22",
+  "gates": {
+    "completeness": true,
+    "storm_bounded": true,
+    "storm_leaves_one_of_each_error": true,
+    "feature_off_within_1_percent": true,
+    "context_within_2_percent": true
+  },
+  "workload": {
+    "generator": "crates/agent/examples/loadgen.rs --correlated --zipf --trace-attr all --trace-field",
+    "events_per_run": 400000,
+    "lines_per_request": 8,
+    "kept_by_the_filter_alone": "one WARN a request, plus one ERROR when it fails",
+    "error_shape": "exactly one ERROR line per failing request, at the payment step for 30% of them and at the response step for the rest, so both the lines-before and the lines-after paths run",
+    "agent_settings": "shipped defaults, compaction off so the surface is what ingest itself produced, retention off because the generator stamps its events in November 2023"
+  },
+  "reduction": [
+    {
+      "trace_coverage": 0.25,
+      "error_rate": 0.01,
+      "unfiltered": {
+        "events_stored": 400000,
+        "stored_bytes": 2121851,
+        "dir_bytes": 2555908,
+        "bytes_per_stored_event": 5.305,
+        "trace_context_lines": 0,
+        "trace_context_requests": 0,
+        "trace_context_governed": 0
+      },
+      "requests": 50000,
+      "errored_requests": 530,
+      "filter": {
+        "events_stored": 50530,
+        "stored_bytes": 730650,
+        "dir_bytes": 868356,
+        "bytes_per_stored_event": 14.46,
+        "trace_context_lines": 0,
+        "trace_context_requests": 0,
+        "trace_context_governed": 0
+      },
+      "filter_and_context": {
+        "events_stored": 51172,
+        "stored_bytes": 733434,
+        "dir_bytes": 868356,
+        "bytes_per_stored_event": 14.333,
+        "trace_context_lines": 642,
+        "trace_context_requests": 107,
+        "trace_context_governed": 22
+      },
+      "context_ungoverned": {
+        "events_stored": 51304,
+        "stored_bytes": 734147,
+        "dir_bytes": 872452,
+        "bytes_per_stored_event": 14.31,
+        "trace_context_lines": 774,
+        "trace_context_requests": 129,
+        "trace_context_governed": 0
+      },
+      "reduction_filter_only": 2.904,
+      "reduction_with_context": 2.893,
+      "context_costs": 1.004,
+      "context_costs_ungoverned": 1.005
+    },
+    {
+      "trace_coverage": 0.5,
+      "error_rate": 0.01,
+      "unfiltered": {
+        "events_stored": 400000,
+        "stored_bytes": 2324199,
+        "dir_bytes": 2768900,
+        "bytes_per_stored_event": 5.81,
+        "trace_context_lines": 0,
+        "trace_context_requests": 0,
+        "trace_context_governed": 0
+      },
+      "requests": 50000,
+      "errored_requests": 530,
+      "filter": {
+        "events_stored": 50530,
+        "stored_bytes": 934407,
+        "dir_bytes": 1085444,
+        "bytes_per_stored_event": 18.492,
+        "trace_context_lines": 0,
+        "trace_context_requests": 0,
+        "trace_context_governed": 0
+      },
+      "filter_and_context": {
+        "events_stored": 51298,
+        "stored_bytes": 938500,
+        "dir_bytes": 1089540,
+        "bytes_per_stored_event": 18.295,
+        "trace_context_lines": 768,
+        "trace_context_requests": 128,
+        "trace_context_governed": 140
+      },
+      "context_ungoverned": {
+        "events_stored": 52138,
+        "stored_bytes": 940993,
+        "dir_bytes": 1093636,
+        "bytes_per_stored_event": 18.048,
+        "trace_context_lines": 1608,
+        "trace_context_requests": 268,
+        "trace_context_governed": 0
+      },
+      "reduction_filter_only": 2.487,
+      "reduction_with_context": 2.477,
+      "context_costs": 1.004,
+      "context_costs_ungoverned": 1.007
+    },
+    {
+      "trace_coverage": 1.0,
+      "error_rate": 0.01,
+      "unfiltered": {
+        "events_stored": 400000,
+        "stored_bytes": 2713327,
+        "dir_bytes": 3186692,
+        "bytes_per_stored_event": 6.783,
+        "trace_context_lines": 0,
+        "trace_context_requests": 0,
+        "trace_context_governed": 0
+      },
+      "requests": 50000,
+      "errored_requests": 530,
+      "filter": {
+        "events_stored": 50530,
+        "stored_bytes": 1332549,
+        "dir_bytes": 1515524,
+        "bytes_per_stored_event": 26.371,
+        "trace_context_lines": 0,
+        "trace_context_requests": 0,
+        "trace_context_governed": 0
+      },
+      "filter_and_context": {
+        "events_stored": 51298,
+        "stored_bytes": 1336641,
+        "dir_bytes": 1519620,
+        "bytes_per_stored_event": 26.056,
+        "trace_context_lines": 768,
+        "trace_context_requests": 128,
+        "trace_context_governed": 402
+      },
+      "context_ungoverned": {
+        "events_stored": 53710,
+        "stored_bytes": 1343223,
+        "dir_bytes": 1523716,
+        "bytes_per_stored_event": 25.009,
+        "trace_context_lines": 3180,
+        "trace_context_requests": 530,
+        "trace_context_governed": 0
+      },
+      "reduction_filter_only": 2.036,
+      "reduction_with_context": 2.03,
+      "context_costs": 1.003,
+      "context_costs_ungoverned": 1.008
+    }
+  ],
+  "completeness": {
+    "requests": 50000,
+    "requests_that_failed": 530,
+    "lines_in_failed_requests": 4240,
+    "missing_lines_in_failed_requests": 0,
+    "altered_or_invented_lines_in_failed_requests": 0,
+    "lines_kept_from_a_request_that_did_not_fail": 0,
+    "untraced_lines_missing": 0,
+    "untraced_lines_invented": 0,
+    "passed": true,
+    "governor": "out of reach on purpose: completeness and the storm bound are opposite requirements, so this measures the hold rather than the quota",
+    "requests_governed": 0,
+    "lines_put_back": 3180
+  },
+  "storm": {
+    "requests": 50000,
+    "errored_requests": 50000,
+    "distinct_error_shapes": 2,
+    "governor_bound_note": "quota x error shapes x blocks. The budget is spent per shape and refreshed when a block seals, so the block count is part of the bound.",
+    "stored_bytes_filter_only": 1488562,
+    "stored_bytes_ungoverned": 2733587,
+    "storm_cost_without_the_governor": 1.836,
+    "tight": {
+      "quota_per_error_shape_per_block": 2,
+      "blocks": 1,
+      "whole_requests_by_error_shape": {
+        "request {method} {path} failed with {status} after {ms}ms": 2,
+        "payment {paymentId} declined by {provider}: {reason}": 2
+      },
+      "whole_requests_total": 4,
+      "governor_bound": 4,
+      "requests_governed": 49996,
+      "requests_granted": 4,
+      "lines_put_back": 24,
+      "stored_bytes": 1489038,
+      "storm_cost": 1.0
+    },
+    "shipped": {
+      "quota_per_error_shape_per_block": 64,
+      "blocks": 1,
+      "whole_requests_by_error_shape": {
+        "request {method} {path} failed with {status} after {ms}ms": 64,
+        "payment {paymentId} declined by {provider}: {reason}": 64
+      },
+      "whole_requests_total": 128,
+      "governor_bound": 128,
+      "requests_governed": 49872,
+      "requests_granted": 128,
+      "lines_put_back": 768,
+      "stored_bytes": 1492915,
+      "storm_cost": 1.003
+    },
+    "error_lines_stored": 100000
+  },
+  "throughput": {
+    "note": "events a second, end to end: the generator's first byte to the agent's exit, which is after the last queued frame has been applied and the block sealed. Best of the rounds rather than the mean, because a slow run is another process on this machine and a fast one is not.",
+    "rounds": 7,
+    "events_per_run": 2000000,
+    "events_per_sec": {
+      "base_off": 461787.1,
+      "new_off": 465549.3,
+      "control_off": 462534.7,
+      "new_filter": 633914.4,
+      "new_filter_and_context": 630715.9
+    },
+    "all_samples": {
+      "base_off": [
+        453514.7,
+        460617.2,
+        460617.2,
+        457247.4,
+        460405.2,
+        461787.1,
+        460723.3
+      ],
+      "new_off": [
+        461680.5,
+        460405.2,
+        464360.3,
+        463392.0,
+        459558.8,
+        461467.5,
+        465549.3
+      ],
+      "control_off": [
+        462534.7,
+        453926.5,
+        458610.4,
+        458085.2,
+        454338.9,
+        456725.3,
+        458295.1
+      ],
+      "new_filter": [
+        633914.4,
+        629128.7,
+        630517.0,
+        625586.5,
+        627155.8,
+        631113.9,
+        633713.6
+      ],
+      "new_filter_and_context": [
+        627155.8,
+        627549.4,
+        615953.2,
+        630715.9,
+        609570.3,
+        610314.3,
+        625782.2
+      ]
+    },
+    "feature_off_delta": 1.008,
+    "resolution_floor": 0.995,
+    "context_delta_against_the_filter": 0.987,
+    "best_of_note": "`events_per_sec` is the best of the rounds, for scale. The deltas are not computed from it -- see below.",
+    "reading_the_deltas": "each delta is the median of the per-round ratios, both halves of a pair measured seconds apart. Below 1.0 is slower. `resolution_floor` is the base binary against itself, so a delta no further from 1.0 than that was produced by the method rather than by the change."
+  },
+  "elapsed_seconds": 203.9
+}

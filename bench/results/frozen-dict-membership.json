@@ -1,0 +1,78 @@
+{
+  "note": "Testing the premise of idea 3 in docs/COMPRESSION-IDEAS.md: freeze block-dictionary membership after the block-wide pre-intern pass so no column can add entries while being encoded, removing the order-dependent cascade. Gated by LOGPRESS_FREEZE_DICT, off by default. Measured 2026-08-19.",
+  "verdict": "net negative, and decisively so on HDFS. Off by default; the flag is kept so the number is reproducible.",
+  "corpora": [
+    {
+      "name": "spark",
+      "unfrozen_bytes": 24629248,
+      "frozen_bytes": 24170496,
+      "change_pct": -1.86
+    },
+    {
+      "name": "hadoop",
+      "unfrozen_bytes": 1024000,
+      "frozen_bytes": 1101824,
+      "change_pct": 7.6
+    },
+    {
+      "name": "openstack",
+      "unfrozen_bytes": 2867200,
+      "frozen_bytes": 3117056,
+      "change_pct": 8.71
+    },
+    {
+      "name": "hdfs",
+      "unfrozen_bytes": 72204288,
+      "frozen_bytes": 100343808,
+      "change_pct": 38.97
+    },
+    {
+      "name": "thunderbird",
+      "unfrozen_bytes": 72159232,
+      "frozen_bytes": 83288064,
+      "change_pct": 15.42
+    }
+  ],
+  "mechanism": {
+    "comment": "The advisor shows exactly what happens on Hadoop. Columns denied the dictionary do not fall back gracefully -- they fall back to front coding and frame-of-reference at far higher cost.",
+    "hadoop_analysed_columns": {
+      "dict": {
+        "unfrozen": {
+          "cols": 193,
+          "bytes": 205388
+        },
+        "frozen": {
+          "cols": 84,
+          "bytes": 41931
+        }
+      },
+      "front": {
+        "unfrozen": {
+          "cols": 241,
+          "bytes": 428814
+        },
+        "frozen": {
+          "cols": 322,
+          "bytes": 680590
+        }
+      },
+      "int_for": {
+        "unfrozen": {
+          "cols": 94,
+          "bytes": 50806
+        },
+        "frozen": {
+          "cols": 109,
+          "bytes": 132514
+        }
+      }
+    }
+  },
+  "what_this_says_about_idea_3": "Removing the cascade is not the win on its own; the cascade is not the dominant effect. The pre-intern pass admits a string using DictBuilder::worth_interning, which estimates the non-dictionary alternative as len/2 - 3. That estimate is far too pessimistic about how much the dictionary is worth: strings it rejects are ones individual columns still find much cheaper to reference than to front-code. Freezing membership on top of that estimate starves those columns.\n\nSo the ordering of idea 3's two parts is wrong as written. The prerequisite is its own second corollary -- replace the len/2 - 3 estimate with each column's actual best non-dictionary cost, which needs the per-column candidate scan to run before membership is decided. Freezing is only safe once membership is decided on real costs. Until then, letting columns intern as they go is a better rule than any global filter tested here, cascade and all.",
+  "headline": "Freezing membership costs 39.0% on HDFS, 15.4% on Thunderbird, 8.7% on OpenStack and 7.6% on Hadoop, and saves 1.9% on Spark: +22.6% in aggregate, 172,883,968 -> 212,021,248 bytes. The cascade is real but it is cheaper than the alternative.",
+  "aggregate": {
+    "unfrozen_bytes": 172883968,
+    "frozen_bytes": 212021248,
+    "change_pct": 22.64
+  }
+}

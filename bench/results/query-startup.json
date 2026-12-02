@@ -1,0 +1,164 @@
+{
+  "question": "What does a query pay before it reads its first block, and how much of that is the size of the store rather than the size of the answer?",
+  "answer": "On a 30-day store it was 12.7 ms, of which 11.8 ms was reading the stack table of every day file. It is now 0.41 ms, and it no longer grows with the number of days held: 30 days costs 1.05x what 1 day costs, against 11.8x before.",
+  "date": "2026-08-21",
+  "machine": "darwin 25.5.0, arm64",
+  "why": "query::run loaded the templates, the stack table, the global dictionary and the trained zstd dictionaries before a single block was read. load_stacks opened every day file in the data directory and scanned its stacks table; load_global_dict decompressed every stored chunk. Both are the size of the store, not the size of the answer, so a --limit 1 paid for them in full. Every query benchmark in bench/results was taken on a single-day store, so none of it was visible: logpress ingest-file synthesises timestamps from a fixed base, and day files are named from event timestamps, so a file ingest produces exactly one day file however many times it is run.",
+  "what_changed": {
+    "stacks": "A block names its frame hashes in its own payload, and Store::write_block writes a block's frames to the same day file as the block. So the frames one block needs are a primary-key lookup in one known file, and StackFrames fetches them there when the block is about to be decoded. Frame hashes are content-addressed, so an entry fetched for one day answers for every other and the cache is keyed by hash alone.",
+    "global_dictionary": "GlobalStrings reads the chunk index at startup -- chunk, first id, count, and not the blobs -- and decompresses a chunk only when a block cites an id inside it.",
+    "how_a_block_is_asked": "block::decode_refs walks the block header and directory and decompresses two of its columns, the stack hashes and the block dictionary, and returns the hashes and global ids the block cites. It shares its header walk with decode_header and decode_block_filtered rather than being a fourth copy of it.",
+    "left_alone": "Templates and trained zstd dictionaries are still loaded whole. Measured at 0.3 ms and 0.007 ms, neither of which moves with the number of days held, so there was nothing to win."
+  },
+  "method": {
+    "corpora": "Built over OTLP/HTTP, which is the only ingest path that takes the event's own timestamp. The four stack corpora seal a block every 1,000 events so each day holds several; the two dictionary corpora seal one block a day, because a value has to recur inside a block before the block dictionary interns it and recur across blocks before the global dictionary takes it.",
+    "measurement": "logpress query --since 2020-01-01T00:00:00Z --limit 1, reading startup_ms from the QUERYSTATS line. The two binaries are alternated run by run across all five corpora, 21 rounds, median of each.",
+    "before_arm": "The same tree with the same instrumentation and the eager loads restored, so both arms report startup_ms and the only difference is what is loaded when. Alternating matters: an earlier attempt that ran one arm to completion and then the other reported a full scan 8% slower where alternating measured 3%, which was the machine, not the change."
+  },
+  "corpora": {
+    "1_day": {
+      "day_files": 1,
+      "blocks": 5,
+      "events": 5000,
+      "frame_blocks": 504,
+      "global_entries": 0
+    },
+    "30_days": {
+      "day_files": 30,
+      "blocks": 150,
+      "events": 150000,
+      "frame_blocks": 15102,
+      "global_entries": 3319,
+      "note": "almost every stack trace has its own frame block, which is the worst case for the stack side table"
+    },
+    "30_days_one_file": {
+      "day_files": 1,
+      "blocks": 150,
+      "events": 150000,
+      "frame_blocks": 11794,
+      "note": "the same events with every timestamp inside one day, so it separates the per-file cost from the per-row cost"
+    },
+    "30_days_frames_repeat": {
+      "day_files": 30,
+      "blocks": 150,
+      "events": 150000,
+      "frame_blocks": 1170,
+      "note": "39 frame blocks per day, which is the shape the stack side table exists for"
+    },
+    "5_days_large_dictionary": {
+      "day_files": 5,
+      "blocks": 5,
+      "events": 600000,
+      "global_entries": 30000,
+      "chunks": 4,
+      "note": "blocks here really do cite the dictionary; a build with the chunk fetch disabled fails to decode them"
+    },
+    "8_days_dictionary_uncited": {
+      "day_files": 8,
+      "blocks": 8,
+      "events": 480000,
+      "global_entries": 57000,
+      "chunks": 7,
+      "note": "a large dictionary that no block cites, because each value appears too few times in a block for the block dictionary to intern it. Kept because it is the clean measurement of what the eager load alone cost: 5.06 ms of startup for entries nothing was going to ask for."
+    }
+  },
+  "startup_ms": {
+    "1_day": {
+      "before": 1.076,
+      "after": 0.394,
+      "before_stacks": 0.517,
+      "after_stacks": 0.161
+    },
+    "30_days": {
+      "before": 12.674,
+      "after": 0.412,
+      "before_stacks": 11.837,
+      "before_gdict": 0.351,
+      "after_stacks": 0.167,
+      "after_gdict": 0.012
+    },
+    "30_days_one_file": {
+      "before": 4.169,
+      "after": 0.395,
+      "before_stacks": 3.331
+    },
+    "30_days_frames_repeat": {
+      "before": 9.114,
+      "after": 0.406,
+      "before_stacks": 8.155
+    },
+    "5_days_large_dictionary": {
+      "before": 5.046,
+      "after": 0.404,
+      "before_gdict": 3.027,
+      "after_gdict": 0.016,
+      "note": "the oldest block cites no global entries, because nothing had been promoted when it was sealed"
+    },
+    "5_days_large_dictionary_newest_first": {
+      "before": 4.854,
+      "after": 0.406,
+      "before_gdict": 3.046,
+      "after_gdict": 1.454,
+      "note": "the newest block does cite them, and the 1.45 ms is now two chunks fetched inside the decode rather than four loaded before the scan"
+    },
+    "templates_ms": {
+      "before": 0.4,
+      "after": 0.29,
+      "note": "four templates; unchanged by this work and flat in the number of days"
+    },
+    "zdicts_ms": {
+      "before": 0.007,
+      "after": 0.007
+    }
+  },
+  "gates": {
+    "startup_under_25ms_at_30_days": {
+      "limit_ms": 25,
+      "measured_ms": 0.412,
+      "pass": true
+    },
+    "startup_ratio_30_days_to_1_day_under_2x": {
+      "limit": 2.0,
+      "measured": 1.05,
+      "pass": true
+    },
+    "same_ratio_before": 11.8,
+    "same_ratio_before_note": "11.8x to 19.5x across runs. The denominator is about one millisecond, so process jitter moves it; the numerator, 12.7 ms against 0.41 ms, does not.",
+    "tests": "381 pass, 0 fail",
+    "clippy": "0 warnings"
+  },
+  "where_the_13_ms_went": "3.3 ms of it was reading 15,102 rows of frames, which the one-file corpus shows is not the day count at all. The other 8.5 ms was opening 29 more day files, about 0.3 ms each. That is why the ratio is a day-count ratio and not a data-size ratio: the store held the same events either way.",
+  "first_result_ms": {
+    "note": "--group-by template over the 30-day store, which reads every block. The change does not make the scan faster; it stops the first result waiting for the whole store's side tables.",
+    "before": 13.4,
+    "after": 1.2
+  },
+  "full_scan_cost": {
+    "note": "The one thing this made worse, and only on one corpus. Fetching a frame block by hash is a B-tree seek where the old code read the whole table sequentially, and a seek costs about twice what a sequential row costs. A full scan wants every row either way, so it pays the difference. A selective query, which is every shape the workload research cares about, does not.",
+    "30_days_ms": {
+      "before": 113.62,
+      "after": 117.22,
+      "change": "+3.2%"
+    },
+    "30_days_frames_repeat_ms": {
+      "before": 105.89,
+      "after": 98.09,
+      "change": "-7.4%"
+    },
+    "reading": "On a store where frame blocks repeat -- which is what the stack side table is for and how it earns its ratio -- a full scan gets faster too, because 39 rows a day are fetched instead of 15,000 scanned. The 3.2% is what it costs when every stack trace in the store is unique."
+  },
+  "correctness": {
+    "claim": "A query whose results include stack frames returns the same bytes it did before.",
+    "how": "78 query shapes across all six corpora, run through both binaries and compared byte for byte: full scans of 150,000 events (17.4 MB of JSON), substring, severity, host, service, newest-first, every group-by axis, histograms, and --limit 1. Every one is identical apart from elapsed_ms and first_result_ms, which are wall clock and cannot be.",
+    "tests": [
+      "a_block_decodes_from_the_ids_decode_refs_names_and_fails_without_any_of_them -- a resolver holding only what decode_refs names decodes the block identically, and removing any one entry it names makes the decode fail. The second half is what says the list is not a superset that happens to work.",
+      "stack_traces_come_back_whole_from_every_day_file -- five day files, each with its own frames, all bodies back byte for byte in one query.",
+      "a_limited_query_reads_only_the_day_it_answers_from -- every day file after the first is made unreadable and a --limit 1 still answers. It fails on the old code with \"file is not a database\", which is the old startup cost caught in the act."
+    ]
+  },
+  "what_is_still_slow": [
+    "Templates are still loaded whole, at 0.27 ms for four of them. A store with tens of thousands of templates has not been measured, and the restore builds a Miner rather than a map, so it is not the same shape of fix.",
+    "The block scan still opens every day file the time window touches, whether or not it reads a block from it. A --limit 1 stops after the first, so it does not show here, but a query with a wide window and a selective predicate opens all of them.",
+    "A block that cites the whole dictionary still loads the whole dictionary. The saving is that a block usually cites a slice: it covers minutes, the dictionary covers the life of the store."
+  ]
+}

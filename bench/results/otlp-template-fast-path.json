@@ -1,0 +1,54 @@
+{
+  "question": "What is the OTLP template fast path worth, isolated from the payload it arrives in?",
+  "answer": "Storage 1.25x, stable across runs. Throughput 1.02-1.08x, which is mostly noise. Both far below the 8.4x the SDK path gets, and the reason is structural: OTLP still pays protobuf decode and HTTP framing either way, and the argument attributes are stored either way. What the fast path removes is the regex mask and the Drain tree, and on this workload that is a quarter of the stored bytes and almost none of the wall clock.",
+  "date": "2026-08-20",
+  "machine": "darwin 25.5.0, arm64",
+  "harness": "bench/otlp-template/measure.py",
+  "records_per_run": 400000,
+  "records_per_request": 2000,
+  "concurrency": 16,
+  "arms_explained": {
+    "plain": "a bare rendered body, no template attribute -- what a Go/Python/Rust OTel producer sends",
+    "templated_fast_path_off": "the payload OTel .NET sends (body + 3 argument attributes + {OriginalFormat}), with ingest.otlp_templates = false, so the body is masked and mined",
+    "templated_fast_path_on": "the same bytes with ingest.otlp_templates = true"
+  },
+  "fast_path_throughput_gain": {
+    "runs": [
+      1.0711734908586008,
+      1.0247434478382738,
+      1.0760045097947206,
+      1.0667721966845676
+    ],
+    "median": 1.0689728437715842,
+    "note": "templated_on / templated_off. Four runs spanning 1.025 to 1.076 on a 1.4-second measurement; treat as 'a few percent', not as a figure."
+  },
+  "fast_path_stored_gain": {
+    "runs": [
+      1.2486486486486486,
+      1.267576546646314,
+      1.2382526975287156,
+      1.2526025447103835
+    ],
+    "median": 1.250625596679516,
+    "note": "templated_on / templated_off. Stable to within 3% across runs, so this is the result worth quoting."
+  },
+  "cost_of_a_dotnet_shaped_payload": {
+    "value": 1.166661893129516,
+    "note": "plain / templated_fast_path_off. A .NET producer's payload is 2.66x the wire bytes of a plain one because it repeats every argument as an attribute alongside the rendered body. That costs ~17% of ingest throughput and is a fact about the producer, not about logpress -- but it is larger than anything the fast path recovers, so it belongs next to the gain rather than out of frame."
+  },
+  "template_over_splitting": {
+    "observed": "no difference on this workload: all three arms mined exactly 1 template",
+    "note": "The stronger argument for the fast path is that a producer's own template cannot over-split, where the miner produced 892 templates against 236 ground truth on Hadoop and 88 against 48 on OpenStack. This harness does not demonstrate that, because its generated lines are uniform enough that Drain gets them right. Recorded as unmeasured here rather than assumed: the claim rests on the Loghub numbers, not on this file."
+  },
+  "errors_corrected": [
+    {
+      "what": "The first version of this harness posted requests serially and reported 19,819 events/sec for BOTH arms -- a 1.0016x 'result'.",
+      "why_wrong": "A 200 is held until the batch is durable, so a serial client waits a full ingest.fsync_interval_ms per request. 100 requests x 100 ms is the 10.09 seconds it measured; the ingest path was never the limit. Group commit only works with several requests in flight, which is also the shape a real exporter fleet has. Fixed with a 16-way thread pool.",
+      "worth_keeping": "a single-threaded exporter posting one batch at a time gets ~10 requests/sec from this receiver, whatever the batch size. That is a real property of holding the response until fsync."
+    },
+    {
+      "what": "The second version compared a plain payload against a templated one and attributed the whole difference to the fast path, reporting 0.905x -- the fast path looking 10% SLOWER.",
+      "why_wrong": "It moved two variables at once: the templated arm also received 2.66x the wire bytes. That is the same mistake the README's '8.4x better than the realistic OTel path' makes, and which bench/sdk-value/measure.py exists to correct. Fixed by adding ingest.otlp_templates so both templated arms receive byte-identical payloads."
+    }
+  ]
+}

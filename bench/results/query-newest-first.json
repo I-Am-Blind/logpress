@@ -1,0 +1,24 @@
+{
+  "question": "What does it cost to ask for the newest lines?",
+  "answer": "It used to cost a full scan, because there was no way to ask. `--order desc` takes the newest 20 of 3,000,000 lines from 1,344 ms to 77 ms.",
+  "date": "2026-08-20",
+  "machine": "darwin 25.5.0, arm64",
+  "why": "Every log UI opens newest-first. `--limit N` returned the OLDEST N, so reaching the newest lines meant reading everything in between -- the most common operation in the product was its most expensive one.",
+  "measured": {
+    "newest_20_before_ms": 1344,
+    "newest_20_before_events_scanned": 3000000,
+    "newest_20_after_ms": 77,
+    "newest_20_after_events_scanned": 116416,
+    "gain": 17.5,
+    "first_result_ms": {
+      "before": 158,
+      "after": 66
+    }
+  },
+  "how": "blocks are selected ORDER BY ts_max DESC -- the symmetric choice to ts_min for oldest-first -- day files are walked in reverse, and rows within a block are iterated in reverse, since a block holds them in arrival order.",
+  "the_bug_this_nearly_shipped_with": "Reversing the blocks but not the rows inside them returns the newest BLOCK read forwards, which looks almost right: the timestamps are large, just not the largest. It reported 23:01:23.585 as the newest line when the newest was 23:03:20.000. Caught by comparing against the tail of a full scan, which is now the test: newest_first_is_the_oldest_first_answer_reversed asserts the descending answer is the ascending answer reversed, for the whole store and for --limit 1, 3, 20 and 400, and that filters still select the same rows under it.",
+  "what_is_still_slow": [
+    "116,416 events are still scanned to return 20, because the unit of decode is a block and the newest block holds far more rows than were asked for. Sub-block granularity would fix it and needs a format change.",
+    "66 ms to first result is still one whole block decoded before anything is emitted."
+  ]
+}

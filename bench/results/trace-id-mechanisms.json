@@ -1,0 +1,55 @@
+{
+  "question": "One trace id per request, shared by the eight log lines that request emits. What is the cheapest way to carry it?",
+  "workload": "10,000,000 events, correlated mode, zipf id access",
+  "measured": {
+    "no_trace_id_floor": {
+      "bytes_per_event": 4.325,
+      "events_per_sec": 1083597
+    },
+    "per_event_attribute": {
+      "bytes_per_event": 12.698,
+      "events_per_sec": 671797
+    },
+    "context_frame": {
+      "bytes_per_event": 5.797,
+      "events_per_sec": 646406,
+      "status": "removed"
+    },
+    "first_class_record_field": {
+      "bytes_per_event": 5.545,
+      "events_per_sec": 1028324
+    },
+    "first_class_plus_sequential_ids": {
+      "bytes_per_event": 4.284,
+      "events_per_sec": 877082
+    }
+  },
+  "conclusion": "A record field beats both alternatives on storage AND throughput. Marginal cost of trace correlation falls from 8.37 to 1.22 bytes/event, an 85% reduction, while ingest goes from 672k to 1,028k events/sec because there is no per-request frame to send, hash and intern.",
+  "why_it_works": "Because the SDK owns these ids it can put them in a fixed place in the record, so the store can give them their own run-length encoded column. Every event of one request carries the same trace id and those events are adjacent in arrival order, so the column is runs. Previously the trace/span columns were a flat 16-byte concatenation with no run-length encoding at all -- eight lines of a request cost 128 bytes where about eighteen now do.",
+  "honesty_note": "The 4.284 row changes two things at once: trace ids become sequential AND the order/customer/session id pool does too, which helps other columns. It is therefore not an isolated measurement of the trace id, and the claim that trace correlation becomes 'free' should be stated as 'costs less than the random-identifier baseline', not as a controlled result.",
+  "context_frame_removed": "A CONTEXT frame declaring each request's shared attributes was built, measured, and removed. It was 4.3% larger and 37% slower than a record field. Attributes that are shared but unknown to the SDK remain a real case, but are better served by the store detecting the sharing than by the protocol carrying a declaration for it.",
+  "CORRECTION": "The figures below were measured with a trace id of the form req*constant, which is an arithmetic sequence with a fixed stride and therefore compressible. That understated what a real trace id costs. Re-measured with a genuinely unpredictable id (splitmix64), the marginal cost of trace correlation as a record field is 2.090 bytes/event, not the 1.22 originally published.",
+  "corrected_measurements_random_id": {
+    "floor_no_trace_id": {
+      "bytes_per_event": 4.325,
+      "marginal": 0.0
+    },
+    "per_event_attribute": {
+      "bytes_per_event": 19.884,
+      "marginal": 15.559
+    },
+    "first_class_record_field": {
+      "bytes_per_event": 6.415,
+      "marginal": 2.09
+    },
+    "first_class_plus_counter_id": {
+      "bytes_per_event": 4.352,
+      "marginal": 0.027
+    }
+  },
+  "corrected_conclusions": [
+    "The record-field win is LARGER than published: 15.559 -> 2.090 bytes/event, an 87% reduction, not 85%.",
+    "The absolute cost of a random trace id was understated by 71% (2.090 vs 1.22 published).",
+    "An SDK-generated counter id costs 0.027 bytes/event -- 77x less than a random one. Because we generate root trace ids ourselves, trace correlation can be made very nearly free. Caveat: only traces we originate are ours to choose, so budget against the fraction the SDK roots, not 100%."
+  ]
+}

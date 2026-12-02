@@ -1,0 +1,76 @@
+{
+  "question": "On OpenObserve's own 100 GB corpus, how fast is each store's query path?",
+  "corpus": "k8s_gen.py, 146,630,256 records, both stores loaded from the identical file",
+  "hardware": "Azure Standard_E8pds_v5, 8 vCPU / 64 GB / local NVMe, aarch64",
+  "openobserve_version": "v0.92.2, result cache OFF (use_cache=false)",
+  "needle": "failed",
+  "shapes": {
+    "window_tail_100_desc": {
+      "openobserve_ms": 61.5,
+      "logpress_ms": 1098.0,
+      "winner": "openobserve",
+      "factor": 17.9,
+      "openobserve_read": "scan_records 146,630,256, scan_size 98,484",
+      "logpress_read": "1 block decoded, 91,760 events scanned"
+    },
+    "substring_indexed_match_all": {
+      "openobserve_ms": 55.5,
+      "logpress_ms": 3551.0,
+      "winner": "openobserve",
+      "factor": 63.9,
+      "openobserve_read": "scan_records 685,256 of 146,630,256 -- the tantivy index pruned 99.5%",
+      "logpress_read": "1 block decoded, 262,144 events scanned"
+    },
+    "histogram_1m": {
+      "openobserve_ms": 80.4,
+      "logpress_ms": 13605.0,
+      "winner": "openobserve",
+      "factor": 169.2,
+      "logpress_read": "560 of 560 blocks decoded"
+    },
+    "count_window": {
+      "openobserve_ms": 49.2,
+      "logpress_ms": 2.0,
+      "winner": "logpress",
+      "factor": 24.6,
+      "logpress_read": "no block opened; answered from minute counters"
+    }
+  },
+  "shapes_not_comparable": {
+    "severity_floor_error": "INVALID for this corpus, harness fault. The shapes were written for the Loghub schema (body, severity_number); k8s_gen.py emits `log` and no severity field, so OpenObserve's SQL errors and logpress sees every record as INFO. Not an OpenObserve failure.",
+    "substring_case_sensitive": "same -- str_match(body,...) has no `body` column here",
+    "group_by_severity": "same -- no severity_number column"
+  },
+  "HEADLINE": "At 146.6 M records logpress loses every shape except counting, and loses badly: 17.9x on a tail read, 63.9x on indexed substring, 169.2x on a histogram. It wins count_window 24.6x by reading no blocks. The pattern is consistent -- where logpress consults precomputed metadata it is far ahead, and where it decodes blocks it is far behind. Every loss below is a case where metadata that already exists is not being consulted.",
+  "bug_1_severity_pruning_never_fires": {
+    "evidence": {
+      "query": "--min-severity 17 over a corpus that is 100% INFO",
+      "blocks_total": 560,
+      "blocks_decoded": 560,
+      "blocks_pruned_service": 0,
+      "blocks_pruned_bloom": 0,
+      "events_scanned": 146630256,
+      "events_matched": 0,
+      "bytes_decoded": 3744433908,
+      "elapsed_ms": 14641.371
+    },
+    "why_this_is_a_bug": "`block_meta.max_severity` is written on every seal and its schema comment in store.rs states its purpose verbatim: 'Highest severity any row carries. A query for warnings and above rules a block out on this one integer, with no join and no payload read.' Every one of these 560 blocks has max_severity 9, the query asked for >= 17, and all 560 were decoded anyway. There is no blocks_pruned_severity counter in the stats at all, which suggests the path was never wired rather than that it regressed.",
+    "expected_after_fix": "560 blocks pruned, no bytes decoded, answer in ~ms"
+  },
+  "bug_2_histogram_ignores_the_rollups_that_count_uses": {
+    "evidence": {
+      "count_window_ms": 2.0,
+      "histogram_1m_ms": 13605.0,
+      "histogram_blocks_decoded": 560,
+      "rollup_1m_rows": 2445,
+      "histogram_buckets_returned": 2445,
+      "rollup_1m_columns": [
+        "bucket_min",
+        "service_id",
+        "severity",
+        "n"
+      ]
+    },
+    "why_this_is_a_gap": "`logpress count` answers from rollup_1m in 2 ms and reads no block. rollup_1m holds exactly 2,445 rows for this corpus and the histogram returns exactly 2,445 buckets -- the per-minute counts the histogram wants are already materialised. `--histogram 1m` decodes all 560 blocks instead and takes 13.6 s. Same question, same table, 6,800x apart. This is wiring, not new storage."
+  }
+}

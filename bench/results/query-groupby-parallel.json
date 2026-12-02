@@ -1,0 +1,1502 @@
+{
+  "question": "What does grouping cost once it is not done on one thread and the key is not a string?",
+  "answer": "--group-by template over 3,000,000 Spark events falls from 297.42 ms to 71.99 ms, a paired gain of 4.13x, and the four axes now cost within 6% of each other because none of them builds a string any more. The merge that replaced the single-threaded loop is 0.025 ms of 71.1 ms, 0.035% of the query. 491 of 492 query shapes across four stores are byte-identical to the previous binary; the one that is not is a floor inside a refusal message, and no bucket or group count moved.",
+  "date": "2026-08-21",
+  "machine": "darwin 25.5.0, arm64",
+  "status": "COMPLETE.",
+  "why": "bench/results/query-group-by.json named half of this itself: \"template is slower than severity because the label is the template TEXT, so a String is built per group per block. Interning the label would close most of that and is not done.\" bench/results/query-bitmask.json left the other half. Blocks decoded on a thread each and were then joined, and everything after the join -- predicates, host filter, bucketing, grouping, emit -- ran on one thread.",
+  "landed_now": [
+    "Each block is counted, bucketed, grouped and host-filtered on the thread that decoded it, and is dropped there. What comes back is a `Partial`: bucket counts, group counts, five totals and at most `--limit` rows of the page. `Partial::merge` adds buckets element-wise and groups key-wise, so the order blocks come back in cannot change the answer.",
+    "Group keys are integers on every axis. A template is its global id, a severity is its OTel number, and a service or host is an id an interner gave its name before any block was decoded. The label a person reads is derived once per group at the end of the query.",
+    "Service and host ids are comparable across blocks. A block's resource table is block-local, so index 0 is a different service in the next block; `decode_refs` now carries the table out of the header walk it was already doing, and the query resolves each block's indices to query-wide ids before a thread starts. The per-row cost is one array lookup.",
+    "`--host` is an integer compare too. The wanted name is interned whether or not any block carries it, so a host nothing was ever sent from simply gets an id no row holds.",
+    "The two emit paths stay separate. A plain row query still streams `RenderedEvent`s that borrow from the block they came from, which is what makes it cheap; only the aggregate path owns its page, because its blocks are dropped inside the threads. The page is drained and printed after each batch rather than held to the end.",
+    "`merge_ms` in `--explain` and in the QUERYSTATS line: the time the consuming thread spends adding the partials together. Without it, a change that quietly moved the work back onto one thread would leave every count right and only the wall time would move.",
+    "`filter_ms` now means CPU summed across the decode threads when an aggregate is running, because that is where the predicates run. It can exceed `elapsed_ms`, and the doc comment says so. For a plain row query it is unchanged: elapsed time on the one thread that streams."
+  ],
+  "measuring_under_load": {
+    "the_problem": "Three other agents were building and profiling throughout. Load average ran between 3.6 and 11.0 and never went quiet. A script that finishes one binary before starting the other measures the machine as much as the change.",
+    "what_was_done": "The two binaries alternate run by run on the same shape, so both halves of a pair see the same instant, and the side that goes first alternates too so a rising load does not systematically favour whichever one is always second. The headline is the median of the per-pair ratio, not a ratio of two independently-taken medians. Every row below carries the min and max of both sides, so the spread is visible rather than implied.",
+    "what_it_looks_like_when_it_works": "corpus30's `group_by_template` has one 'after' run at 1695.9 ms against a median of 682.9 -- a scheduling outlier while another agent's build landed. Its pair's ratio is 0.95 and the median over five pairs is 2.23. That single run is why the spread is printed and why the median of the ratios is the number quoted.",
+    "the_gate_shape_was_taken_twice_at_different_loads": "The main Spark run sat at load 4.56, nine pairs. It was repeated on the final binary at load 9.57, five pairs, roughly double the machine load: 304.06 ms before, 70.88 ms after, paired gain 4.18x with the slowest single 'after' run at 74.42 ms. The gate is 145 ms. Both runs are in `measured` below.",
+    "both_sides_are_release_builds": "Base is the working tree with these three files reverted, built with `--release` in a git worktree sharing one build directory, so only the workspace crates rebuild between sides. No timing here is compared against a `quick`-profile build."
+  },
+  "corpora": {
+    "spark_3m": {
+      "path": "bench/data/lh2_Spark/Spark/Spark_full.log, ingested",
+      "events": 3000000,
+      "blocks": 12,
+      "services": 1,
+      "hosts": 0,
+      "note": "The gate corpus, and the one bench/results/query-bitmask.json used."
+    },
+    "corpus30": {
+      "path": "bench/data/corpus30-store",
+      "events": 11351504,
+      "blocks": 44,
+      "services": 10,
+      "hosts": 0,
+      "note": "The largest store in the tree and the only pre-existing one with more than one service. 258,000 events a block, which is the default block size."
+    },
+    "mixed_120k": {
+      "events": 120000,
+      "blocks": 1,
+      "services": 1,
+      "hosts": 0,
+      "note": "4%-density bursts of identical lines, so most rows are stored as REPEATs."
+    },
+    "resources_24k": {
+      "events": 24000,
+      "blocks": 96,
+      "services": 3,
+      "hosts": 3,
+      "note": "Built for this work, because nothing in bench/data/ carries a host at all and only corpus30 carries more than one service -- and those are the two axes that need an id meaning the same thing in every block. Three resources per batch, listed in a rotating order, so block-local index 0 names a different service in most blocks. Blocks are 250 events, a thousandth of the default, which makes it the worst case for anything paid per block."
+    }
+  },
+  "measured": {
+    "spark_3m": {
+      "load_average_during_the_run": {
+        "samples": [
+          3.62,
+          3.73,
+          4.55,
+          4.62,
+          4.57,
+          4.52,
+          4.56,
+          5.5,
+          5.62,
+          5.57
+        ],
+        "median": 4.56
+      },
+      "group_by_template": {
+        "query": "--since 2000-01-01T00:00:00Z --group-by template --limit 10",
+        "before_ms": {
+          "median": 297.42,
+          "min": 293.9,
+          "max": 309.12
+        },
+        "after_ms": {
+          "median": 71.99,
+          "min": 67.19,
+          "max": 77.21
+        },
+        "paired_gain": {
+          "median": 4.13,
+          "min": 3.9,
+          "max": 4.44
+        },
+        "events_matched": {
+          "before": 3000000,
+          "after": 3000000
+        },
+        "merge_ms": {
+          "before": null,
+          "after": 0.024
+        },
+        "filter_ms": {
+          "before": 231.951,
+          "after": 9.035
+        },
+        "decode_ms": {
+          "before": 63.998,
+          "after": 69.534
+        },
+        "first_result_ms": {
+          "before": 36.96,
+          "after": 17.542
+        }
+      },
+      "group_by_severity": {
+        "query": "--since 2000-01-01T00:00:00Z --group-by severity --limit 10",
+        "before_ms": {
+          "median": 125.18,
+          "min": 119.66,
+          "max": 127.97
+        },
+        "after_ms": {
+          "median": 72.33,
+          "min": 63.97,
+          "max": 73.72
+        },
+        "paired_gain": {
+          "median": 1.74,
+          "min": 1.65,
+          "max": 2.0
+        },
+        "events_matched": {
+          "before": 3000000,
+          "after": 3000000
+        }
+      },
+      "group_by_service": {
+        "query": "--since 2000-01-01T00:00:00Z --group-by service --limit 10",
+        "before_ms": {
+          "median": 130.37,
+          "min": 124.05,
+          "max": 134.7
+        },
+        "after_ms": {
+          "median": 68.34,
+          "min": 65.18,
+          "max": 75.72
+        },
+        "paired_gain": {
+          "median": 1.84,
+          "min": 1.74,
+          "max": 2.03
+        },
+        "events_matched": {
+          "before": 3000000,
+          "after": 3000000
+        }
+      },
+      "group_by_host": {
+        "query": "--since 2000-01-01T00:00:00Z --group-by host --limit 10",
+        "before_ms": {
+          "median": 130.04,
+          "min": 127.9,
+          "max": 131.66
+        },
+        "after_ms": {
+          "median": 70.59,
+          "min": 68.17,
+          "max": 73.02
+        },
+        "paired_gain": {
+          "median": 1.85,
+          "min": 1.77,
+          "max": 1.91
+        },
+        "events_matched": {
+          "before": 3000000,
+          "after": 3000000
+        }
+      },
+      "group_by_template_histogram_1m": {
+        "query": "--since 2000-01-01T00:00:00Z --group-by template --histogram 1m --limit 10",
+        "before_ms": {
+          "median": 304.7,
+          "min": 296.24,
+          "max": 307.65
+        },
+        "after_ms": {
+          "median": 71.1,
+          "min": 68.38,
+          "max": 74.49
+        },
+        "paired_gain": {
+          "median": 4.24,
+          "min": 4.12,
+          "max": 4.46
+        },
+        "events_matched": {
+          "before": 3000000,
+          "after": 3000000
+        },
+        "merge_ms": {
+          "before": null,
+          "after": 0.025
+        },
+        "filter_ms": {
+          "before": 234.922,
+          "after": 13.877
+        },
+        "decode_ms": {
+          "before": 65.863,
+          "after": 68.767
+        },
+        "first_result_ms": {
+          "before": 37.148,
+          "after": 17.411
+        }
+      },
+      "errors_group_by_template": {
+        "query": "--since 2000-01-01T00:00:00Z --min-severity 17 --group-by template --limit 10",
+        "before_ms": {
+          "median": 57.66,
+          "min": 54.63,
+          "max": 60.17
+        },
+        "after_ms": {
+          "median": 57.37,
+          "min": 53.03,
+          "max": 59.12
+        },
+        "paired_gain": {
+          "median": 1.01,
+          "min": 0.95,
+          "max": 1.06
+        },
+        "events_matched": {
+          "before": 1694,
+          "after": 1694
+        }
+      },
+      "all_events_histogram_1m": {
+        "query": "--since 2000-01-01T00:00:00Z --histogram 1m --limit 10",
+        "before_ms": {
+          "median": 65.26,
+          "min": 61.7,
+          "max": 67.48
+        },
+        "after_ms": {
+          "median": 65.33,
+          "min": 58.76,
+          "max": 67.25
+        },
+        "paired_gain": {
+          "median": 1.01,
+          "min": 0.92,
+          "max": 1.14
+        },
+        "events_matched": {
+          "before": 3000000,
+          "after": 3000000
+        }
+      },
+      "histogram_1s": {
+        "query": "--since 2000-01-01T00:00:00Z --histogram 1s --limit 10",
+        "before_ms": {
+          "median": 64.61,
+          "min": 62.1,
+          "max": 70.15
+        },
+        "after_ms": {
+          "median": 63.41,
+          "min": 61.71,
+          "max": 71.53
+        },
+        "paired_gain": {
+          "median": 1.02,
+          "min": 0.9,
+          "max": 1.12
+        },
+        "events_matched": {
+          "before": 3000000,
+          "after": 3000000
+        }
+      },
+      "substring_histogram_1m": {
+        "query": "--since 2000-01-01T00:00:00Z --contains Finished task --histogram 1m --limit 10",
+        "before_ms": {
+          "median": 449.19,
+          "min": 419.33,
+          "max": 466.02
+        },
+        "after_ms": {
+          "median": 431.75,
+          "min": 419.88,
+          "max": 463.03
+        },
+        "paired_gain": {
+          "median": 1.03,
+          "min": 0.99,
+          "max": 1.07
+        },
+        "events_matched": {
+          "before": 391637,
+          "after": 391637
+        }
+      },
+      "all_events_all_rows": {
+        "query": "--since 2000-01-01T00:00:00Z --limit 100000000",
+        "before_ms": {
+          "median": 1309.73,
+          "min": 1280.07,
+          "max": 1348.44
+        },
+        "after_ms": {
+          "median": 1311.76,
+          "min": 1303.01,
+          "max": 1374.66
+        },
+        "paired_gain": {
+          "median": 0.99,
+          "min": 0.97,
+          "max": 1.0
+        },
+        "events_matched": {
+          "before": 3000000,
+          "after": 3000000
+        }
+      },
+      "errors_desc_rows": {
+        "query": "--since 2000-01-01T00:00:00Z --min-severity 17 --order desc --limit 20",
+        "before_ms": {
+          "median": 10.48,
+          "min": 10.08,
+          "max": 11.2
+        },
+        "after_ms": {
+          "median": 10.57,
+          "min": 10.11,
+          "max": 11.42
+        },
+        "paired_gain": {
+          "median": 1.02,
+          "min": 0.92,
+          "max": 1.07
+        },
+        "events_matched": {
+          "before": 20,
+          "after": 20
+        }
+      }
+    },
+    "spark_3m_repeated_at_double_the_load": {
+      "load_average_during_the_run": {
+        "samples": [
+          10.45,
+          10.18,
+          9.68,
+          9.47,
+          9.03,
+          8.32
+        ],
+        "median": 9.57
+      },
+      "group_by_template": {
+        "query": "--since 2000-01-01T00:00:00Z --group-by template --limit 10",
+        "before_ms": {
+          "median": 304.06,
+          "min": 296.15,
+          "max": 305.82
+        },
+        "after_ms": {
+          "median": 70.88,
+          "min": 68.99,
+          "max": 74.42
+        },
+        "paired_gain": {
+          "median": 4.18,
+          "min": 4.11,
+          "max": 4.43
+        },
+        "events_matched": {
+          "before": 3000000,
+          "after": 3000000
+        },
+        "merge_ms": {
+          "before": null,
+          "after": 0.021
+        },
+        "filter_ms": {
+          "before": 232.755,
+          "after": 9.701
+        }
+      },
+      "group_by_severity": {
+        "query": "--since 2000-01-01T00:00:00Z --group-by severity --limit 10",
+        "before_ms": {
+          "median": 128.33,
+          "min": 124.71,
+          "max": 134.22
+        },
+        "after_ms": {
+          "median": 70.47,
+          "min": 65.76,
+          "max": 72.52
+        },
+        "paired_gain": {
+          "median": 1.86,
+          "min": 1.77,
+          "max": 1.94
+        },
+        "events_matched": {
+          "before": 3000000,
+          "after": 3000000
+        }
+      },
+      "group_by_service": {
+        "query": "--since 2000-01-01T00:00:00Z --group-by service --limit 10",
+        "before_ms": {
+          "median": 132.45,
+          "min": 125.13,
+          "max": 135.06
+        },
+        "after_ms": {
+          "median": 70.52,
+          "min": 66.03,
+          "max": 73.29
+        },
+        "paired_gain": {
+          "median": 1.88,
+          "min": 1.8,
+          "max": 1.98
+        },
+        "events_matched": {
+          "before": 3000000,
+          "after": 3000000
+        }
+      },
+      "group_by_host": {
+        "query": "--since 2000-01-01T00:00:00Z --group-by host --limit 10",
+        "before_ms": {
+          "median": 127.76,
+          "min": 124.66,
+          "max": 131.84
+        },
+        "after_ms": {
+          "median": 69.14,
+          "min": 64.9,
+          "max": 69.55
+        },
+        "paired_gain": {
+          "median": 1.86,
+          "min": 1.81,
+          "max": 1.95
+        },
+        "events_matched": {
+          "before": 3000000,
+          "after": 3000000
+        }
+      },
+      "group_by_template_histogram_1m": {
+        "query": "--since 2000-01-01T00:00:00Z --group-by template --histogram 1m --limit 10",
+        "before_ms": {
+          "median": 299.27,
+          "min": 293.17,
+          "max": 315.15
+        },
+        "after_ms": {
+          "median": 70.66,
+          "min": 67.8,
+          "max": 72.65
+        },
+        "paired_gain": {
+          "median": 4.32,
+          "min": 4.12,
+          "max": 4.39
+        },
+        "events_matched": {
+          "before": 3000000,
+          "after": 3000000
+        },
+        "merge_ms": {
+          "before": null,
+          "after": 0.022
+        },
+        "filter_ms": {
+          "before": 233.693,
+          "after": 14.613
+        }
+      },
+      "errors_group_by_template": {
+        "query": "--since 2000-01-01T00:00:00Z --min-severity 17 --group-by template --limit 10",
+        "before_ms": {
+          "median": 56.86,
+          "min": 54.73,
+          "max": 60.06
+        },
+        "after_ms": {
+          "median": 60.02,
+          "min": 52.8,
+          "max": 65.64
+        },
+        "paired_gain": {
+          "median": 1.0,
+          "min": 0.9,
+          "max": 1.05
+        },
+        "events_matched": {
+          "before": 1694,
+          "after": 1694
+        }
+      },
+      "all_events_histogram_1m": {
+        "query": "--since 2000-01-01T00:00:00Z --histogram 1m --limit 10",
+        "before_ms": {
+          "median": 65.47,
+          "min": 62.42,
+          "max": 68.26
+        },
+        "after_ms": {
+          "median": 62.48,
+          "min": 61.16,
+          "max": 64.0
+        },
+        "paired_gain": {
+          "median": 1.04,
+          "min": 1.0,
+          "max": 1.11
+        },
+        "events_matched": {
+          "before": 3000000,
+          "after": 3000000
+        }
+      },
+      "histogram_1s": {
+        "query": "--since 2000-01-01T00:00:00Z --histogram 1s --limit 10",
+        "before_ms": {
+          "median": 65.09,
+          "min": 64.19,
+          "max": 66.9
+        },
+        "after_ms": {
+          "median": 64.47,
+          "min": 60.4,
+          "max": 69.44
+        },
+        "paired_gain": {
+          "median": 1.02,
+          "min": 0.94,
+          "max": 1.06
+        },
+        "events_matched": {
+          "before": 3000000,
+          "after": 3000000
+        }
+      },
+      "substring_histogram_1m": {
+        "query": "--since 2000-01-01T00:00:00Z --contains Finished task --histogram 1m --limit 10",
+        "before_ms": {
+          "median": 441.36,
+          "min": 433.64,
+          "max": 452.03
+        },
+        "after_ms": {
+          "median": 436.27,
+          "min": 433.55,
+          "max": 447.06
+        },
+        "paired_gain": {
+          "median": 1.01,
+          "min": 0.99,
+          "max": 1.02
+        },
+        "events_matched": {
+          "before": 391637,
+          "after": 391637
+        }
+      },
+      "all_events_all_rows": {
+        "query": "--since 2000-01-01T00:00:00Z --limit 100000000",
+        "before_ms": {
+          "median": 1314.11,
+          "min": 1264.86,
+          "max": 1335.37
+        },
+        "after_ms": {
+          "median": 1327.57,
+          "min": 1299.42,
+          "max": 1379.46
+        },
+        "paired_gain": {
+          "median": 0.97,
+          "min": 0.95,
+          "max": 1.03
+        },
+        "events_matched": {
+          "before": 3000000,
+          "after": 3000000
+        }
+      },
+      "errors_desc_rows": {
+        "query": "--since 2000-01-01T00:00:00Z --min-severity 17 --order desc --limit 20",
+        "before_ms": {
+          "median": 10.32,
+          "min": 10.12,
+          "max": 10.66
+        },
+        "after_ms": {
+          "median": 10.38,
+          "min": 10.27,
+          "max": 10.88
+        },
+        "paired_gain": {
+          "median": 0.98,
+          "min": 0.97,
+          "max": 1.03
+        },
+        "events_matched": {
+          "before": 20,
+          "after": 20
+        }
+      }
+    },
+    "corpus30": {
+      "load_average_during_the_run": {
+        "samples": [
+          5.99,
+          6.48,
+          7.52,
+          8.49,
+          10.98,
+          10.37
+        ],
+        "median": 8.0
+      },
+      "group_by_template": {
+        "query": "--since 2000-01-01T00:00:00Z --group-by template --limit 10",
+        "before_ms": {
+          "median": 1575.31,
+          "min": 1509.99,
+          "max": 1753.07
+        },
+        "after_ms": {
+          "median": 682.85,
+          "min": 665.13,
+          "max": 1695.89
+        },
+        "paired_gain": {
+          "median": 2.23,
+          "min": 0.95,
+          "max": 2.31
+        },
+        "events_matched": {
+          "before": 11351504,
+          "after": 11351504
+        },
+        "merge_ms": {
+          "before": null,
+          "after": 1.726
+        },
+        "filter_ms": {
+          "before": 892.942,
+          "after": 44.577
+        },
+        "decode_ms": {
+          "before": 539.791,
+          "after": 543.041
+        },
+        "first_result_ms": {
+          "before": 99.787,
+          "after": 78.509
+        }
+      },
+      "group_by_severity": {
+        "query": "--since 2000-01-01T00:00:00Z --group-by severity --limit 10",
+        "before_ms": {
+          "median": 902.82,
+          "min": 890.55,
+          "max": 991.81
+        },
+        "after_ms": {
+          "median": 687.61,
+          "min": 653.84,
+          "max": 749.4
+        },
+        "paired_gain": {
+          "median": 1.35,
+          "min": 1.29,
+          "max": 1.36
+        },
+        "events_matched": {
+          "before": 11351504,
+          "after": 11351504
+        }
+      },
+      "group_by_service": {
+        "query": "--since 2000-01-01T00:00:00Z --group-by service --limit 10",
+        "before_ms": {
+          "median": 939.13,
+          "min": 911.49,
+          "max": 945.72
+        },
+        "after_ms": {
+          "median": 658.29,
+          "min": 641.92,
+          "max": 677.99
+        },
+        "paired_gain": {
+          "median": 1.4,
+          "min": 1.38,
+          "max": 1.47
+        },
+        "events_matched": {
+          "before": 11351504,
+          "after": 11351504
+        }
+      },
+      "group_by_host": {
+        "query": "--since 2000-01-01T00:00:00Z --group-by host --limit 10",
+        "before_ms": {
+          "median": 901.03,
+          "min": 884.37,
+          "max": 942.64
+        },
+        "after_ms": {
+          "median": 654.45,
+          "min": 648.89,
+          "max": 689.35
+        },
+        "paired_gain": {
+          "median": 1.36,
+          "min": 1.32,
+          "max": 1.4
+        },
+        "events_matched": {
+          "before": 11351504,
+          "after": 11351504
+        }
+      },
+      "group_by_template_histogram_1m": {
+        "query": "--since 2000-01-01T00:00:00Z --group-by template --histogram 1m --limit 10",
+        "before_ms": {
+          "median": 1566.77,
+          "min": 1540.57,
+          "max": 1609.58
+        },
+        "after_ms": {
+          "median": 685.0,
+          "min": 682.55,
+          "max": 717.05
+        },
+        "paired_gain": {
+          "median": 2.27,
+          "min": 2.18,
+          "max": 2.32
+        },
+        "events_matched": {
+          "before": 11351504,
+          "after": 11351504
+        },
+        "merge_ms": {
+          "before": null,
+          "after": 2.116
+        },
+        "filter_ms": {
+          "before": 916.692,
+          "after": 61.437
+        },
+        "decode_ms": {
+          "before": 521.35,
+          "after": 546.282
+        },
+        "first_result_ms": {
+          "before": 99.417,
+          "after": 78.748
+        }
+      },
+      "errors_group_by_template": {
+        "query": "--since 2000-01-01T00:00:00Z --min-severity 17 --group-by template --limit 10",
+        "before_ms": {
+          "median": 694.59,
+          "min": 687.38,
+          "max": 728.0
+        },
+        "after_ms": {
+          "median": 663.15,
+          "min": 659.68,
+          "max": 681.98
+        },
+        "paired_gain": {
+          "median": 1.04,
+          "min": 1.02,
+          "max": 1.09
+        },
+        "events_matched": {
+          "before": 354619,
+          "after": 354619
+        }
+      },
+      "all_events_histogram_1m": {
+        "query": "--since 2000-01-01T00:00:00Z --histogram 1m --limit 10",
+        "before_ms": {
+          "median": 673.63,
+          "min": 658.04,
+          "max": 684.6
+        },
+        "after_ms": {
+          "median": 641.29,
+          "min": 640.24,
+          "max": 830.89
+        },
+        "paired_gain": {
+          "median": 1.05,
+          "min": 0.79,
+          "max": 1.06
+        },
+        "events_matched": {
+          "before": 11351504,
+          "after": 11351504
+        }
+      },
+      "histogram_1s": {
+        "query": "--since 2000-01-01T00:00:00Z --histogram 1s --limit 10",
+        "refused_by_this_store": true
+      },
+      "substring_histogram_1m": {
+        "query": "--since 2000-01-01T00:00:00Z --contains Finished task --histogram 1m --limit 10",
+        "before_ms": {
+          "median": 1752.88,
+          "min": 1691.93,
+          "max": 2033.75
+        },
+        "after_ms": {
+          "median": 1721.32,
+          "min": 1694.94,
+          "max": 1914.86
+        },
+        "paired_gain": {
+          "median": 1.0,
+          "min": 1.0,
+          "max": 1.06
+        },
+        "events_matched": {
+          "before": 59828,
+          "after": 59828
+        }
+      },
+      "all_events_all_rows": {
+        "query": "--since 2000-01-01T00:00:00Z --limit 100000000",
+        "before_ms": {
+          "median": 6996.24,
+          "min": 6449.77,
+          "max": 8145.59
+        },
+        "after_ms": {
+          "median": 6501.18,
+          "min": 6374.64,
+          "max": 8182.24
+        },
+        "paired_gain": {
+          "median": 1.1,
+          "min": 0.79,
+          "max": 1.25
+        },
+        "events_matched": {
+          "before": 11351504,
+          "after": 11351504
+        }
+      },
+      "errors_desc_rows": {
+        "query": "--since 2000-01-01T00:00:00Z --min-severity 17 --order desc --limit 20",
+        "before_ms": {
+          "median": 73.1,
+          "min": 69.92,
+          "max": 80.81
+        },
+        "after_ms": {
+          "median": 72.27,
+          "min": 69.53,
+          "max": 85.7
+        },
+        "paired_gain": {
+          "median": 1.05,
+          "min": 0.84,
+          "max": 1.14
+        },
+        "events_matched": {
+          "before": 20,
+          "after": 20
+        }
+      }
+    },
+    "mixed_120k": {
+      "load_average_during_the_run": {
+        "samples": [
+          5.55,
+          5.55,
+          5.55,
+          5.55,
+          5.55,
+          5.55,
+          6.14,
+          6.14,
+          6.14,
+          6.14
+        ],
+        "median": 5.55
+      },
+      "group_by_template": {
+        "query": "--since 2000-01-01T00:00:00Z --group-by template --limit 10",
+        "before_ms": {
+          "median": 15.3,
+          "min": 14.92,
+          "max": 16.14
+        },
+        "after_ms": {
+          "median": 7.67,
+          "min": 7.5,
+          "max": 8.35
+        },
+        "paired_gain": {
+          "median": 1.99,
+          "min": 1.93,
+          "max": 2.1
+        },
+        "events_matched": {
+          "before": 120000,
+          "after": 120000
+        },
+        "merge_ms": {
+          "before": null,
+          "after": 0.001
+        }
+      },
+      "group_by_severity": {
+        "query": "--since 2000-01-01T00:00:00Z --group-by severity --limit 10",
+        "before_ms": {
+          "median": 9.79,
+          "min": 9.59,
+          "max": 10.22
+        },
+        "after_ms": {
+          "median": 7.76,
+          "min": 7.51,
+          "max": 8.16
+        },
+        "paired_gain": {
+          "median": 1.26,
+          "min": 1.23,
+          "max": 1.31
+        },
+        "events_matched": {
+          "before": 120000,
+          "after": 120000
+        }
+      },
+      "group_by_service": {
+        "query": "--since 2000-01-01T00:00:00Z --group-by service --limit 10",
+        "before_ms": {
+          "median": 9.66,
+          "min": 9.49,
+          "max": 10.13
+        },
+        "after_ms": {
+          "median": 7.73,
+          "min": 7.5,
+          "max": 8.07
+        },
+        "paired_gain": {
+          "median": 1.26,
+          "min": 1.2,
+          "max": 1.3
+        },
+        "events_matched": {
+          "before": 120000,
+          "after": 120000
+        }
+      },
+      "group_by_host": {
+        "query": "--since 2000-01-01T00:00:00Z --group-by host --limit 10",
+        "before_ms": {
+          "median": 9.59,
+          "min": 9.51,
+          "max": 10.07
+        },
+        "after_ms": {
+          "median": 7.6,
+          "min": 7.48,
+          "max": 7.82
+        },
+        "paired_gain": {
+          "median": 1.27,
+          "min": 1.24,
+          "max": 1.31
+        },
+        "events_matched": {
+          "before": 120000,
+          "after": 120000
+        }
+      },
+      "group_by_template_histogram_1m": {
+        "query": "--since 2000-01-01T00:00:00Z --group-by template --histogram 1m --limit 10",
+        "before_ms": {
+          "median": 15.37,
+          "min": 15.23,
+          "max": 15.63
+        },
+        "after_ms": {
+          "median": 7.79,
+          "min": 7.66,
+          "max": 8.38
+        },
+        "paired_gain": {
+          "median": 1.98,
+          "min": 1.83,
+          "max": 2.04
+        },
+        "events_matched": {
+          "before": 120000,
+          "after": 120000
+        },
+        "merge_ms": {
+          "before": null,
+          "after": 0.001
+        }
+      },
+      "errors_group_by_template": {
+        "query": "--since 2000-01-01T00:00:00Z --min-severity 17 --group-by template --limit 10",
+        "before_ms": {
+          "median": 12.01,
+          "min": 11.87,
+          "max": 12.37
+        },
+        "after_ms": {
+          "median": 11.14,
+          "min": 11.09,
+          "max": 11.42
+        },
+        "paired_gain": {
+          "median": 1.07,
+          "min": 1.06,
+          "max": 1.11
+        },
+        "events_matched": {
+          "before": 12000,
+          "after": 12000
+        }
+      },
+      "all_events_histogram_1m": {
+        "query": "--since 2000-01-01T00:00:00Z --histogram 1m --limit 10",
+        "before_ms": {
+          "median": 6.55,
+          "min": 6.43,
+          "max": 6.92
+        },
+        "after_ms": {
+          "median": 6.48,
+          "min": 6.41,
+          "max": 6.63
+        },
+        "paired_gain": {
+          "median": 1.0,
+          "min": 0.99,
+          "max": 1.07
+        },
+        "events_matched": {
+          "before": 120000,
+          "after": 120000
+        }
+      },
+      "histogram_1s": {
+        "query": "--since 2000-01-01T00:00:00Z --histogram 1s --limit 10",
+        "before_ms": {
+          "median": 6.63,
+          "min": 6.41,
+          "max": 6.82
+        },
+        "after_ms": {
+          "median": 6.51,
+          "min": 6.46,
+          "max": 6.79
+        },
+        "paired_gain": {
+          "median": 1.0,
+          "min": 0.96,
+          "max": 1.05
+        },
+        "events_matched": {
+          "before": 120000,
+          "after": 120000
+        }
+      },
+      "substring_histogram_1m": {
+        "query": "--since 2000-01-01T00:00:00Z --contains Finished task --histogram 1m --limit 10",
+        "before_ms": {
+          "median": 72.46,
+          "min": 70.86,
+          "max": 74.14
+        },
+        "after_ms": {
+          "median": 71.29,
+          "min": 70.19,
+          "max": 73.25
+        },
+        "paired_gain": {
+          "median": 1.02,
+          "min": 0.97,
+          "max": 1.04
+        },
+        "events_matched": {
+          "before": 0,
+          "after": 0
+        }
+      },
+      "all_events_all_rows": {
+        "query": "--since 2000-01-01T00:00:00Z --limit 100000000",
+        "before_ms": {
+          "median": 86.42,
+          "min": 84.53,
+          "max": 89.31
+        },
+        "after_ms": {
+          "median": 87.69,
+          "min": 85.25,
+          "max": 91.79
+        },
+        "paired_gain": {
+          "median": 0.99,
+          "min": 0.95,
+          "max": 1.01
+        },
+        "events_matched": {
+          "before": 120000,
+          "after": 120000
+        }
+      },
+      "errors_desc_rows": {
+        "query": "--since 2000-01-01T00:00:00Z --min-severity 17 --order desc --limit 20",
+        "before_ms": {
+          "median": 16.31,
+          "min": 15.92,
+          "max": 26.27
+        },
+        "after_ms": {
+          "median": 16.28,
+          "min": 15.91,
+          "max": 22.98
+        },
+        "paired_gain": {
+          "median": 1.01,
+          "min": 0.97,
+          "max": 1.14
+        },
+        "events_matched": {
+          "before": 20,
+          "after": 20
+        }
+      }
+    },
+    "resources_24k": {
+      "load_average_during_the_run": {
+        "samples": [
+          6.14,
+          6.14,
+          6.14,
+          6.14,
+          6.14,
+          6.14,
+          6.14,
+          6.14,
+          7.01,
+          7.01
+        ],
+        "median": 6.14
+      },
+      "group_by_template": {
+        "query": "--since 2000-01-01T00:00:00Z --group-by template --limit 10",
+        "before_ms": {
+          "median": 13.04,
+          "min": 11.54,
+          "max": 13.88
+        },
+        "after_ms": {
+          "median": 11.6,
+          "min": 11.08,
+          "max": 13.44
+        },
+        "paired_gain": {
+          "median": 1.11,
+          "min": 0.88,
+          "max": 1.18
+        },
+        "events_matched": {
+          "before": 24000,
+          "after": 24000
+        },
+        "merge_ms": {
+          "before": null,
+          "after": 0.054
+        }
+      },
+      "group_by_severity": {
+        "query": "--since 2000-01-01T00:00:00Z --group-by severity --limit 10",
+        "before_ms": {
+          "median": 11.63,
+          "min": 10.4,
+          "max": 11.96
+        },
+        "after_ms": {
+          "median": 12.89,
+          "min": 10.96,
+          "max": 13.48
+        },
+        "paired_gain": {
+          "median": 0.91,
+          "min": 0.77,
+          "max": 1.07
+        },
+        "events_matched": {
+          "before": 24000,
+          "after": 24000
+        }
+      },
+      "group_by_service": {
+        "query": "--since 2000-01-01T00:00:00Z --group-by service --limit 10",
+        "before_ms": {
+          "median": 10.54,
+          "min": 10.25,
+          "max": 11.94
+        },
+        "after_ms": {
+          "median": 12.22,
+          "min": 11.07,
+          "max": 13.15
+        },
+        "paired_gain": {
+          "median": 0.92,
+          "min": 0.79,
+          "max": 0.94
+        },
+        "events_matched": {
+          "before": 24000,
+          "after": 24000
+        }
+      },
+      "group_by_host": {
+        "query": "--since 2000-01-01T00:00:00Z --group-by host --limit 10",
+        "before_ms": {
+          "median": 11.69,
+          "min": 10.22,
+          "max": 12.18
+        },
+        "after_ms": {
+          "median": 12.47,
+          "min": 10.79,
+          "max": 13.13
+        },
+        "paired_gain": {
+          "median": 0.93,
+          "min": 0.89,
+          "max": 1.08
+        },
+        "events_matched": {
+          "before": 24000,
+          "after": 24000
+        }
+      },
+      "group_by_template_histogram_1m": {
+        "query": "--since 2000-01-01T00:00:00Z --group-by template --histogram 1m --limit 10",
+        "before_ms": {
+          "median": 12.86,
+          "min": 11.59,
+          "max": 13.69
+        },
+        "after_ms": {
+          "median": 12.75,
+          "min": 10.78,
+          "max": 13.17
+        },
+        "paired_gain": {
+          "median": 1.01,
+          "min": 0.9,
+          "max": 1.27
+        },
+        "events_matched": {
+          "before": 24000,
+          "after": 24000
+        },
+        "merge_ms": {
+          "before": null,
+          "after": 0.057
+        }
+      },
+      "errors_group_by_template": {
+        "query": "--since 2000-01-01T00:00:00Z --min-severity 17 --group-by template --limit 10",
+        "before_ms": {
+          "median": 10.53,
+          "min": 10.18,
+          "max": 11.87
+        },
+        "after_ms": {
+          "median": 11.25,
+          "min": 10.84,
+          "max": 13.05
+        },
+        "paired_gain": {
+          "median": 0.92,
+          "min": 0.8,
+          "max": 1.08
+        },
+        "events_matched": {
+          "before": 7920,
+          "after": 7920
+        }
+      },
+      "all_events_histogram_1m": {
+        "query": "--since 2000-01-01T00:00:00Z --histogram 1m --limit 10",
+        "before_ms": {
+          "median": 11.68,
+          "min": 10.32,
+          "max": 11.89
+        },
+        "after_ms": {
+          "median": 13.16,
+          "min": 11.1,
+          "max": 13.43
+        },
+        "paired_gain": {
+          "median": 0.9,
+          "min": 0.88,
+          "max": 1.04
+        },
+        "events_matched": {
+          "before": 24000,
+          "after": 24000
+        }
+      },
+      "histogram_1s": {
+        "query": "--since 2000-01-01T00:00:00Z --histogram 1s --limit 10",
+        "before_ms": {
+          "median": 11.7,
+          "min": 10.24,
+          "max": 11.87
+        },
+        "after_ms": {
+          "median": 11.56,
+          "min": 11.24,
+          "max": 13.04
+        },
+        "paired_gain": {
+          "median": 1.0,
+          "min": 0.79,
+          "max": 1.03
+        },
+        "events_matched": {
+          "before": 24000,
+          "after": 24000
+        }
+      },
+      "substring_histogram_1m": {
+        "query": "--since 2000-01-01T00:00:00Z --contains Finished task --histogram 1m --limit 10",
+        "before_ms": {
+          "median": 12.47,
+          "min": 11.52,
+          "max": 13.09
+        },
+        "after_ms": {
+          "median": 12.87,
+          "min": 11.51,
+          "max": 13.32
+        },
+        "paired_gain": {
+          "median": 0.98,
+          "min": 0.89,
+          "max": 1.14
+        },
+        "events_matched": {
+          "before": 0,
+          "after": 0
+        }
+      },
+      "all_events_all_rows": {
+        "query": "--since 2000-01-01T00:00:00Z --limit 100000000",
+        "before_ms": {
+          "median": 19.07,
+          "min": 17.88,
+          "max": 19.76
+        },
+        "after_ms": {
+          "median": 18.09,
+          "min": 17.77,
+          "max": 19.83
+        },
+        "paired_gain": {
+          "median": 1.01,
+          "min": 0.95,
+          "max": 1.1
+        },
+        "events_matched": {
+          "before": 24000,
+          "after": 24000
+        }
+      },
+      "errors_desc_rows": {
+        "query": "--since 2000-01-01T00:00:00Z --min-severity 17 --order desc --limit 20",
+        "before_ms": {
+          "median": 0.94,
+          "min": 0.87,
+          "max": 0.99
+        },
+        "after_ms": {
+          "median": 0.91,
+          "min": 0.88,
+          "max": 0.94
+        },
+        "paired_gain": {
+          "median": 1.03,
+          "min": 0.94,
+          "max": 1.11
+        },
+        "events_matched": {
+          "before": 20,
+          "after": 20
+        }
+      }
+    }
+  },
+  "where_the_time_went": {
+    "note": "`filter_ms` is the aggregate: predicates, host filter, bucketing and grouping. Before it was elapsed time on the consuming thread; after it is CPU summed across the decode threads. The two are not the same unit, and comparing them is still the right comparison -- the after figure is an over-estimate of what the change costs in wall time, and it is still a fraction of the before.",
+    "the_string_per_row_was_most_of_it": "On Spark, `--group-by template` spent 231.951 ms aggregating and now spends 9.035 ms of CPU across all threads put together. `--group-by severity` went from 58.35 to 9.836. Neither number is a parallel speedup: it is the same rows doing less work, because the key stopped being a `String` built and thrown away per row. Template gained most because its label was the mined pattern with every mask marker replaced, which is a fresh allocation and a copy of the whole template text, three million times.",
+    "the_threads_are_what_hide_the_rest": "What is left of the aggregate runs inside the decode, so it shows up as the parallel phase getting slightly longer rather than as a phase of its own: `decode_ms` on `--group-by template` goes from 63.998 to 69.534 ms. That is the entire visible cost of aggregating three million rows -- 5.5 ms on a 71.99 ms query -- where the serial loop used to add 231.951 ms on top of the same decode.",
+    "the_axes_converged": "Before: template 297.42 ms, severity 125.18, service 130.37, host 130.04 -- on the same three million rows, differing only in how expensive the label was to build. After: 71.99, 72.33, 68.34, 70.59, within 6% of each other. Axes that converge are what says the difference was the string and not the axis.",
+    "the_first_line_arrives_sooner_too": "`first_result_ms` on `--group-by template` goes from 36.96 ms to 17.542. The page used to wait behind the block's whole aggregate loop; now the loop is a fraction of what it was and runs beside the decode.",
+    "the_merge_is_not_the_new_bottleneck": "0.025 ms on Spark and 2.116 ms on corpus30, for `--group-by template --histogram 1m`, which is 0.035% and 0.309% of the query. It grows with the number of distinct groups and the number of blocks, not with the number of rows, which is the property that makes the shape work.",
+    "what_did_not_move": "A plain histogram is untouched -- it was already counting bits, and it neither gains nor loses: 65.26 ms against 65.33. `--contains` is untouched and is still the dominant cost of a substring query. A plain row query is unchanged to within the noise on every corpus, which is the point of leaving the borrowed streaming path exactly as it was."
+  },
+  "the_one_corpus_that_does_not_gain": {
+    "which": "resources_24k -- 96 blocks of 250 events.",
+    "what": "A wash: paired gains from 0.9 to 1.11 across the aggregate shapes, medians straddling 1.0, and about a millisecond of fixed cost across 96 blocks that the before binary does not pay.",
+    "why_it_is_reported_anyway": "It is the shape the change could have made worse and the corpus that would show it: a `Partial` and a merge per block cost the same whether the block holds 250 rows or 250,000, so the smaller the block the worse the trade. `all_events_all_rows` on the same store -- the row path, which pays the new per-block header read but no `Partial` -- is 1.01, so the cost is the aggregate's per-block structure and not the extra column read.",
+    "why_it_is_not_worth_fixing": "`storage.block_events` is 262,144 in every shipped profile, so a 250-event block is a thousandth of what the agent aims for. Blocks do come out small when a low-latency profile seals on its age trigger rather than its count -- and that is what compaction is for: `compaction.min_block_events` defaults to an eighth of the block size, so a block this small is a merge candidate by construction. At the intended block size the shape is corpus30's, which gains 2.23x."
+  },
+  "globally_comparable_ids_were_not_where_the_plan_said": {
+    "the_plan": "Read the interned `services` and `hosts` tables and `block_resources` from the store, and build a per-block map from block-local resource index to global id.",
+    "what_is_actually_there": "`block_resources` is keyed `(block_id, service_id, host_id)` and holds a row count. It is summed per pair on purpose -- `intern_block_resources` folds two resources that differ only in a pod name into one row -- so it carries no block-local index at all and cannot produce the mapping. The only place the block-local order survives is the block's own resource table, inside the payload.",
+    "and_the_tables_are_not_reachable": "`services` and `hosts` are private tables in `meta.db`. `Store` exposes no accessor for them -- `meta_get` reads a different key-value table -- and store.rs was another agent's file. The signature that would have been needed is roughly `pub fn load_interned_names(&self) -> Result<(Vec<(u32, String)>, Vec<(u32, String)>)>`, services then hosts, by id.",
+    "what_was_done_instead": "`decode_refs` already walks the block directory and decompresses two of its columns before the payload is read. It now carries the resource table out of that same walk, and the query interns the names as each block's header is read -- which is before any block is decoded, so the threads get a plain `Vec<u32>` and never touch the interner. The ids are per query rather than store-wide, which is all an aggregate needs: they have to agree across the blocks of one scan, not across scans.",
+    "it_is_also_the_more_robust_answer": "Reading the store's tables would have made a group-by depend on metadata that `reindex` maintains: a store written before those tables existed, or one whose `meta_index` is stale, would have grouped wrongly or not at all. Deriving the ids from the blocks means the answer comes from the same bytes the rows do.",
+    "one_thing_to_watch": "`resource_group` in store.rs derives a service of `unknown` and a host of the empty string when the attribute is absent, and the query layer has always labelled both `(none)`. The two are separate vocabularies and this change keeps them separate: id 0 means the attribute was absent and renders as `(none)`, while a resource whose `host.name` is literally the string `(none)` gets an id of its own. Both land in the same group, which is what they did when the key was the label, and `--host '(none)'` still selects only the literal one."
+  },
+  "correctness": {
+    "method": "Both binaries run over the same store with `--json`, and the emitted rows and every field of the `_summary` object -- which carries every bucket count and every group count -- compared exactly, with only `elapsed_ms` and `first_result_ms` stripped. The script is the previous agent's, extended with the shapes its corpora could not exercise.",
+    "shapes_per_corpus": 123,
+    "results": [
+      {
+        "store": "3M Spark, 12 blocks, monotonic",
+        "identical": "123/123"
+      },
+      {
+        "store": "120k lines, one block, mostly REPEATs",
+        "identical": "123/123"
+      },
+      {
+        "store": "24k events, 96 blocks, 3 services and 3 hosts in rotating order",
+        "identical": "123/123"
+      },
+      {
+        "store": "corpus30, 11.35M events, 44 blocks, 10 services",
+        "identical": "122/123"
+      }
+    ],
+    "shapes_covered": "Histograms at 1s/5s/1m/5m/1h crossed with --limit 0/1/10/1000, with and without --min-severity 17; all four --group-by axes at three page sizes, with and without a histogram; --host against two real hosts and one that does not exist, crossed with every axis; --service against three real services and one that does not exist; every axis crossed with --order desc, --min-severity, a --contains that matches and one that does not; pages of 50,000 and 100,000 rows, which is far more than any one block builds, so the aggregate page is drained across several batches; and plain row queries in both orders.",
+    "the_one_that_differs": {
+      "shape": "--since 2000-01-01 --min-severity 17 --histogram 5s --limit 1000, on corpus30",
+      "what": "Both binaries refuse it, both name `--histogram 15s` as the width to try, and the floor they quote differs: 100,660 buckets before, 100,001 after.",
+      "why": "The bucket ceiling is now checked per block and again at the merge, rather than once on a single accumulator, so the first crossing is found earlier and against a narrower window. Both numbers are floors and the message has always said so -- the scan stops at the ceiling and never learns how much range was behind it.",
+      "why_the_per_block_check_stays": "It is the guard that bounds memory. Without it a single block spanning thirty days at `--histogram 1s` would build a 21 MB count vector on every decode thread at once, which is exactly what the ceiling exists to prevent.",
+      "what_did_not_change": "No bucket count, no group count and no row, on any shape, anywhere."
+    },
+    "new_tests": [
+      "`no_group_by_axis_allocates_per_row` -- a counting allocator in front of jemalloc, in test builds only. The same block is aggregated at 1,000 rows and at 8,000, with every axis the same cardinality in both, on both routes a counted row can arrive by, and the allocation counts must be equal. Putting a `format!` back into the key path makes it read 1,008 against 8,008, which is what says the test has teeth.",
+      "`partials_merge_the_same_however_they_are_ordered` -- three partials folded in four orders must give the same buckets, groups and totals. A merge that depended on the order would be a wrong answer that changed run to run.",
+      "`the_page_keeps_the_first_rows_up_to_the_limit` -- a block cannot see what the others contributed, so the global page cap can only be applied at the merge.",
+      "`an_absent_attribute_is_its_own_id` -- a resource with no `host.name` is its own group and is not something `--host` matches, and a host really called `(none)` is a different id.",
+      "`labels_that_collide_add_up_rather_than_replace` -- severity 9 and severity 10 are two keys and one label, so the labelling adds rather than overwrites."
+    ],
+    "suite": "make verify clean: 510 tests pass, clippy -D warnings clean, rustfmt no diffs. `every_group_by_axis_counts_the_whole_range` and `grouping_by_template_shows_the_pattern_not_a_number` are unedited."
+  },
+  "gates": {
+    "contract_tests_pass_unchanged": "MET -- both, unedited.",
+    "group_by_template_under_145ms": "MET -- 71.99 ms against 297.42, on 3,000,000 Spark events. The slowest single run of nine was 77.21 ms. Repeated on the final binary at roughly double the machine load: 70.88 ms, slowest run 74.42.",
+    "merge_ms_under_5_percent_of_elapsed": "MET -- 0.025 ms of 71.1 ms on `--group-by template --histogram 1m`, which is 0.035%. On corpus30, 44 blocks and 11.35M events, it is 2.116 ms of 685.0 ms.",
+    "zero_string_allocations_per_matched_row": "MET -- asserted by a counting allocator, on all four axes and both routes a row arrives by. See `no_group_by_axis_allocates_per_row`.",
+    "counts_identical_to_pre_change": "MET -- 491 of 492 shapes across four stores byte-identical. The 492nd is a floor inside a refusal message on a shape both binaries refuse; see `the_one_that_differs`."
+  },
+  "what_is_still_slow": [
+    "`--contains` is untouched and is still the dominant cost of a substring query: the same histogram costs 65.33 ms without a needle and 431.75 ms with one, and none of that difference is aggregate work.",
+    "A `--group-by` still turns the per-row descriptions on, so it costs 24 bytes a counted row where a plain histogram costs a bit. A low-cardinality axis could be a mask per group instead, which is the bitmask trick again one level up.",
+    "`--group-by` and `--histogram` still do not share a key, so 'errors by service over time' is still not a query. The keys are integers on both sides now, which is the part that would have to be built first.",
+    "The whole aggregate now runs inside the decode threads, so the next thing in the way is decode itself: on Spark, a `--group-by template` elapses in 71.99 ms of which the decode phase is 69.534."
+  ],
+  "known_and_out_of_scope": {
+    "the_pushdown_escape_hatch_and_aggregates": "`LOGPRESS_QUERY_PUSHDOWN=0` with a histogram or a group-by overcounts, because the rows the decoder counts but does not build were never tested against `--contains` or `--min-severity` -- with the pushdown off, nothing tests them. This predates the change and is deliberately untouched: the flag is an A/B and debugging switch, not a supported mode, and every number here was taken with it on.",
+    "first_result_ms_for_an_aggregate": "Slightly later than it was. The aggregate path prints its page after a batch is merged rather than as each block is walked. The first batch is one block, so on the shapes here it moves by less than a millisecond, and it buys the block being dropped on the thread that decoded it.",
+    "ids_are_per_query_not_per_store": "Two runs of the same query give the same answer and the same labels, but the integer a service is interned as is not stable between them. Nothing outside one scan sees them."
+  }
+}

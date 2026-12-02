@@ -1,0 +1,157 @@
+{
+  "note": "Re-run of the SigNoz schema variants in bench/signoz-baseline/variants_run.py, checked in to substantiate a claim that levers.json and COMPRESSION-IDEAS.md had been quoting from an uncommitted run: that adding template_id to ClickHouse's ORDER BY makes the DoubleDelta timestamp columns 4x larger (2.31 -> 9.24 MiB). Measured 2026-08-19 on ClickHouse 25.5.6.14 in container lp-ch.",
+
+  "claim_under_test": "Adding template_id to logs_v2's ORDER BY reorders rows and inflates the CODEC(DoubleDelta, LZ4) timestamp columns roughly 4x, from 2.31 MiB to 9.24 MiB.",
+  "verdict": "CONFIRMED on the corpus the figure came from, and the mechanism is confirmed on a second, independent corpus where it is an order of magnitude worse. A fresh end-to-end rebuild of the synthetic corpus reproduces 2,426,161 -> 9,677,141 bytes (2.31 -> 9.23 MiB, 3.99x). The original 9.24 MiB and this 9.23 MiB differ by 0.14%, which is part-merge nondeterminism, not a discrepancy. On Loghub-2.0 Hadoop the same change moves the same column 7,349 -> 301,031 bytes, which is 40.96x. So the recorded 4x is real but is the MILD case, not a universal constant; it should be quoted as corpus-specific.",
+
+  "the_control_is_the_point": "v9_tplcol carries template_id as a column but leaves the sort key alone. Its timestamp columns are byte-identical to stock on Hadoop (7,349 = 7,349) and identical on the synthetic corpus (2,426,161 = 2,426,161). Carrying the column costs nothing in timestamp bytes; sorting by it costs all of it. The inflation is attributable to the ORDER BY and to nothing else.",
+
+  "environment": {
+    "clickhouse_version": "25.5.6.14",
+    "container": "lp-ch",
+    "endpoint": "http://localhost:18123",
+    "engine_deviations": "plain MergeTree rather than Replicated*, and no TTL, as documented in bench/signoz-baseline/logs_v2.sql. Neither changes the bytes one node stores.",
+    "schema_source": "bench/signoz-baseline/variants_run.py, built inline from the same BASE_COLS as logs_v2.sql, which check_schema.py validates against SigNoz's Go migration."
+  },
+
+  "how_to_reproduce": [
+    "docker run -d --name lp-ch -p 18123:8123 clickhouse/clickhouse-server:25.5.6",
+    "cargo build --release -p logpress-codec --example emit_rows",
+    "./target/release/examples/emit_rows bench/data/lh2_Hadoop/Hadoop/Hadoop_full.log - /tmp/tpl.jsonl hadoop | docker exec -i lp-ch clickhouse-client --query 'INSERT INTO signoz_logs.staging FORMAT JSONEachRow'",
+    "python3 bench/signoz-baseline/variants_run.py",
+    "then query system.parts_columns for column_data_compressed_bytes grouped by table and column -- the table total alone hides this effect entirely on Hadoop"
+  ],
+  "harness_note": "The runs below used a copy of variants_run.py with the staging table and the variant table names prefixed, so the two corpora could be measured without either overwriting the other. Nothing else was changed. The prefixed tables were dropped after measurement.",
+
+  "corpora": {
+    "hadoop": {
+      "name": "Loghub-2.0 Hadoop",
+      "path": "bench/data/lh2_Hadoop/Hadoop/Hadoop_full.log",
+      "raw_bytes": 31887283,
+      "records": 179993,
+      "templates_mined": 382,
+      "sha256": "55b0395991c5c9a3f2a261436cdb156c634cb065feca9e088b28e37431a368d5",
+      "distinct_severity_text": 4,
+      "distinct_ts_buckets": 1
+    },
+    "synthetic_3m": {
+      "name": "bench/gen_synthetic.py, 3M events",
+      "path": "bench/data/syn3m.log",
+      "raw_bytes": 567286953,
+      "records": 3000000,
+      "templates_mined": 98,
+      "sha256": "d446a907049c41231029f36c420781333cff78751275b62c573db0ad559147df",
+      "regenerate": "python3 bench/gen_synthetic.py -n 3000000 -o bench/data/syn3m.log --seed 4242",
+      "distinct_severity_text": 4,
+      "distinct_ts_buckets": 3,
+      "why_it_matters": "This is the corpus the 2.31 -> 9.24 MiB figure was originally taken from. It is regenerable from the seed, so the original measurement is repeatable even though the corpus is gitignored."
+    }
+  },
+
+  "timestamp_columns": {
+    "columns_measured": ["timestamp", "observed_timestamp", "ts_bucket_start"],
+    "all_three_are": "CODEC(DoubleDelta, LZ4)",
+    "source": "SELECT sum(column_data_compressed_bytes) FROM system.parts_columns WHERE active GROUP BY table, column",
+
+    "hadoop": {
+      "uncompressed_bytes_per_column": 1439944,
+      "v0_stock":   { "timestamp": 7349,   "observed_timestamp": 7349,   "ts_bucket_start": 1604 },
+      "v4_tplsort": { "timestamp": 301031, "observed_timestamp": 301031, "ts_bucket_start": 1604 },
+      "v9_tplcol":  { "timestamp": 7349,   "observed_timestamp": 7349,   "ts_bucket_start": 1604 },
+      "ratio_v4_over_v0_timestamp": 40.96,
+      "ratio_v9_over_v0_timestamp": 1.0,
+      "bytes_added_by_sort_key": 587364,
+      "reading": "7,349 -> 301,031 bytes, 40.96x, on the timestamp column alone; observed_timestamp is identical because it carries identical values. ts_bucket_start does not move: the whole corpus falls in one 1800s bucket, so it is a single repeated value that compresses to nothing regardless of row order."
+    },
+
+    "synthetic_3m": {
+      "uncompressed_bytes_per_column": 24000000,
+      "v0_stock":   { "timestamp": 2426161, "observed_timestamp": 2426161, "ts_bucket_start": 26810 },
+      "v4_tplsort": { "timestamp": 9677141, "observed_timestamp": 9677141, "ts_bucket_start": 26739 },
+      "v9_tplcol":  { "timestamp": 2426161, "observed_timestamp": 2426161, "ts_bucket_start": 26810 },
+      "ratio_v4_over_v0_timestamp": 3.99,
+      "ratio_v9_over_v0_timestamp": 1.0,
+      "bytes_added_by_sort_key": 7250980,
+      "in_mib": "2.314 -> 9.229 MiB",
+      "reading": "This is the measurement the published 2.31 -> 9.24 MiB came from, reproduced end to end from the seed."
+    },
+
+    "cross_check_against_the_surviving_original_tables": {
+      "note": "The tables from the original, never-checked-in run were still live in lp-ch when this re-run started. They were measured before being left untouched, as an independent check that the rebuild reproduces rather than merely agrees with itself. Recorded here rather than discarded, per the rule that a changed number gets added and explained instead of overwritten.",
+      "original_v0_stock_timestamp": 2426161,
+      "original_v4_tplsort_timestamp": 9690998,
+      "original_ratio": 3.994,
+      "rebuild_v4_tplsort_timestamp": 9677141,
+      "rebuild_ratio": 3.989,
+      "difference_pct": 0.14,
+      "explanation": "Part boundaries after OPTIMIZE FINAL are not bit-identical across runs, so per-column compressed sizes jitter by about a tenth of a percent. A first partial rebuild also produced 2,424,479 for v9_tplcol against 2,426,161 for v0_stock -- 0.07% apart -- and a second full rebuild produced them byte-identical. Treat differences under a few tenths of a percent as noise, not signal."
+    }
+  },
+
+  "table_totals": {
+    "metric": "sum(bytes_on_disk) from system.parts where active, after OPTIMIZE FINAL",
+
+    "hadoop": [
+      { "variant": "v11_best",      "bytes_on_disk": 1990678, "data_compressed": 1835383, "skip_indexes": 148765 },
+      { "variant": "v10_noid",      "bytes_on_disk": 2649188, "data_compressed": 2130521, "skip_indexes": 512045 },
+      { "variant": "v8_safe_only",  "bytes_on_disk": 4128551, "data_compressed": 3971870, "skip_indexes": 149763 },
+      { "variant": "v2_gran4",      "bytes_on_disk": 4423690, "data_compressed": 4267008, "skip_indexes": 149763 },
+      { "variant": "v3_zstd9",      "bytes_on_disk": 4491922, "data_compressed": 3971870, "skip_indexes": 513043 },
+      { "variant": "v6_safe_combo", "bytes_on_disk": 4591683, "data_compressed": 4442714, "skip_indexes": 141857 },
+      { "variant": "v7_full_combo", "bytes_on_disk": 4653664, "data_compressed": 4506965, "skip_indexes": 139509 },
+      { "variant": "v0_stock",      "bytes_on_disk": 4787061, "data_compressed": 4267008, "skip_indexes": 513043 },
+      { "variant": "v5_tplbody",    "bytes_on_disk": 4822418, "data_compressed": 4366614, "skip_indexes": 448426 },
+      { "variant": "v1_idbin",      "bytes_on_disk": 4825436, "data_compressed": 4305838, "skip_indexes": 512684 },
+      { "variant": "v9_tplcol",     "bytes_on_disk": 4836135, "data_compressed": 4315866, "skip_indexes": 513043 },
+      { "variant": "v4_tplsort",    "bytes_on_disk": 5021027, "data_compressed": 4555119, "skip_indexes": 458606 }
+    ],
+
+    "synthetic_3m": [
+      { "variant": "v11_best",      "bytes_on_disk": 99631957,  "data_compressed": 97998797,  "skip_indexes": 1610563 },
+      { "variant": "v10_noid",      "bytes_on_disk": 114514426, "data_compressed": 106047313, "skip_indexes": 8444795 },
+      { "variant": "v8_safe_only",  "bytes_on_disk": 135549349, "data_compressed": 133892575, "skip_indexes": 1627367 },
+      { "variant": "v3_zstd9",      "bytes_on_disk": 142382391, "data_compressed": 133891803, "skip_indexes": 8461604 },
+      { "variant": "v2_gran4",      "bytes_on_disk": 143596848, "data_compressed": 141941076, "skip_indexes": 1627378 },
+      { "variant": "v0_stock",      "bytes_on_disk": 150431580, "data_compressed": 141941105, "skip_indexes": 8461604 },
+      { "variant": "v1_idbin",      "bytes_on_disk": 151179366, "data_compressed": 142695746, "skip_indexes": 8455692 },
+      { "variant": "v9_tplcol",     "bytes_on_disk": 153083665, "data_compressed": 144592147, "skip_indexes": 8461604 },
+      { "variant": "v6_safe_combo", "bytes_on_disk": 193947957, "data_compressed": 192583435, "skip_indexes": 1335122 },
+      { "variant": "v7_full_combo", "bytes_on_disk": 194658473, "data_compressed": 193348590, "skip_indexes": 1279739 },
+      { "variant": "v5_tplbody",    "bytes_on_disk": 198503740, "data_compressed": 191442416, "skip_indexes": 7029618 },
+      { "variant": "v4_tplsort",    "bytes_on_disk": 201743080, "data_compressed": 194431046, "skip_indexes": 7281130 }
+    ],
+
+    "sort_key_cost_at_the_table_level": {
+      "hadoop": "4,787,061 -> 5,021,027 bytes, +4.89%",
+      "synthetic_3m": "150,431,580 -> 201,743,080 bytes, +34.1%",
+      "why_they_differ": "On Hadoop the timestamp blowup is 587KB against a 4.8MB table, so the table total barely moves even though the column moved 41x. Anyone checking this claim against sum(bytes_on_disk) on Hadoop would conclude it was a rounding error. The per-column query is the only one that shows it, which is why it is the measurement recorded here."
+    }
+  },
+
+  "side_effects_of_the_same_sort_key": {
+    "note": "Not part of the claim, but measured in the same run and load-bearing for anyone tempted by v4_tplsort. Bytes are per-column column_data_compressed_bytes.",
+    "body": {
+      "hadoop":       { "v0_stock": 2056815,   "v4_tplsort": 1621410,   "change_pct": -21.2 },
+      "synthetic_3m": { "v0_stock": 100212743, "v4_tplsort": 135283013, "change_pct": 35.0 },
+      "reading": "Sorting by template_id clusters similar lines, which helps ZSTD on Hadoop. On the synthetic corpus it hurts badly, because every generated body carries a rendered timestamp prefix, and grouping by template scatters those prefixes the same way it scatters the timestamp column. The body effect is corpus-dependent in SIGN, not just magnitude."
+    },
+    "id": {
+      "hadoop":       { "v0_stock": 2136548,  "v4_tplsort": 2270930,  "change_pct": 6.3 },
+      "synthetic_3m": { "v0_stock": 35893978, "v4_tplsort": 38794413, "change_pct": 8.1 },
+      "reading": "The per-row ULID is time-ordered, so it loses to the same reordering that costs the timestamps, on both corpora."
+    },
+    "template_id_column_itself": {
+      "hadoop":       { "v4_tplsort_in_sort_key": 1770, "v9_tplcol_not_in_sort_key": 48858 },
+      "synthetic_3m": { "v4_tplsort_in_sort_key": 9404, "v9_tplcol_not_in_sort_key": 2651158 },
+      "reading": "The flip side, and the reason the change is tempting: the sort that wrecks the timestamps is exactly what makes template_id itself nearly free, 9,404 bytes against 2,651,158. On the synthetic corpus that saves 2.6MB and costs 7.3MB on timestamps alone, before the 35MB it costs on body. It is not a close call."
+    }
+  },
+
+  "caveats": [
+    "emit_rows assigns synthetic timestamps at a uniform 1ms stride starting at 1,700,000,000,000, in file order, for EVERY corpus -- it does not parse the corpus's own timestamps. The stock-order baseline is therefore about as DoubleDelta-friendly as a timestamp column can be, and 7,349 bytes for 179,993 Hadoop rows (0.33 bits/row) reflects the harness, not Hadoop. A real arrival stream is jittery and compresses worse at baseline, so the ratios here are an upper bound on what a production stream would show. The mechanism -- a sort key that interleaves rows from many templates turns a near-constant delta into a many-valued one -- does not depend on the corpus; its magnitude does.",
+    "Hadoop's 179,993 records span a single 1800s ts bucket, so its stock ORDER BY reduces in practice to (severity_text, timestamp, id) over four severity values. The synthetic corpus spans three buckets and 98 templates against Hadoop's 382. The 10x spread between the two ratios, 3.99x and 40.96x, tracks that difference in how many distinct sort-key values sit in front of the timestamp.",
+    "Per-column compressed sizes jitter about 0.1% between runs because OPTIMIZE FINAL does not produce bit-identical part boundaries. Differences that small are not findings."
+  ],
+
+  "supersedes": "Nothing. This is the first checked-in result for these variants. It substantiates a figure that levers.json and docs/COMPRESSION-IDEAS.md were already quoting from a run whose results had never been committed -- the gap docs/BENCHMARKS.md flagged in writing."
+}

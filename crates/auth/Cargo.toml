@@ -1,0 +1,43 @@
+[package]
+name = "logpress-auth"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Forwarding-sender credentials and the query API's bearer token: minting, the challenge-response proof, and checking it"
+repository = "https://github.com/logpress/logpress"
+keywords = ["authentication", "hmac", "credentials", "challenge-response", "observability"]
+categories = ["authentication", "cryptography"]
+
+# Only crates below this one. `logpress-store` must not appear here: a
+# credential is minted and a proof is checked without opening a database.
+# What the receiver stores, and where, is up to the caller.
+[dependencies]
+logpress-config.workspace = true
+logpress-util.workspace = true
+anyhow.workspace = true
+# Crypto, for authenticating a forwarding sender.
+#
+# `sha2` and `hmac` implement the challenge-response proof: HMAC-SHA256 over
+# a receiver-issued nonce, checked against attacker-supplied input on every
+# handshake. Not something to hand-roll: a mistake here is a silent auth
+# bypass, not a parse error. See `docs/adr/0009-what-enters-the-binary.md`.
+#
+# `getrandom`, not `rand`: a nonce and a secret need only the OS CSPRNG,
+# unlike an instance name, which gets by on a clock and a stack address
+# through fnv1a64.
+sha2 = "0.11"
+hmac = "0.13"
+# `std` makes `getrandom::Error` a `std::error::Error`, which `.context()`
+# needs; declared here since `cargo test -p logpress-auth` alone doesn't get
+# it through feature unification.
+getrandom = { version = "0.3", features = ["std"] }
+
+# `load_secret` and `write_query_token` are tested against real files.
+# Declared here, not inherited, so `cargo test -p logpress-auth` passes on
+# its own.
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

@@ -1,0 +1,427 @@
+{
+  "question": "Can diff, first-seen and facets be answered from the per-block summaries alone, and are the answers the same ones a full scan gives?",
+  "answer": "Yes. gate_8a_diff_is_fast_and_reads_nothing: pass, gate_8b_diff_counts_equal_a_full_scan: pass, gate_9_first_seen_decodes_nothing_and_outlives_retention: pass, gate_10_facets_are_instant_and_read_nothing: pass, gate_stale_index_says_so_rather_than_answering: pass",
+  "date": "2026-08-21",
+  "machine": "darwin, arm64",
+  "build": "cargo build --release",
+  "harness": "bench/summary/measure.py",
+  "synthetic": true,
+  "caveat_that_must_appear_beside_any_number_measured_here": "Measured on the SYNTHETIC 30-day corpus described in bench/results/corpus30.json. Its template inventory, service mix, storm shape and repeat fraction were chosen from published descriptions of real corpora and were not fitted to any real one, so the absolute latencies here are facts about bench/corpus30/gen_corpus30.py and not predictions about a production workload. What does carry over is the shape of the cost: none of these three commands reads a payload byte, so their time is a function of how many blocks and day files a store has, not of how much data those blocks hold.",
+  "store": {
+    "path": "bench/data/corpus30-store",
+    "events": 11351504,
+    "blocks": 44,
+    "raw_bytes": 1455952962,
+    "stored_bytes": 415336580,
+    "db_bytes": 435593220,
+    "ratio": 3.505,
+    "templates": 10895,
+    "attr_keys": 0,
+    "global_dict": 577824,
+    "day_files": 30,
+    "dropped_records": 0,
+    "capture_dropped": {
+      "TRACE": 0,
+      "DEBUG": 0,
+      "INFO": 0,
+      "WARN": 0,
+      "ERROR": 0,
+      "FATAL": 0
+    },
+    "capture_dropped_total": 0,
+    "trace_id_lines": 7435935,
+    "untraced_lines": 3915569,
+    "trace_coverage": 0.6551
+  },
+  "gate_8a_diff_is_fast_and_reads_nothing": {
+    "gate": "diff over two windows on the 30-day corpus: under 500 ms with bytes_decoded == 0",
+    "shapes": {
+      "a_week_against_the_week_before": {
+        "baseline": [
+          "2026-07-16T23:59:59.870000000Z",
+          "2026-07-23T23:59:59.870000000Z"
+        ],
+        "current": [
+          "2026-07-23T23:59:59.870000000Z",
+          "2026-07-30T23:59:59.870000000Z"
+        ],
+        "blocks_counted": 21,
+        "day_files_opened": 30,
+        "templates_tested": 5188,
+        "rows_a": 2883584,
+        "rows_b": 2700752,
+        "bytes_not_read": 195332766,
+        "bytes_decoded": 0,
+        "blocks_decoded": 0,
+        "runs": 7,
+        "elapsed_ms_median": 35.662,
+        "elapsed_ms_min": 35.341,
+        "elapsed_ms_max": 49.937,
+        "process_wall_ms_median": 40.6
+      },
+      "half_the_store_against_the_other_half": {
+        "baseline": [
+          "2026-07-01T00:00:01.216000000Z",
+          "2026-07-16T00:00:00.543000000Z"
+        ],
+        "current": [
+          "2026-07-16T00:00:00.543000000Z",
+          "2026-07-30T23:59:59.870000000Z"
+        ],
+        "blocks_counted": 44,
+        "day_files_opened": 30,
+        "templates_tested": 6504,
+        "rows_a": 5767168,
+        "rows_b": 5846480,
+        "bytes_not_read": 415336580,
+        "bytes_decoded": 0,
+        "blocks_decoded": 0,
+        "runs": 7,
+        "elapsed_ms_median": 47.466,
+        "elapsed_ms_min": 46.355,
+        "elapsed_ms_max": 62.009,
+        "process_wall_ms_median": 52.5
+      }
+    },
+    "worst_elapsed_ms": 47.466,
+    "pass": true
+  },
+  "gate_8b_diff_counts_equal_a_full_scan": {
+    "gate": "diff counts equal a full-scan --group-by template over the same two windows exactly, on a repeat-heavy corpus",
+    "why_the_windows_are_block_aligned": "A summary describes a whole block, so a window that cuts a block in half counts rows a scan of that window would not. These two windows are exactly the time ranges of two blocks that no other block overlaps, so both sides are looking at the same rows.",
+    "baseline": {
+      "window": [
+        "2026-07-30T07:45:31.899000000Z",
+        "2026-07-30T19:06:58.860000000Z"
+      ],
+      "blocks": 1,
+      "block": "logs-20260730.db#1",
+      "rows": 262144
+    },
+    "current": {
+      "window": [
+        "2026-07-30T19:06:59.235000000Z",
+        "2026-07-30T23:59:59.870000000Z"
+      ],
+      "blocks": 1,
+      "block": "logs-20260730.db#2",
+      "rows": 79312
+    },
+    "templates_compared": {
+      "baseline": 2911,
+      "current": 2077
+    },
+    "rows_compared": {
+      "baseline": 262144,
+      "current": 79312
+    },
+    "scan_cost": {
+      "baseline_blocks_decoded": 1,
+      "current_blocks_decoded": 1,
+      "baseline_ms": 86.8,
+      "current_ms": 61.8
+    },
+    "diff_cost": {
+      "blocks_decoded": 0,
+      "bytes_decoded": 0,
+      "ms": 20.96
+    },
+    "widest_template_in_the_current_window": {
+      "template": "declined token for tenant <*> (<*> rows, <*> bytes)",
+      "rows": 5493
+    },
+    "mismatches": {
+      "baseline": {},
+      "current": {}
+    },
+    "pass": true
+  },
+  "gate_9_first_seen_decodes_nothing_and_outlives_retention": {
+    "gate": "first-seen reports blocks_decoded == 0, and still answers after the first day file is deleted",
+    "template_id": 1,
+    "day_file_deleted": "logs-20260701.db",
+    "templates_in_registry": 6749,
+    "before": {
+      "first_seen": "2026-07-01T00:00:01.216Z",
+      "first_block_day": 20260701,
+      "first_block_id": 1,
+      "first_block_present": true,
+      "last_seen": "2026-07-30T23:59:59.870Z",
+      "lifetime_count": 815415
+    },
+    "after": {
+      "first_seen": "2026-07-01T00:00:01.216Z",
+      "first_block_day": 20260701,
+      "first_block_id": 1,
+      "first_block_present": false,
+      "last_seen": "2026-07-30T23:59:59.870Z",
+      "lifetime_count": 815415
+    },
+    "answer_unchanged": true,
+    "a_scan_at_the_instant_the_registry_names_now_finds": {},
+    "stats": {
+      "day_files_opened": 0,
+      "blocks_counted": 0,
+      "blocks_decoded": 0,
+      "bytes_decoded": 0,
+      "bytes_not_read": 0,
+      "elapsed_ms": 0.191
+    },
+    "runs": 7,
+    "elapsed_ms_median": 0.186,
+    "elapsed_ms_min": 0.178,
+    "elapsed_ms_max": 0.205,
+    "process_wall_ms_median": 4.2,
+    "pass": true
+  },
+  "gate_10_facets_are_instant_and_read_nothing": {
+    "gate": "facets over 24 hours: under 20 ms with bytes_decoded == 0",
+    "window": [
+      "2026-07-29T23:59:59.870000000Z",
+      "2026-07-30T23:59:59.870000000Z"
+    ],
+    "distinct_services": 10,
+    "rows": [
+      {
+        "name": "checkout-api",
+        "rows": 239078,
+        "blocks": 3,
+        "share": 0.396087
+      },
+      {
+        "name": "payments",
+        "rows": 140632,
+        "blocks": 3,
+        "share": 0.232989
+      },
+      {
+        "name": "inventory",
+        "rows": 65862,
+        "blocks": 3,
+        "share": 0.109115
+      },
+      {
+        "name": "search",
+        "rows": 40814,
+        "blocks": 3,
+        "share": 0.067618
+      },
+      {
+        "name": "notifier",
+        "rows": 29655,
+        "blocks": 3,
+        "share": 0.04913
+      },
+      {
+        "name": "auth",
+        "rows": 25447,
+        "blocks": 3,
+        "share": 0.042159
+      },
+      {
+        "name": "shipping",
+        "rows": 19477,
+        "blocks": 3,
+        "share": 0.032268
+      },
+      {
+        "name": "recommendations",
+        "rows": 16614,
+        "blocks": 3,
+        "share": 0.027525
+      },
+      {
+        "name": "pricing",
+        "rows": 13853,
+        "blocks": 3,
+        "share": 0.022951
+      },
+      {
+        "name": "media-proxy",
+        "rows": 12168,
+        "blocks": 3,
+        "share": 0.020159
+      }
+    ],
+    "blocks_counted": 3,
+    "day_files_opened": 30,
+    "bytes_not_read": 22384679,
+    "bytes_decoded": 0,
+    "blocks_decoded": 0,
+    "runs": 7,
+    "elapsed_ms_median": 7.958,
+    "elapsed_ms_min": 7.052,
+    "elapsed_ms_max": 9.704,
+    "process_wall_ms_median": 12.3,
+    "counts_equal_a_full_scan_on_a_block_aligned_window": {
+      "window": [
+        "2026-07-30T19:06:59.235000000Z",
+        "2026-07-30T23:59:59.870000000Z"
+      ],
+      "facet": {
+        "checkout-api": 32560,
+        "payments": 19053,
+        "inventory": 7966,
+        "search": 5252,
+        "notifier": 3680,
+        "auth": 2879,
+        "shipping": 2360,
+        "recommendations": 2233,
+        "pricing": 1802,
+        "media-proxy": 1527
+      },
+      "scan": {
+        "checkout-api": 32560,
+        "payments": 19053,
+        "inventory": 7966,
+        "search": 5252,
+        "notifier": 3680,
+        "auth": 2879,
+        "shipping": 2360,
+        "recommendations": 2233,
+        "pricing": 1802,
+        "media-proxy": 1527
+      },
+      "equal": true
+    },
+    "what_the_cost_scales_with": [
+      {
+        "day_files_opened": 2,
+        "blocks_counted": 2,
+        "elapsed_ms_median": 0.91
+      },
+      {
+        "day_files_opened": 9,
+        "blocks_counted": 12,
+        "elapsed_ms_median": 3.17
+      },
+      {
+        "day_files_opened": 16,
+        "blocks_counted": 22,
+        "elapsed_ms_median": 7.326
+      },
+      {
+        "day_files_opened": 23,
+        "blocks_counted": 32,
+        "elapsed_ms_median": 5.912
+      },
+      {
+        "day_files_opened": 30,
+        "blocks_counted": 42,
+        "elapsed_ms_median": 8.236
+      }
+    ],
+    "pass": true
+  },
+  "findings": {
+    "the_registry_is_store_wide_not_per_service": {
+      "what": "'new in B' was specified as new to this service's history. `template_registry` has no service column, so that question cannot be asked of it. What `diff` reports is new to the whole store's history, which is a stronger claim in one direction and a weaker one in the other: a template that is new to one service but old to another is reported as returned, not new.",
+      "registry_columns": [
+        "template_id",
+        "first_seen_ts",
+        "first_block_day",
+        "first_block_id",
+        "last_seen_ts",
+        "lifetime_count"
+      ],
+      "what_it_would_take": "a service_id column in the primary key, which multiplies the table by the number of services that carry each template."
+    },
+    "not_every_template_has_a_registry_row": {
+      "what": "The registry has a row only for templates a sealed block actually counted. The miner holds more templates than that.",
+      "templates": 10895,
+      "in_registry": 6749
+    },
+    "a_window_selects_blocks_not_rows": {
+      "what": "A summary describes a whole block, so a window takes every row of every block it touches. Rates therefore divide by the span of the blocks counted, not by the window asked for, and every report says which. A 24-hour window on this corpus really covers more.",
+      "requested_seconds": 86400.0,
+      "counted_seconds": 120599.87,
+      "blocks": 3,
+      "what_would_fix_it": "minute-level rollups, which would make a window exact to the minute instead of to the block."
+    },
+    "the_fixed_cost_is_the_day_files_not_the_blocks": {
+      "what": "A block is filed under the day its OLDEST event falls in, and nothing bounds how far its newest event reaches past that, so no day file older than the window can be ruled out without opening it. The cost of all three commands is therefore linear in the age of the store rather than in the size of the window.",
+      "measured": [
+        {
+          "day_files_opened": 2,
+          "blocks_counted": 2,
+          "elapsed_ms_median": 0.91
+        },
+        {
+          "day_files_opened": 9,
+          "blocks_counted": 12,
+          "elapsed_ms_median": 3.17
+        },
+        {
+          "day_files_opened": 16,
+          "blocks_counted": 22,
+          "elapsed_ms_median": 7.326
+        },
+        {
+          "day_files_opened": 23,
+          "blocks_counted": 32,
+          "elapsed_ms_median": 5.912
+        },
+        {
+          "day_files_opened": 30,
+          "blocks_counted": 42,
+          "elapsed_ms_median": 8.236
+        }
+      ],
+      "ms_per_day_file": 0.262,
+      "so": "a store of 76 day files would put a 24-hour facet at the 20 ms gate on this machine.",
+      "what_would_fix_it": "a per-day (ts_min, ts_max) summary in meta.db, or a cached day-file connection, either of which belongs in store.rs."
+    }
+  },
+  "gate_stale_index_says_so_rather_than_answering": {
+    "gate": "a stale metadata index makes all three say so rather than answer wrongly",
+    "how_it_was_made_stale": "DELETE FROM meta WHERE key = 'meta_index_version'",
+    "commands": {
+      "diff": {
+        "exit": 1,
+        "names_the_repair": true,
+        "printed_an_answer": false,
+        "message": "Error: the per-block summaries in /Users/amjadali/Desktop/logpress/bench/data/summary-scratch/stale are not stamped with any version, so they cannot be trusted to answer this. Run `logpress reindex --data /Users/amjadali/Desktop/logpress/bench/data/summary-scratch/stale` to rebuild them; no agent may be running against the directory while it does. Refusing rather than answering: a half-filled summ"
+      },
+      "first-seen": {
+        "exit": 1,
+        "names_the_repair": true,
+        "printed_an_answer": false,
+        "message": "Error: the per-block summaries in /Users/amjadali/Desktop/logpress/bench/data/summary-scratch/stale are not stamped with any version, so they cannot be trusted to answer this. Run `logpress reindex --data /Users/amjadali/Desktop/logpress/bench/data/summary-scratch/stale` to rebuild them; no agent may be running against the directory while it does. Refusing rather than answering: a half-filled summ"
+      },
+      "facets": {
+        "exit": 1,
+        "names_the_repair": true,
+        "printed_an_answer": false,
+        "message": "Error: the per-block summaries in /Users/amjadali/Desktop/logpress/bench/data/summary-scratch/stale are not stamped with any version, so they cannot be trusted to answer this. Run `logpress reindex --data /Users/amjadali/Desktop/logpress/bench/data/summary-scratch/stale` to rebuild them; no agent may be running against the directory while it does. Refusing rather than answering: a half-filled summ"
+      }
+    },
+    "pass": true
+  },
+  "finding_a_reindex_rebuilds_the_registry_from_what_survives": {
+    "what": "`template_registry` is never pruned by retention, so `first-seen` answers after a day file is deleted. `logpress reindex` deletes the table and rebuilds it from the blocks that are still on disk, so a reindex run after retention moves every first sighting forward to the oldest block that survives, and drops the templates that no surviving block carries. Nothing in the tree says so, and it is the one way the history this feature depends on can be lost.",
+    "template_id": 1,
+    "day_file_deleted": "logs-20260701.db",
+    "reindex_seconds": 6.1,
+    "before": {
+      "first_seen_ts": 1782864001216000000,
+      "first_block_day": 20260701,
+      "lifetime_count": 815415,
+      "templates_in_registry": 6749
+    },
+    "after": {
+      "first_seen_ts": 1782988620189000000,
+      "first_block_day": 20260702,
+      "lifetime_count": 777955,
+      "templates_in_registry": 6274
+    },
+    "history_moved_forward": true,
+    "owner": "crates/agent/src/store/mod.rs::reindex; reported, not changed"
+  },
+  "gates": {
+    "gate_8a_diff_is_fast_and_reads_nothing": true,
+    "gate_8b_diff_counts_equal_a_full_scan": true,
+    "gate_9_first_seen_decodes_nothing_and_outlives_retention": true,
+    "gate_10_facets_are_instant_and_read_nothing": true,
+    "gate_stale_index_says_so_rather_than_answering": true
+  }
+}

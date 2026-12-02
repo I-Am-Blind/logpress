@@ -1,0 +1,62 @@
+{
+  "question": "What is the trace-id pivot worth, and was the bloom filter that was already there any good?",
+  "answer": "The pivot went from inexpressible to 130 ms, decoding 1 block of 4 and skipping 3 without reading their payloads. The filter that made it possible was already being built and stored on every block and had never been read by anything -- and was so badly sized that reading it would have pruned almost nothing.",
+  "date": "2026-08-20",
+  "machine": "darwin 25.5.0, arm64",
+  "why_this_shape": "Grafana published telemetry over 280 PB of production logs: 50% of searched bytes matched nothing and 65% returned at most one line per million. Their stated reason for building bloom filters was 'searching all logs tied to a specific trace ID or customer ID ... a very common pattern for developers and support engineers'. ClickHouse, Quickwit and Jaeger each added high-cardinality lookup acceleration after shipping. It is the dominant human query.",
+  "what_was_already_there": {
+    "built": "block/build.rs seals a traceid_bloom and a template_bloom on every block",
+    "stored": "store.rs writes both to their own BLOB columns on every row",
+    "read": "nothing. Bloom::contains had no caller outside its own tests.",
+    "documented_as": "docs/ARCHITECTURE.md described the blooms as stage two of a three-stage prune. That was not true and has been corrected in place.",
+    "and_there_was_no_flag": "the trace bloom indexes trace ids; there was no --trace-id to use it"
+  },
+  "the_sizing_bug": {
+    "what": "sized on the number of EVENTS carrying a trace rather than distinct traces, and clamped to 32,768 bits",
+    "effect": "a 262,144-event block wanted 1,634,527 bits and got 32,768 -- 0.125 bits per item at k=1, for a false-positive rate near 63%. A filter that says 'maybe' two times in three is not an index, so reading it would have bought almost nothing.",
+    "fix": "count distinct trace ids; raise the ceiling to 262,144 bits (32 KiB)",
+    "measured_false_positive_rate": {
+      "before_by_construction": 0.63,
+      "after_measured": 0.0375,
+      "method": "40 absent trace ids x 4 blocks = 160 block decisions, 154 correctly skipped"
+    },
+    "storage_cost": {
+      "trace_bearing_store_bytes_before": 6955012,
+      "after": 7041028,
+      "delta_bytes": 86016,
+      "delta_percent": 1.24,
+      "note": "paid only by blocks that actually hold trace ids. Bloom::with_capacity_max sizes to the population, so a block of mined text with no traces still encodes to 8 bytes -- checked by a_block_without_traces_pays_almost_nothing_for_the_bloom."
+    }
+  },
+  "measured": {
+    "trace_pivot": {
+      "elapsed_ms": 130.29,
+      "first_result_ms": 111.293,
+      "decode_ms": 107.65,
+      "filter_ms": 17.506,
+      "decompress_ms": 1.917,
+      "columns_ms": 22.608,
+      "materialise_ms": 81.573,
+      "blocks_total": 1,
+      "blocks_decoded": 1,
+      "blocks_pruned_service": 0,
+      "blocks_pruned_bloom": 3,
+      "events_scanned": 262144,
+      "events_matched": 8,
+      "bytes_decoded": 1837229,
+      "columns": 34,
+      "runs": 5,
+      "trace_id": "e220a8397b1dcdaf1458f9836dc0e207",
+      "note": "the highest-value shape found in the research. A single-trace lookup should skip almost every block without decompressing a byte."
+    },
+    "absent_trace_median_ms": 3,
+    "absent_trace_comparison": "~3 ms against ~500 ms for a full scan of the same store, because every block is ruled out without its payload being read"
+  },
+  "how_it_skips_without_reading": "Store::scan_blocks_for_trace runs two passes per day file: the first selects only the filters, which are tens of KiB; the second fetches payloads for the blocks that survive, which are megabytes. Selecting both at once would read every payload off disk to then discard most of them, which is the cost being avoided. The filter is read ONLY when --trace-id is given, so every other query still pays nothing for a column it does not use.",
+  "the_correctness_property": "A false positive costs one wasted block decode. A false NEGATIVE would skip a block without reading it and return fewer lines than the store holds while reporting success -- the category's characteristic failure. Checked at the codec level exhaustively over 20,000 trace ids (the_trace_bloom_never_gives_a_false_negative) and end to end over 60 traces spread across many blocks (every_line_of_every_trace_comes_back).",
+  "what_is_still_slow": [
+    "111 ms of the 130 is time to FIRST result, because the one surviving block decodes completely before anything is emitted. The bloom removed the blocks; it did not make the surviving block cheaper.",
+    "The template bloom is still built, still stored and still read by nothing -- there is no --template flag. ~1 KiB per block, left in place because the flag is plausible.",
+    "Nothing prunes on host, service or severity below block granularity."
+  ]
+}

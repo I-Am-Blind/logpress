@@ -1,0 +1,38 @@
+# Metrics corpus capture stack.
+#
+# Two stock exporters at their defaults. Nothing here is tuned, and nothing here
+# is authored by logpress — the whole point is that the corpus is shaped by real
+# producers rather than by anything with an interest in the result.
+#
+# Ports are bound to 127.0.0.1 so this never listens on a network interface.
+
+name: logpress-metrics-corpus
+
+services:
+  node-exporter:
+    image: prom/node-exporter:${NODE_EXPORTER_VERSION}@${NODE_EXPORTER_DIGEST}
+    # `--path.rootfs` plus the bind mount is upstream's own documented recipe
+    # for reading the host rather than the container. On Docker Desktop the
+    # "host" is the Linux VM, which is a real kernel with real counters; see
+    # README.md, which says so rather than implying these are the Mac's.
+    command:
+      - '--path.rootfs=/host'
+    pid: host
+    volumes:
+      - /:/host:ro,rslave
+    ports:
+      - "127.0.0.1:${NODE_EXPORTER_PORT}:9100"
+    restart: unless-stopped
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:${CADVISOR_VERSION}@${CADVISOR_DIGEST}
+    privileged: true
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    ports:
+      - "127.0.0.1:${CADVISOR_PORT}:8080"
+    restart: unless-stopped

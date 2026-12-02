@@ -1,0 +1,23 @@
+[package]
+name = "logpress-config"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "The logpress TOML configuration: every setting, its default, and the rules it must satisfy"
+repository = "https://github.com/logpress/logpress"
+keywords = ["configuration", "toml", "settings", "observability"]
+categories = ["config"]
+
+# Only crates below this one. Everything that reads a setting depends on this,
+# so anything it depended on in turn would be a cycle waiting to happen.
+[dependencies]
+logpress-codec.workspace = true
+logpress-wire.workspace = true
+logpress-util.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+toml.workspace = true
+
+[lints]
+workspace = true
