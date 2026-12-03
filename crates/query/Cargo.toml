@@ -29,7 +29,7 @@ tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
 clap = { version = "4", features = ["derive"] }
 # For the result cache only: one SQLite database this crate creates beside
 # the store, not inside it. No statement here touches a store schema.
-rusqlite = { version = "0.40", features = ["bundled"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
 
 # Declared here, not inherited, so `cargo test -p logpress-query` compiles on
 # its own. Tests also need the shipped binary; `cargo build -p logpress-agent`

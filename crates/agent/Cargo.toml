@@ -34,7 +34,7 @@ toml.workspace = true
 tracing.workspace = true
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "signal"] }
-rusqlite = { version = "0.40", features = ["bundled"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
 clap = { version = "4", features = ["derive", "env"] }
 zstd.workspace = true
 

@@ -23,7 +23,7 @@ tracing.workspace = true
 zstd.workspace = true
 # `bundled` so a build needs no system SQLite and every platform gets the same
 # version.
-rusqlite = { version = "0.40", features = ["bundled"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
 
 [target.'cfg(unix)'.dependencies]
 # `handle.rs` takes an flock(2) on the data directory; the kernel releases it

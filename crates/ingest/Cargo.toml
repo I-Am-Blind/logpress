@@ -46,7 +46,7 @@ tempfile = "3"
 # because "the block reached the store" is a question about the file and not
 # about the writer's own bookkeeping. `bundled` to match the store's, so the
 # test reads the same SQLite the store wrote.
-rusqlite = { version = "0.40", features = ["bundled"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
 
 [lints]
 workspace = true

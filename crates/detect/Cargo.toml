@@ -35,7 +35,7 @@ tempfile = "3"
 # `examples/baseline.rs` reads a store's `meta.db` directly: the question it
 # measures, how long a band takes to settle, comes from minute counters and
 # never opens a day file.
-rusqlite = { version = "0.40", features = ["bundled"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
 
 [lints]
 workspace = true
