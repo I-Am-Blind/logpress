@@ -31,7 +31,7 @@ hmac = "0.13"
 # `std` makes `getrandom::Error` a `std::error::Error`, which `.context()`
 # needs; declared here since `cargo test -p logpress-auth` alone doesn't get
 # it through feature unification.
-getrandom = { version = "0.3", features = ["std"] }
+getrandom = { version = "0.4", features = ["std"] }
 
 # `load_secret` and `write_query_token` are tested against real files.
 # Declared here, not inherited, so `cargo test -p logpress-auth` passes on
