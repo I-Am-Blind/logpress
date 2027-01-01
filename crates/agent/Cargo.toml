@@ -34,7 +34,7 @@ toml.workspace = true
 tracing.workspace = true
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "signal"] }
-rusqlite = { version = "0.40", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
 clap = { version = "4", features = ["derive", "env"] }
 zstd.workspace = true
 
@@ -47,7 +47,7 @@ zstd.workspace = true
 # prefixed everywhere keeps `_rjem_malloc_conf` correct on every target, at
 # the cost of C-library allocations (SQLite, zstd) keeping the system
 # allocator.
-tikv-jemallocator = { version = "0.7", default-features = false }
+tikv-jemallocator = { version = "0.8", default-features = false }
 # For flock(2) on the data directory. Chosen over a pid file because the kernel
 # releases the lock when the process dies, so a crash leaves nothing stale to
 # reason about.

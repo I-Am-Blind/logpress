@@ -57,7 +57,7 @@ anyhow = "1"
 # `legacy` compiles decoders for old frame formats logpress never reads, so
 # it is off. `zdict_builder` is required: crates/ingest/src/writer/dicts.rs
 # trains zstd dictionaries with it.
-zstd = { version = "0.13", default-features = false, features = ["arrays", "zdict_builder"] }
+zstd = { version = "0.14", default-features = false, features = ["arrays", "zdict_builder"] }
 regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
