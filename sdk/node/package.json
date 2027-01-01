@@ -45,8 +45,8 @@
     "bench": "npm run build && node bench/call.mjs"
   },
   "devDependencies": {
-    "@types/node": "^22.20.1",
-    "typescript": "^7.0.2"
+    "@types/node": "^22.20.8",
+    "typescript": "^7.1.2"
   },
   "publishConfig": {
     "access": "public"
